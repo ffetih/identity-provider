@@ -14,17 +14,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-class KeycloakAdminClient {
+class KeycloakAdminApi {
 
     private final RestClient restClient;
     private final Supplier<String> accessTokenSupplier;
 
-    KeycloakAdminClient(RestClient restClient, Supplier<String> accessTokenSupplier) {
+    KeycloakAdminApi(RestClient restClient, Supplier<String> accessTokenSupplier) {
         this.restClient = Objects.requireNonNull(restClient, "restClient must not be null");
         this.accessTokenSupplier = Objects.requireNonNull(accessTokenSupplier, "accessTokenSupplier must not be null");
     }
 
-    KeycloakAdminClient(RestClient restClient, String accessToken) {
+    KeycloakAdminApi(RestClient restClient, String accessToken) {
         this(restClient, () -> requireNotBlank(accessToken, "accessToken"));
     }
 

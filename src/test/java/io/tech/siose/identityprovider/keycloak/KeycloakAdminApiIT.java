@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers
-class KeycloakAdminClientIT {
+class KeycloakAdminApiIT {
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
@@ -20,17 +20,17 @@ class KeycloakAdminClientIT {
         return RestClient.create(KeycloakContainers.baseUrl(keycloak));
     }
 
-    private KeycloakAdminClient adminClient(RestClient restClient) {
+    private KeycloakAdminApi adminClient(RestClient restClient) {
         String token = new MasterTokenClient(restClient)
             .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
             .accessToken();
-        return new KeycloakAdminClient(restClient, token);
+        return new KeycloakAdminApi(restClient, token);
     }
 
     @Test
     void ensuresServiceAccountClientAndIsIdempotent() {
         RestClient restClient = restClient();
-        KeycloakAdminClient admin = adminClient(restClient);
+        KeycloakAdminApi admin = adminClient(restClient);
         MasterTokenClient tokenClient = new MasterTokenClient(restClient);
         String secret = "bootstrap-service-account-secret-1";
 
@@ -57,7 +57,7 @@ class KeycloakAdminClientIT {
     @Test
     void updatesExistingClientSecretInPlace() {
         RestClient restClient = restClient();
-        KeycloakAdminClient admin = adminClient(restClient);
+        KeycloakAdminApi admin = adminClient(restClient);
         MasterTokenClient tokenClient = new MasterTokenClient(restClient);
         String clientId = "identity-provider-admin-rotate";
         String oldSecret = "old-service-account-secret";
@@ -76,7 +76,7 @@ class KeycloakAdminClientIT {
     @Test
     void grantsCreateRealmAsLeastPrivilegeRole() {
         RestClient restClient = restClient();
-        KeycloakAdminClient bootstrapAdmin = adminClient(restClient);
+        KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
         MasterTokenClient tokenClient = new MasterTokenClient(restClient);
         String clientId = "identity-provider-admin-role-test";
         String secret = "service-account-role-secret";
@@ -95,7 +95,7 @@ class KeycloakAdminClientIT {
             .contains("create-realm")
             .doesNotContain("admin");
 
-        KeycloakAdminClient serviceAccountAdmin = new KeycloakAdminClient(
+        KeycloakAdminApi serviceAccountAdmin = new KeycloakAdminApi(
             restClient,
             () -> tokenClient.clientCredentialsToken(clientId, secret).accessToken()
         );
@@ -137,7 +137,7 @@ class KeycloakAdminClientIT {
         String bootstrapToken = new MasterTokenClient(restClient)
             .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
             .accessToken();
-        KeycloakAdminClient bootstrapAdmin = new KeycloakAdminClient(restClient, bootstrapToken);
+        KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(restClient, bootstrapToken);
 
         // First run: creates platform realm, operator role, and operator user with temporary password
         KeycloakRealm firstRealm = bootstrapAdmin.ensureRealm("platform");
@@ -193,7 +193,7 @@ class KeycloakAdminClientIT {
     @Test
     void matchesExistingUserCaseInsensitively() {
         RestClient restClient = restClient();
-        KeycloakAdminClient bootstrapAdmin = adminClient(restClient);
+        KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
 
         bootstrapAdmin.ensureRealm("platform");
         KeycloakUser first = bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass1!");
