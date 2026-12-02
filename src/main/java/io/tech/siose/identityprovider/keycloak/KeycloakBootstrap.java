@@ -1,8 +1,7 @@
 package io.tech.siose.identityprovider.keycloak;
 
-import org.springframework.web.client.RestClient;
-
 import java.util.Objects;
+import org.springframework.web.client.RestClient;
 
 public class KeycloakBootstrap {
 
@@ -26,19 +25,17 @@ public class KeycloakBootstrap {
 
         String bootstrapToken;
         try {
-            bootstrapToken = tokenClient.passwordToken(
-                config.bootstrapUsername(),
-                config.bootstrapPassword()
-            ).accessToken();
+            bootstrapToken = tokenClient
+                    .passwordToken(config.bootstrapUsername(), config.bootstrapPassword())
+                    .accessToken();
         } catch (KeycloakTokenException bootstrapLoginFailed) {
             if (canServiceAccountAuthenticate(config.serviceAccountSecret())) {
                 return BootstrapResult.ALREADY_BOOTSTRAPPED;
             }
             throw new KeycloakBootstrapException(
-                "Bootstrap admin sign-in failed and service account could not authenticate: "
-                    + bootstrapLoginFailed.getMessage(),
-                bootstrapLoginFailed
-            );
+                    "Bootstrap admin sign-in failed and service account could not authenticate: "
+                            + bootstrapLoginFailed.getMessage(),
+                    bootstrapLoginFailed);
         }
 
         KeycloakAdminApi admin = new KeycloakAdminApi(restClient, bootstrapToken);
@@ -54,10 +51,7 @@ public class KeycloakBootstrap {
         admin.ensureRealm(PLATFORM_REALM);
         admin.ensureRealmRole(PLATFORM_REALM, OPERATOR_ROLE);
         KeycloakUser operator = admin.ensureUserWithTemporaryPassword(
-            PLATFORM_REALM,
-            config.operatorUsername(),
-            config.operatorTemporaryPassword()
-        );
+                PLATFORM_REALM, config.operatorUsername(), config.operatorTemporaryPassword());
         admin.ensureUserRealmRole(PLATFORM_REALM, operator.id(), OPERATOR_ROLE);
 
         // Step 5: Verify the service account can obtain a token BEFORE deleting the bootstrap admin
@@ -65,9 +59,8 @@ public class KeycloakBootstrap {
 
         // Step 6: Only now delete the bootstrap admin from master (invariant I4)
         KeycloakUser bootstrapUser = admin.findUserByUsername(MASTER_REALM, config.bootstrapUsername())
-            .orElseThrow(() -> new KeycloakBootstrapException(
-                "Bootstrap admin user '" + config.bootstrapUsername() + "' not found in master"
-            ));
+                .orElseThrow(() -> new KeycloakBootstrapException(
+                        "Bootstrap admin user '" + config.bootstrapUsername() + "' not found in master"));
         admin.deleteUser(MASTER_REALM, bootstrapUser.id());
 
         return BootstrapResult.BOOTSTRAPPED;
@@ -87,9 +80,7 @@ public class KeycloakBootstrap {
             tokenClient.clientCredentialsToken(SERVICE_ACCOUNT_CLIENT_ID, serviceAccountSecret);
         } catch (KeycloakTokenException e) {
             throw new KeycloakBootstrapException(
-                "Service account token verification failed; bootstrap admin was not deleted: " + e.getMessage(),
-                e
-            );
+                    "Service account token verification failed; bootstrap admin was not deleted: " + e.getMessage(), e);
         }
     }
 }

@@ -1,13 +1,12 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
 
 public class MasterTokenClient {
 
@@ -35,20 +34,22 @@ public class MasterTokenClient {
     }
 
     private TokenResponse requestToken(MultiValueMap<String, String> form) {
-        TokenResponse response = restClient.post()
-            .uri("/realms/master/protocol/openid-connect/token")
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .body(form)
-            .retrieve()
-            .onStatus(HttpStatusCode::isError, (req, res) -> {
-                String body = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
-                throw new KeycloakTokenException(
-                    "Master token request failed (HTTP " + res.getStatusCode().value() + "): " + body
-                );
-            })
-            .body(TokenResponse.class);
+        TokenResponse response = restClient
+                .post()
+                .uri("/realms/master/protocol/openid-connect/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> {
+                    String body = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                    throw new KeycloakTokenException("Master token request failed (HTTP "
+                            + res.getStatusCode().value() + "): " + body);
+                })
+                .body(TokenResponse.class);
 
-        if (response == null || response.accessToken() == null || response.accessToken().isBlank()) {
+        if (response == null
+                || response.accessToken() == null
+                || response.accessToken().isBlank()) {
             throw new KeycloakTokenException("Master token response was empty");
         }
         return response;

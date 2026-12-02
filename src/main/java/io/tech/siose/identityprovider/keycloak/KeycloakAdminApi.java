@@ -1,11 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.RestClient;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -13,6 +8,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.RestClient;
 
 class KeycloakAdminApi {
 
@@ -21,14 +20,17 @@ class KeycloakAdminApi {
     KeycloakAdminApi(RestClient restClient, Supplier<String> accessTokenSupplier) {
         Objects.requireNonNull(restClient, "restClient must not be null");
         Objects.requireNonNull(accessTokenSupplier, "accessTokenSupplier must not be null");
-        this.restClient = restClient.mutate()
-            .requestInterceptor((request, body, execution) -> {
-                request.getHeaders().setBearerAuth(accessTokenSupplier.get());
-                return execution.execute(request, body);
-            })
-            .defaultStatusHandler(HttpStatusCode::isError, (req, res) ->
-                throwAdminError(req.getMethod() + " " + req.getURI().getPath(), res))
-            .build();
+        this.restClient = restClient
+                .mutate()
+                .requestInterceptor((request, body, execution) -> {
+                    request.getHeaders().setBearerAuth(accessTokenSupplier.get());
+                    return execution.execute(request, body);
+                })
+                .defaultStatusHandler(
+                        HttpStatusCode::isError,
+                        (req, res) -> throwAdminError(
+                                req.getMethod() + " " + req.getURI().getPath(), res))
+                .build();
     }
 
     KeycloakAdminApi(RestClient restClient, String accessToken) {
@@ -38,8 +40,7 @@ class KeycloakAdminApi {
     private static void throwAdminError(String operation, ClientHttpResponse response) throws IOException {
         String body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
         throw new KeycloakAdminException(
-            operation + " failed (HTTP " + response.getStatusCode().value() + "): " + body
-        );
+                operation + " failed (HTTP " + response.getStatusCode().value() + "): " + body);
     }
 
     private static String requireNotBlank(String value, String name) {
@@ -52,17 +53,15 @@ class KeycloakAdminApi {
     Optional<KeycloakRealm> findRealm(String realmName) {
         requireNotBlank(realmName, "realmName");
 
-        return restClient.get()
-            .uri("/admin/realms/{realm}", realmName)
-            .exchange((req, res) -> {
-                if (res.getStatusCode().value() == 404) {
-                    return Optional.<KeycloakRealm>empty();
-                }
-                if (res.getStatusCode().isError()) {
-                    throwAdminError("Find realm", res);
-                }
-                return Optional.ofNullable(res.bodyTo(KeycloakRealm.class));
-            });
+        return restClient.get().uri("/admin/realms/{realm}", realmName).exchange((req, res) -> {
+            if (res.getStatusCode().value() == 404) {
+                return Optional.<KeycloakRealm>empty();
+            }
+            if (res.getStatusCode().isError()) {
+                throwAdminError("Find realm", res);
+            }
+            return Optional.ofNullable(res.bodyTo(KeycloakRealm.class));
+        });
     }
 
     KeycloakRealm ensureRealm(String realmName) {
@@ -74,37 +73,37 @@ class KeycloakAdminApi {
         }
         createRealm(realmName);
         return findRealm(realmName)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Realm '" + realmName + "' not found after create"
-            ));
+                .orElseThrow(() -> new KeycloakAdminException("Realm '" + realmName + "' not found after create"));
     }
 
     void createRealm(String realmName) {
         requireNotBlank(realmName, "realmName");
 
-        restClient.post()
-            .uri("/admin/realms")
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(new CreateRealmPayload(realmName, true))
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .post()
+                .uri("/admin/realms")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CreateRealmPayload(realmName, true))
+                .retrieve()
+                .toBodilessEntity();
     }
 
     Optional<KeycloakRole> findRealmRole(String realm, String roleName) {
         requireNotBlank(realm, "realm");
         requireNotBlank(roleName, "roleName");
 
-        return restClient.get()
-            .uri("/admin/realms/{realm}/roles/{roleName}", realm, roleName)
-            .exchange((req, res) -> {
-                if (res.getStatusCode().value() == 404) {
-                    return Optional.<KeycloakRole>empty();
-                }
-                if (res.getStatusCode().isError()) {
-                    throwAdminError("Find realm role", res);
-                }
-                return Optional.ofNullable(res.bodyTo(KeycloakRole.class));
-            });
+        return restClient
+                .get()
+                .uri("/admin/realms/{realm}/roles/{roleName}", realm, roleName)
+                .exchange((req, res) -> {
+                    if (res.getStatusCode().value() == 404) {
+                        return Optional.<KeycloakRole>empty();
+                    }
+                    if (res.getStatusCode().isError()) {
+                        throwAdminError("Find realm role", res);
+                    }
+                    return Optional.ofNullable(res.bodyTo(KeycloakRole.class));
+                });
     }
 
     KeycloakRole ensureRealmRole(String realm, String roleName) {
@@ -116,34 +115,35 @@ class KeycloakAdminApi {
             return existing.get();
         }
 
-        restClient.post()
-            .uri("/admin/realms/{realm}/roles", realm)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(new CreateRolePayload(roleName))
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/roles", realm)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CreateRolePayload(roleName))
+                .retrieve()
+                .toBodilessEntity();
 
         return findRealmRole(realm, roleName)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Realm role '" + roleName + "' not found after create in realm '" + realm + "'"
-            ));
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Realm role '" + roleName + "' not found after create in realm '" + realm + "'"));
     }
 
     Optional<KeycloakUser> findUserByUsername(String realm, String username) {
         requireNotBlank(realm, "realm");
         requireNotBlank(username, "username");
 
-        KeycloakUser[] users = restClient.get()
-            .uri("/admin/realms/{realm}/users?username={username}&exact=true", realm, username)
-            .retrieve()
-            .body(KeycloakUser[].class);
+        KeycloakUser[] users = restClient
+                .get()
+                .uri("/admin/realms/{realm}/users?username={username}&exact=true", realm, username)
+                .retrieve()
+                .body(KeycloakUser[].class);
 
         if (users == null) {
             return Optional.empty();
         }
         return Arrays.stream(users)
-            .filter(user -> username.equalsIgnoreCase(user.username()))
-            .findFirst();
+                .filter(user -> username.equalsIgnoreCase(user.username()))
+                .findFirst();
     }
 
     // Creates the user with a temporary password (causing Keycloak to add UPDATE_PASSWORD to
@@ -160,22 +160,19 @@ class KeycloakAdminApi {
         }
 
         CreateUserPayload payload = new CreateUserPayload(
-            username,
-            true,
-            List.of(new CredentialPayload("password", temporaryPassword, true))
-        );
+                username, true, List.of(new CredentialPayload("password", temporaryPassword, true)));
 
-        restClient.post()
-            .uri("/admin/realms/{realm}/users", realm)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(payload)
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/users", realm)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toBodilessEntity();
 
         return findUserByUsername(realm, username)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "User '" + username + "' not found after create in realm '" + realm + "'"
-            ));
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "User '" + username + "' not found after create in realm '" + realm + "'"));
     }
 
     // Keycloak treats assigning an already-mapped realm role as a 204 No Content no-op
@@ -186,26 +183,27 @@ class KeycloakAdminApi {
         requireNotBlank(roleName, "roleName");
 
         KeycloakRole role = findRealmRole(realm, roleName)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Realm role '" + roleName + "' not found in realm '" + realm + "'"
-            ));
+                .orElseThrow(() ->
+                        new KeycloakAdminException("Realm role '" + roleName + "' not found in realm '" + realm + "'"));
 
-        restClient.post()
-            .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(List.of(role))
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(List.of(role))
+                .retrieve()
+                .toBodilessEntity();
     }
 
     List<KeycloakRole> userRealmRoles(String realm, String userId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(userId, "userId");
 
-        KeycloakRole[] roles = restClient.get()
-            .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
-            .retrieve()
-            .body(KeycloakRole[].class);
+        KeycloakRole[] roles = restClient
+                .get()
+                .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
+                .retrieve()
+                .body(KeycloakRole[].class);
 
         return roles == null ? List.of() : List.of(roles);
     }
@@ -214,17 +212,18 @@ class KeycloakAdminApi {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
 
-        KeycloakClient[] clients = restClient.get()
-            .uri("/admin/realms/{realm}/clients?clientId={clientId}", realm, clientId)
-            .retrieve()
-            .body(KeycloakClient[].class);
+        KeycloakClient[] clients = restClient
+                .get()
+                .uri("/admin/realms/{realm}/clients?clientId={clientId}", realm, clientId)
+                .retrieve()
+                .body(KeycloakClient[].class);
 
         if (clients == null) {
             return Optional.empty();
         }
         return Arrays.stream(clients)
-            .filter(client -> clientId.equals(client.clientId()))
-            .findFirst();
+                .filter(client -> clientId.equals(client.clientId()))
+                .findFirst();
     }
 
     KeycloakClient ensureServiceAccountClient(String realm, String clientId, String clientSecret) {
@@ -233,39 +232,33 @@ class KeycloakAdminApi {
         requireNotBlank(clientSecret, "clientSecret");
 
         ServiceAccountClientPayload payload = new ServiceAccountClientPayload(
-            clientId,
-            "openid-connect",
-            true,
-            false,
-            "client-secret",
-            clientSecret,
-            true,
-            false,
-            false,
-            false
-        );
+                clientId, "openid-connect", true, false, "client-secret", clientSecret, true, false, false, false);
 
         Optional<KeycloakClient> existing = findClient(realm, clientId);
         if (existing.isEmpty()) {
-            restClient.post()
-                .uri("/admin/realms/{realm}/clients", realm)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(payload)
-                .retrieve()
-                .toBodilessEntity();
+            restClient
+                    .post()
+                    .uri("/admin/realms/{realm}/clients", realm)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
         } else {
-            restClient.put()
-                .uri("/admin/realms/{realm}/clients/{id}", realm, existing.get().id())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(payload)
-                .retrieve()
-                .toBodilessEntity();
+            restClient
+                    .put()
+                    .uri(
+                            "/admin/realms/{realm}/clients/{id}",
+                            realm,
+                            existing.get().id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
         }
 
         return findClient(realm, clientId)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Client '" + clientId + "' not found after ensure in realm '" + realm + "'"
-            ));
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Client '" + clientId + "' not found after ensure in realm '" + realm + "'"));
     }
 
     void ensureServiceAccountRealmRole(String realm, String clientId, String roleName) {
@@ -296,104 +289,100 @@ class KeycloakAdminApi {
         requireNotBlank(scopeName, "scopeName");
 
         KeycloakClient client = findClient(realm, clientId)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Client '" + clientId + "' not found in realm '" + realm + "'"
-            ));
+                .orElseThrow(() ->
+                        new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
         KeycloakClientScope scope = findClientScope(realm, scopeName);
 
-        restClient.put()
-            .uri("/admin/realms/{realm}/clients/{clientId}/default-client-scopes/{scopeId}",
-                realm, client.id(), scope.id())
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .put()
+                .uri(
+                        "/admin/realms/{realm}/clients/{clientId}/default-client-scopes/{scopeId}",
+                        realm,
+                        client.id(),
+                        scope.id())
+                .retrieve()
+                .toBodilessEntity();
     }
-
 
     void deleteUser(String realm, String userId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(userId, "userId");
 
-        restClient.delete()
-            .uri("/admin/realms/{realm}/users/{userId}", realm, userId)
-            .retrieve()
-            .toBodilessEntity();
+        restClient
+                .delete()
+                .uri("/admin/realms/{realm}/users/{userId}", realm, userId)
+                .retrieve()
+                .toBodilessEntity();
     }
 
     // Without query parameters, Keycloak returns only human users (excluding service-account users).
     List<KeycloakUser> listUsers(String realm) {
         requireNotBlank(realm, "realm");
 
-        KeycloakUser[] users = restClient.get()
-            .uri("/admin/realms/{realm}/users", realm)
-            .retrieve()
-            .body(KeycloakUser[].class);
+        KeycloakUser[] users = restClient
+                .get()
+                .uri("/admin/realms/{realm}/users", realm)
+                .retrieve()
+                .body(KeycloakUser[].class);
 
         return users == null ? List.of() : List.of(users);
     }
 
     private KeycloakUser serviceAccountUser(String realm, String clientId) {
         KeycloakClient client = findClient(realm, clientId)
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Client '" + clientId + "' not found in realm '" + realm + "'"
-            ));
+                .orElseThrow(() ->
+                        new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
 
-        KeycloakUser user = restClient.get()
-            .uri("/admin/realms/{realm}/clients/{id}/service-account-user", realm, client.id())
-            .retrieve()
-            .body(KeycloakUser.class);
+        KeycloakUser user = restClient
+                .get()
+                .uri("/admin/realms/{realm}/clients/{id}/service-account-user", realm, client.id())
+                .retrieve()
+                .body(KeycloakUser.class);
 
         if (user == null || user.id() == null || user.id().isBlank()) {
             throw new KeycloakAdminException(
-                "Service account user not found for client '" + clientId + "' in realm '" + realm + "'"
-            );
+                    "Service account user not found for client '" + clientId + "' in realm '" + realm + "'");
         }
         return user;
     }
 
     private KeycloakClientScope findClientScope(String realm, String scopeName) {
-        KeycloakClientScope[] scopes = restClient.get()
-            .uri("/admin/realms/{realm}/client-scopes", realm)
-            .retrieve()
-            .body(KeycloakClientScope[].class);
+        KeycloakClientScope[] scopes = restClient
+                .get()
+                .uri("/admin/realms/{realm}/client-scopes", realm)
+                .retrieve()
+                .body(KeycloakClientScope[].class);
 
         if (scopes == null) {
             throw new KeycloakAdminException("Client scope '" + scopeName + "' not found in realm '" + realm + "'");
         }
         return Arrays.stream(scopes)
-            .filter(scope -> scopeName.equals(scope.name()))
-            .findFirst()
-            .orElseThrow(() -> new KeycloakAdminException(
-                "Client scope '" + scopeName + "' not found in realm '" + realm + "'"
-            ));
+                .filter(scope -> scopeName.equals(scope.name()))
+                .findFirst()
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Client scope '" + scopeName + "' not found in realm '" + realm + "'"));
     }
 
     private record ServiceAccountClientPayload(
-        String clientId,
-        String protocol,
-        boolean enabled,
-        boolean publicClient,
-        String clientAuthenticatorType,
-        String secret,
-        boolean serviceAccountsEnabled,
-        boolean standardFlowEnabled,
-        boolean directAccessGrantsEnabled,
-        boolean implicitFlowEnabled
-    ) {
-    }
+            String clientId,
+            String protocol,
+            boolean enabled,
+            boolean publicClient,
+            String clientAuthenticatorType,
+            String secret,
+            boolean serviceAccountsEnabled,
+            boolean standardFlowEnabled,
+            boolean directAccessGrantsEnabled,
+            boolean implicitFlowEnabled) {}
 
-    private record CreateRealmPayload(String realm, boolean enabled) {
-    }
+    private record CreateRealmPayload(String realm, boolean enabled) {}
 
-    private record CreateRolePayload(String name) {
-    }
+    private record CreateRolePayload(String name) {}
 
-    private record CreateUserPayload(String username, boolean enabled, List<CredentialPayload> credentials) {
-    }
+    private record CreateUserPayload(String username, boolean enabled, List<CredentialPayload> credentials) {}
 
-    private record CredentialPayload(String type, String value, boolean temporary) {
-    }
+    private record CredentialPayload(String type, String value, boolean temporary) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record KeycloakClientScope(String id, String name) {
-    }
+    private record KeycloakClientScope(String id, String name) {}
 }

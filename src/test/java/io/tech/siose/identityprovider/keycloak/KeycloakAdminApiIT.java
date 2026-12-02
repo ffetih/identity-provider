@@ -1,14 +1,14 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers
 class KeycloakAdminApiIT {
@@ -22,8 +22,8 @@ class KeycloakAdminApiIT {
 
     private KeycloakAdminApi adminClient(RestClient restClient) {
         String token = new MasterTokenClient(restClient)
-            .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
-            .accessToken();
+                .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+                .accessToken();
         return new KeycloakAdminApi(restClient, token);
     }
 
@@ -67,10 +67,11 @@ class KeycloakAdminApiIT {
         KeycloakClient updated = admin.ensureServiceAccountClient("master", clientId, newSecret);
 
         assertThat(updated.id()).isEqualTo(initial.id());
-        assertThat(tokenClient.clientCredentialsToken(clientId, newSecret).accessToken()).isNotBlank();
+        assertThat(tokenClient.clientCredentialsToken(clientId, newSecret).accessToken())
+                .isNotBlank();
         assertThatThrownBy(() -> tokenClient.clientCredentialsToken(clientId, oldSecret))
-            .isInstanceOf(KeycloakTokenException.class)
-            .hasMessageNotContaining(oldSecret);
+                .isInstanceOf(KeycloakTokenException.class)
+                .hasMessageNotContaining(oldSecret);
     }
 
     @Test
@@ -91,52 +92,45 @@ class KeycloakAdminApiIT {
         bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
 
         assertThat(bootstrapAdmin.serviceAccountRealmRoles("master", clientId))
-            .extracting(KeycloakRole::name)
-            .contains("create-realm")
-            .doesNotContain("admin");
+                .extracting(KeycloakRole::name)
+                .contains("create-realm")
+                .doesNotContain("admin");
 
         KeycloakAdminApi serviceAccountAdmin = new KeycloakAdminApi(
-            restClient,
-            () -> tokenClient.clientCredentialsToken(clientId, secret).accessToken()
-        );
+                restClient,
+                () -> tokenClient.clientCredentialsToken(clientId, secret).accessToken());
 
         // Can create a realm and administer it
         serviceAccountAdmin.createRealm("tenant-alpha");
-        KeycloakClient tenantClient = serviceAccountAdmin.ensureServiceAccountClient(
-            "tenant-alpha",
-            "tenant-mgmt",
-            "tenant-mgmt-secret"
-        );
+        KeycloakClient tenantClient =
+                serviceAccountAdmin.ensureServiceAccountClient("tenant-alpha", "tenant-mgmt", "tenant-mgmt-secret");
         assertThat(tenantClient.clientId()).isEqualTo("tenant-mgmt");
         assertThat(tenantClient.serviceAccountsEnabled()).isTrue();
 
         // Cannot read or manage master
         assertThatThrownBy(() -> serviceAccountAdmin.findClient("master", clientId))
-            .isInstanceOf(KeycloakAdminException.class)
-            .hasMessageContaining("HTTP 403");
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403");
 
         assertThatThrownBy(() -> serviceAccountAdmin.ensureServiceAccountRealmRole("master", clientId, "admin"))
-            .isInstanceOf(KeycloakAdminException.class)
-            .hasMessageContaining("HTTP 403");
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403");
 
         // Cannot manage a realm created by someone else (e.g. platform realm created by bootstrap)
         bootstrapAdmin.createRealm("other-realm");
         assertThatThrownBy(() -> serviceAccountAdmin.ensureServiceAccountClient(
-            "other-realm",
-            "forbidden-client",
-            "forbidden-secret"
-        ))
-            .isInstanceOf(KeycloakAdminException.class)
-            .hasMessageContaining("HTTP 403")
-            .hasMessageNotContaining("forbidden-secret");
+                        "other-realm", "forbidden-client", "forbidden-secret"))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403")
+                .hasMessageNotContaining("forbidden-secret");
     }
 
     @Test
     void ensuresPlatformRealmOperatorRoleAndUserIdempotently() {
         RestClient restClient = restClient();
         String bootstrapToken = new MasterTokenClient(restClient)
-            .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
-            .accessToken();
+                .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+                .accessToken();
         KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(restClient, bootstrapToken);
 
         // First run: creates platform realm, operator role, and operator user with temporary password
@@ -148,11 +142,8 @@ class KeycloakAdminApiIT {
         assertThat(firstRole.id()).isNotBlank();
         assertThat(firstRole.name()).isEqualTo("operator");
 
-        KeycloakUser firstUser = bootstrapAdmin.ensureUserWithTemporaryPassword(
-            "platform",
-            "operator",
-            "TempOperatorPass1!"
-        );
+        KeycloakUser firstUser =
+                bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "operator", "TempOperatorPass1!");
         assertThat(firstUser.id()).isNotBlank();
         assertThat(firstUser.username()).isEqualTo("operator");
         assertThat(firstUser.enabled()).isTrue();
@@ -160,8 +151,8 @@ class KeycloakAdminApiIT {
 
         bootstrapAdmin.ensureUserRealmRole("platform", firstUser.id(), "operator");
         assertThat(bootstrapAdmin.userRealmRoles("platform", firstUser.id()))
-            .extracting(KeycloakRole::name)
-            .contains("operator");
+                .extracting(KeycloakRole::name)
+                .contains("operator");
 
         CredentialSummary[] firstCredentials = userCredentials(restClient, bootstrapToken, "platform", firstUser.id());
         assertThat(firstCredentials).hasSize(1);
@@ -174,19 +165,17 @@ class KeycloakAdminApiIT {
         KeycloakRole secondRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
         assertThat(secondRole).isEqualTo(firstRole);
 
-        KeycloakUser secondUser = bootstrapAdmin.ensureUserWithTemporaryPassword(
-            "platform",
-            "operator",
-            "DifferentTempPass2!"
-        );
+        KeycloakUser secondUser =
+                bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "operator", "DifferentTempPass2!");
         assertThat(secondUser).isEqualTo(firstUser);
 
         bootstrapAdmin.ensureUserRealmRole("platform", secondUser.id(), "operator");
         assertThat(bootstrapAdmin.userRealmRoles("platform", secondUser.id()))
-            .extracting(KeycloakRole::name)
-            .contains("operator");
+                .extracting(KeycloakRole::name)
+                .contains("operator");
 
-        CredentialSummary[] secondCredentials = userCredentials(restClient, bootstrapToken, "platform", secondUser.id());
+        CredentialSummary[] secondCredentials =
+                userCredentials(restClient, bootstrapToken, "platform", secondUser.id());
         assertThat(secondCredentials).containsExactly(firstCredentials[0]);
     }
 
@@ -204,15 +193,14 @@ class KeycloakAdminApiIT {
     }
 
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
-        return restClient.get()
-            .uri("/admin/realms/{realm}/users/{userId}/credentials", realm, userId)
-            .headers(headers -> headers.setBearerAuth(token))
-            .retrieve()
-            .body(CredentialSummary[].class);
+        return restClient
+                .get()
+                .uri("/admin/realms/{realm}/users/{userId}/credentials", realm, userId)
+                .headers(headers -> headers.setBearerAuth(token))
+                .retrieve()
+                .body(CredentialSummary[].class);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record CredentialSummary(String id, String type) {
-    }
-
+    private record CredentialSummary(String id, String type) {}
 }
