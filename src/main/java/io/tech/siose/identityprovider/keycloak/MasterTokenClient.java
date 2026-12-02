@@ -1,6 +1,5 @@
 package io.tech.siose.identityprovider.keycloak;
 
-import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -24,8 +23,7 @@ public class MasterTokenClient {
         form.add("client_id", "admin-cli");
         form.add("username", username);
         form.add("password", password);
-
-        return getTokenResponse(form);
+        return requestToken(form);
     }
 
     TokenResponse clientCredentialsToken(String clientId, String clientSecret) {
@@ -37,11 +35,6 @@ public class MasterTokenClient {
     }
 
     private TokenResponse requestToken(MultiValueMap<String, String> form) {
-        return getTokenResponse(form);
-    }
-
-    @NonNull
-    private TokenResponse getTokenResponse(MultiValueMap<String, String> form) {
         TokenResponse response = restClient.post()
             .uri("/realms/master/protocol/openid-connect/token")
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
