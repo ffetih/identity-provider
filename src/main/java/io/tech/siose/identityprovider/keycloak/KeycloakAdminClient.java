@@ -106,6 +106,8 @@ class KeycloakAdminClient {
             ));
     }
 
+    // Keycloak treats assigning an already-mapped realm role as a 204 No Content no-op
+    // (verified by the double call in KeycloakAdminClientIT).
     void ensureServiceAccountRealmRole(String realm, String clientId, String roleName) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
@@ -124,6 +126,11 @@ class KeycloakAdminClient {
             .toBodilessEntity();
     }
 
+    // Keycloak 26.8.2 enforces RFC 9700 Admin API audience/scope checks: without the built-in
+    // "kc-admin-api" client scope, custom service-account tokens fail on POST /admin/realms with
+    // HTTP 401 Unauthorized ({"error":"HTTP 401 Unauthorized"}) before role checks even run.
+    // Assigning it as a default scope adds the "kc-admin-api" scope and Admin API audience (aud)
+    // to issued tokens. PUT .../default-client-scopes/{scopeId} is idempotent (204 No Content).
     void ensureDefaultClientScope(String realm, String clientId, String scopeName) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");

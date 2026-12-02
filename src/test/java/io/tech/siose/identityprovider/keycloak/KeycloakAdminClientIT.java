@@ -117,5 +117,16 @@ class KeycloakAdminClientIT {
         assertThatThrownBy(() -> serviceAccountAdmin.ensureServiceAccountRealmRole("master", clientId, "admin"))
             .isInstanceOf(KeycloakAdminException.class)
             .hasMessageContaining("HTTP 403");
+
+        // Cannot manage a realm created by someone else (e.g. platform realm created by bootstrap)
+        bootstrapAdmin.createRealm("other-realm");
+        assertThatThrownBy(() -> serviceAccountAdmin.ensureServiceAccountClient(
+            "other-realm",
+            "forbidden-client",
+            "forbidden-secret"
+        ))
+            .isInstanceOf(KeycloakAdminException.class)
+            .hasMessageContaining("HTTP 403")
+            .hasMessageNotContaining("forbidden-secret");
     }
 }
