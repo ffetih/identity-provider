@@ -1,6 +1,5 @@
-package io.tech.siose.identityprovider;
+package io.tech.siose.identityprovider.keycloak;
 
-import io.tech.siose.identityprovider.support.KeycloakContainers;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
