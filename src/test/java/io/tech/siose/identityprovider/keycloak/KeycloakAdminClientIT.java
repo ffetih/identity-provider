@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
@@ -129,4 +130,76 @@ class KeycloakAdminClientIT {
             .hasMessageContaining("HTTP 403")
             .hasMessageNotContaining("forbidden-secret");
     }
+
+    @Test
+    void ensuresPlatformRealmOperatorRoleAndUserIdempotently() {
+        RestClient restClient = restClient();
+        String bootstrapToken = new MasterTokenClient(restClient)
+            .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+            .accessToken();
+        KeycloakAdminClient bootstrapAdmin = new KeycloakAdminClient(restClient, bootstrapToken);
+
+        // First run: creates platform realm, operator role, and operator user with temporary password
+        KeycloakRealm firstRealm = bootstrapAdmin.ensureRealm("platform");
+        assertThat(firstRealm.realm()).isEqualTo("platform");
+        assertThat(firstRealm.enabled()).isTrue();
+
+        KeycloakRole firstRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
+        assertThat(firstRole.id()).isNotBlank();
+        assertThat(firstRole.name()).isEqualTo("operator");
+
+        KeycloakUser firstUser = bootstrapAdmin.ensureUserWithTemporaryPassword(
+            "platform",
+            "operator",
+            "TempOperatorPass1!"
+        );
+        assertThat(firstUser.id()).isNotBlank();
+        assertThat(firstUser.username()).isEqualTo("operator");
+        assertThat(firstUser.enabled()).isTrue();
+        assertThat(firstUser.requiredActions()).contains("UPDATE_PASSWORD");
+
+        bootstrapAdmin.ensureUserRealmRole("platform", firstUser.id(), "operator");
+        assertThat(bootstrapAdmin.userRealmRoles("platform", firstUser.id()))
+            .extracting(KeycloakRole::name)
+            .contains("operator");
+
+        CredentialSummary[] firstCredentials = userCredentials(restClient, bootstrapToken, "platform", firstUser.id());
+        assertThat(firstCredentials).hasSize(1);
+        assertThat(firstCredentials[0].type()).isEqualTo("password");
+
+        // Second run: idempotent — realm, role, user, role mapping, and password credential stay unchanged
+        KeycloakRealm secondRealm = bootstrapAdmin.ensureRealm("platform");
+        assertThat(secondRealm).isEqualTo(firstRealm);
+
+        KeycloakRole secondRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
+        assertThat(secondRole).isEqualTo(firstRole);
+
+        KeycloakUser secondUser = bootstrapAdmin.ensureUserWithTemporaryPassword(
+            "platform",
+            "operator",
+            "DifferentTempPass2!"
+        );
+        assertThat(secondUser).isEqualTo(firstUser);
+
+        bootstrapAdmin.ensureUserRealmRole("platform", secondUser.id(), "operator");
+        assertThat(bootstrapAdmin.userRealmRoles("platform", secondUser.id()))
+            .extracting(KeycloakRole::name)
+            .contains("operator");
+
+        CredentialSummary[] secondCredentials = userCredentials(restClient, bootstrapToken, "platform", secondUser.id());
+        assertThat(secondCredentials).containsExactly(firstCredentials[0]);
+    }
+
+    private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
+        return restClient.get()
+            .uri("/admin/realms/{realm}/users/{userId}/credentials", realm, userId)
+            .headers(headers -> headers.setBearerAuth(token))
+            .retrieve()
+            .body(CredentialSummary[].class);
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record CredentialSummary(String id, String type) {
+    }
+
 }
