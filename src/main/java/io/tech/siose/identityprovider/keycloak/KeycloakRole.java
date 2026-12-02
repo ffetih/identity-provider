@@ -3,5 +3,4 @@ package io.tech.siose.identityprovider.keycloak;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record KeycloakRole(String id, String name) {
-}
+record KeycloakRole(String id, String name) {}

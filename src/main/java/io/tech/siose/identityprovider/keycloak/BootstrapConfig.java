@@ -1,12 +1,11 @@
 package io.tech.siose.identityprovider.keycloak;
 
 public record BootstrapConfig(
-    String bootstrapUsername,
-    String bootstrapPassword,
-    String serviceAccountSecret,
-    String operatorUsername,
-    String operatorTemporaryPassword
-) {
+        String bootstrapUsername,
+        String bootstrapPassword,
+        String serviceAccountSecret,
+        String operatorUsername,
+        String operatorTemporaryPassword) {
     public BootstrapConfig {
         requireNotBlank(bootstrapUsername, "bootstrapUsername");
         requireNotBlank(bootstrapPassword, "bootstrapPassword");
@@ -24,7 +23,7 @@ public record BootstrapConfig(
     // Never expose passwords or secrets if this config is logged (invariant I10).
     @Override
     public String toString() {
-        return "BootstrapConfig[bootstrapUsername=" + bootstrapUsername
-            + ", operatorUsername=" + operatorUsername + "]";
+        return "BootstrapConfig[bootstrapUsername=" + bootstrapUsername + ", operatorUsername=" + operatorUsername
+                + "]";
     }
 }
