@@ -308,6 +308,29 @@ class KeycloakAdminApi {
             .toBodilessEntity();
     }
 
+
+    void deleteUser(String realm, String userId) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+
+        restClient.delete()
+            .uri("/admin/realms/{realm}/users/{userId}", realm, userId)
+            .retrieve()
+            .toBodilessEntity();
+    }
+
+    // Without query parameters, Keycloak returns only human users (excluding service-account users).
+    List<KeycloakUser> listUsers(String realm) {
+        requireNotBlank(realm, "realm");
+
+        KeycloakUser[] users = restClient.get()
+            .uri("/admin/realms/{realm}/users", realm)
+            .retrieve()
+            .body(KeycloakUser[].class);
+
+        return users == null ? List.of() : List.of(users);
+    }
+
     private KeycloakUser serviceAccountUser(String realm, String clientId) {
         KeycloakClient client = findClient(realm, clientId)
             .orElseThrow(() -> new KeycloakAdminException(
