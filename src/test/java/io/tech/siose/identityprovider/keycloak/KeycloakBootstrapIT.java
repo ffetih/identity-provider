@@ -36,11 +36,6 @@ class KeycloakBootstrapIT {
             "TempOperatorPass1!"
         );
 
-        // Invariant I10: config.toString() must never expose passwords or secrets
-        assertThat(config.toString())
-            .doesNotContain(config.bootstrapPassword())
-            .doesNotContain(config.serviceAccountSecret())
-            .doesNotContain(config.operatorTemporaryPassword());
 
         KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient);
 
@@ -116,6 +111,22 @@ class KeycloakBootstrapIT {
             .hasMessageContaining("invalid_grant")
             .hasMessageNotContaining("wrong-bootstrap-password")
             .hasMessageNotContaining("wrong-service-account-secret");
+    }
+
+    @Test
+    void configToStringDoesNotLeakSecrets() {
+        BootstrapConfig config = new BootstrapConfig(
+            "bootstrap-admin",
+            "super-secret-bootstrap-pass",
+            "super-secret-sa-key",
+            "platform-operator",
+            "super-secret-temp-pass"
+        );
+
+        assertThat(config.toString())
+            .doesNotContain("super-secret-bootstrap-pass")
+            .doesNotContain("super-secret-sa-key")
+            .doesNotContain("super-secret-temp-pass");
     }
 
     private KeycloakAdminApi createTestAuditor(RestClient restClient, MasterTokenClient tokenClient) {
