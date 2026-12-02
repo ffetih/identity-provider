@@ -1,14 +1,11 @@
-package io.tech.siose.identityprovider;
+package io.tech.siose.identityprovider.keycloak;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
-import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,15 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class KeycloakContainerIT {
 
     @Container
-    static GenericContainer<?> keycloak =
-        new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.2"))
-            .withCommand("start-dev")
-            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "bootstrap")
-            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "bootstrap")
-            .withEnv("KC_HEALTH_ENABLED", "true")
-            .withExposedPorts(8080, 9000)
-            .waitingFor(Wait.forHttp("/health/ready").forPort(9000)
-                .withStartupTimeout(Duration.ofMinutes(2)));
+    static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
     @Test
     void masterRealmPublishesDiscoveryDocument() {
@@ -38,4 +27,6 @@ class KeycloakContainerIT {
 
         assertThat(discovery.get("issuer")).isEqualTo(baseUrl + "/realms/master");
     }
+
+
 }

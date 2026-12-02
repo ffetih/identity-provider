@@ -1,0 +1,43 @@
+package io.tech.siose.identityprovider.keycloak;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@Testcontainers
+class MasterTokenClientIT {
+
+    @Container
+    static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
+
+    private MasterTokenClient client() {
+        return new MasterTokenClient(RestClient.create(KeycloakContainers.baseUrl(keycloak)));
+    }
+
+    @Test
+    void obtainsJwtForValidBootstrapCredentials() {
+        TokenResponse token = client().passwordToken(
+            KeycloakContainers.BOOTSTRAP_USERNAME,
+            KeycloakContainers.BOOTSTRAP_PASSWORD
+        );
+
+        assertThat(token.accessToken()).isNotBlank();
+        assertThat(token.expiresIn()).isPositive();
+        assertThat(token.accessToken().split("\\.")).hasSize(3);
+    }
+
+    @Test
+    void rejectsWrongPasswordWithoutLeakingIt() {
+        String wrongPassword = "wrong-bootstrap-secret";
+
+        assertThatThrownBy(() -> client().passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, wrongPassword))
+            .isInstanceOf(KeycloakTokenException.class)
+            .hasMessageContaining("invalid_grant")
+            .hasMessageNotContaining(wrongPassword);
+    }
+}
