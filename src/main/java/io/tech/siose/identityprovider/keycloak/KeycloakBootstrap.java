@@ -1,0 +1,95 @@
+package io.tech.siose.identityprovider.keycloak;
+
+import org.springframework.web.client.RestClient;
+
+import java.util.Objects;
+
+public class KeycloakBootstrap {
+
+    static final String MASTER_REALM = "master";
+    static final String SERVICE_ACCOUNT_CLIENT_ID = "identity-provider-admin";
+    static final String CREATE_REALM_ROLE = "create-realm";
+    static final String ADMIN_API_SCOPE = "kc-admin-api";
+    static final String PLATFORM_REALM = "platform";
+    static final String OPERATOR_ROLE = "operator";
+
+    private final RestClient restClient;
+    private final MasterTokenClient tokenClient;
+
+    public KeycloakBootstrap(RestClient restClient) {
+        this.restClient = Objects.requireNonNull(restClient, "restClient must not be null");
+        this.tokenClient = new MasterTokenClient(this.restClient);
+    }
+
+    public BootstrapResult run(BootstrapConfig config) {
+        Objects.requireNonNull(config, "config must not be null");
+
+        String bootstrapToken;
+        try {
+            bootstrapToken = tokenClient.passwordToken(
+                config.bootstrapUsername(),
+                config.bootstrapPassword()
+            ).accessToken();
+        } catch (KeycloakTokenException bootstrapLoginFailed) {
+            if (canServiceAccountAuthenticate(config.serviceAccountSecret())) {
+                return BootstrapResult.ALREADY_BOOTSTRAPPED;
+            }
+            throw new KeycloakBootstrapException(
+                "Bootstrap admin sign-in failed and service account could not authenticate: "
+                    + bootstrapLoginFailed.getMessage(),
+                bootstrapLoginFailed
+            );
+        }
+
+        KeycloakAdminApi admin = new KeycloakAdminApi(restClient, bootstrapToken);
+
+        // Step 2: Ensure the facade's confidential service-account client in master
+        admin.ensureServiceAccountClient(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, config.serviceAccountSecret());
+
+        // Step 3: Grant least-privilege realm role and Admin API scope
+        admin.ensureServiceAccountRealmRole(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, CREATE_REALM_ROLE);
+        admin.ensureDefaultClientScope(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, ADMIN_API_SCOPE);
+
+        // Step 4: Ensure platform realm, operator role, and operator user with temporary password
+        admin.ensureRealm(PLATFORM_REALM);
+        admin.ensureRealmRole(PLATFORM_REALM, OPERATOR_ROLE);
+        KeycloakUser operator = admin.ensureUserWithTemporaryPassword(
+            PLATFORM_REALM,
+            config.operatorUsername(),
+            config.operatorTemporaryPassword()
+        );
+        admin.ensureUserRealmRole(PLATFORM_REALM, operator.id(), OPERATOR_ROLE);
+
+        // Step 5: Verify the service account can obtain a token BEFORE deleting the bootstrap admin
+        verifyServiceAccountCanAuthenticate(config.serviceAccountSecret());
+
+        // Step 6: Only now delete the bootstrap admin from master (invariant I4)
+        KeycloakUser bootstrapUser = admin.findUserByUsername(MASTER_REALM, config.bootstrapUsername())
+            .orElseThrow(() -> new KeycloakBootstrapException(
+                "Bootstrap admin user '" + config.bootstrapUsername() + "' not found in master"
+            ));
+        admin.deleteUser(MASTER_REALM, bootstrapUser.id());
+
+        return BootstrapResult.BOOTSTRAPPED;
+    }
+
+    private boolean canServiceAccountAuthenticate(String serviceAccountSecret) {
+        try {
+            tokenClient.clientCredentialsToken(SERVICE_ACCOUNT_CLIENT_ID, serviceAccountSecret);
+            return true;
+        } catch (KeycloakTokenException e) {
+            return false;
+        }
+    }
+
+    private void verifyServiceAccountCanAuthenticate(String serviceAccountSecret) {
+        try {
+            tokenClient.clientCredentialsToken(SERVICE_ACCOUNT_CLIENT_ID, serviceAccountSecret);
+        } catch (KeycloakTokenException e) {
+            throw new KeycloakBootstrapException(
+                "Service account token verification failed; bootstrap admin was not deleted: " + e.getMessage(),
+                e
+            );
+        }
+    }
+}
