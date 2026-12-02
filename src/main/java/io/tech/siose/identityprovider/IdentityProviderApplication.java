@@ -1,10 +1,11 @@
-package io.tech.siose.identity.provider;
+package io.tech.siose.identityprovider;
 
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class IdentityProviderApplication {
-    static void main(String[] args) {
-        
+     static void main(String[] args) {
+        SpringApplication.run(IdentityProviderApplication.class, args);
     }
 }

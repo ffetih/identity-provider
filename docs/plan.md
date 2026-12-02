@@ -158,7 +158,7 @@ Each invariant is checked by an automated test.
 
 ### 6.1 Tech Stack
 
-- **Facade service:** Java 25 + Spring Boot 4.x: Spring Web (REST API), Spring Security OAuth2 Resource Server with one JWT validator per tenant issuer, Actuator, and an internal adapter around the Keycloak Admin Client (`keycloak-admin-client`)
+- **Facade service:** Java 25 + Spring Boot 4.x: Spring Web (REST API), Spring Security OAuth2 Resource Server with one JWT validator per tenant issuer, Actuator, and an internal adapter that calls the Keycloak Admin REST API with Spring `RestClient` (service-account token via Spring Security OAuth2 client credentials). No Keycloak client library in production code.
 - **Identity engine:** Keycloak 26.x (single instance in v1) backed by PostgreSQL 17
 - **Local dev & testing:** Docker Compose for local runs; Testcontainers (`testcontainers-keycloak`) for integration tests against a real Keycloak instance
 - **CI:** GitHub Actions (build, tests, container image)
