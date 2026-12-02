@@ -1,1 +1,8 @@
-.idea
+.idea/
+target/
+*.iml
+.vscode/
+*.log
+.env
+*.key
+keys.txt
