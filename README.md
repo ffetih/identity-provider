@@ -8,13 +8,31 @@ it or its admin credentials.
 
 Status: early development. Plan: [docs/plan.md](docs/plan.md)
 
-## Code formatting
+## Run locally
 
-Java code is formatted with [Palantir Java Format](https://github.com/palantir/palantir-java-format)
-via Spotless. `./mvnw validate` checks formatting before compilation.
+**Prerequisites:** Docker (with Docker Compose) and Java 25.
 
-- Format from the command line: `./mvnw spotless:apply`
-- In IntelliJ IDEA: install the **palantir-java-format** plugin and enable *Settings → Tools → Actions on Save → Reformat code*
+1. Create your local environment file and replace the placeholder values (keep `.env` out of Git):
+   ```bash
+   cp .env.example .env
+   ```
+   Generate the service-account secret once with `openssl rand -base64 32` and set
+   it as `BOOTSTRAP_SERVICE_ACCOUNT_SECRET` in `.env`.
+
+2. Start PostgreSQL and Keycloak, then wait until both services report `(healthy)`:
+   ```bash
+   docker compose up -d
+   docker compose ps
+   ```
+
+**What you get:** Keycloak 26 running at `http://localhost:8180` (bound to
+`127.0.0.1` only), backed by PostgreSQL 17.
+
+**Next:** initialize Keycloak by following [Bootstrapping Keycloak](#bootstrapping-keycloak) below.
+
+To stop the stack:
+- `docker compose down` — stops the containers and keeps the PostgreSQL data volume.
+- `docker compose down -v` — stops the containers and deletes the PostgreSQL volume (wipes all Keycloak data).
 
 ## Bootstrapping Keycloak
 
@@ -23,9 +41,8 @@ The `bootstrap` profile runs a one-shot setup without starting a web server (see
 `identity-provider-admin` in `master`, creates the `platform` realm and operator
 account, verifies the service account, and deletes the temporary bootstrap admin.
 
-Generate the service-account secret once (`openssl rand -base64 32`) and store it
-in `.env` as `BOOTSTRAP_SERVICE_ACCOUNT_SECRET`. The facade will use the same
-secret; if you change it later, run bootstrap again to update the client.
+The facade uses the same `BOOTSTRAP_SERVICE_ACCOUNT_SECRET` stored in `.env`; if
+you change it later, run bootstrap again to update the client.
 
 ```bash
 ./mvnw package -DskipTests
@@ -42,3 +59,11 @@ For the operator's first sign-in, open
 `http://localhost:8180/realms/platform/account` and log in with
 `BOOTSTRAP_OPERATOR_USERNAME` and `BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD` —
 Keycloak will require setting a new password immediately.
+
+## Code formatting
+
+Java code is formatted with [Palantir Java Format](https://github.com/palantir/palantir-java-format)
+via Spotless. `./mvnw validate` checks formatting before compilation.
+
+- Format from the command line: `./mvnw spotless:apply`
+- In IntelliJ IDEA: install the **palantir-java-format** plugin and enable *Settings → Tools → Actions on Save → Reformat code*
