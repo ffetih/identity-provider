@@ -20,11 +20,18 @@ exits. Locally it is started with `--spring.profiles.active=bootstrap`; in
 Kubernetes it runs as a Job from the same image, with its own Secret.
 
 It calls the Keycloak Admin REST API through the same internal adapter the facade
-uses, and every step is idempotent ("ensure", not "create"):
+uses, and every step is idempotent ("ensure", not "create").
 
-1. Sign in to `master` with the bootstrap admin.
+**Inputs** (environment variables or Secret, never committed): Keycloak URL,
+bootstrap admin username and password, service-account client secret, operator
+username and temporary password.
+
+1. Sign in to `master` with the bootstrap admin. This is the only password-based
+   sign-in in the platform: the operator's own one-time credential, used once
+   against `master` on the internal network, never an end-user flow (ADR-0001
+   still applies to all tenant sign-in).
 2. Ensure the confidential client `identity-provider-admin` in `master`:
-   service account on, standard flow, password grant and implicit flow off.
+   service account on; standard flow, password grant and implicit flow off.
    Its secret is an input, provided by the operator, never generated or printed.
 3. Grant the service account the smallest role set the facade needs
    (starting point: `create-realm`; verified by tests).
