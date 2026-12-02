@@ -29,19 +29,18 @@ class BootstrapRunnerIT {
     void bootstrapsKeycloakWithoutWebServerAndSecondRunSucceeds() {
         String baseUrl = KeycloakContainers.baseUrl(keycloak);
         String serviceAccountSecret = "runner-service-account-secret";
-        String[] properties = {
-            "bootstrap.keycloak-url=" + baseUrl,
-            "bootstrap.admin-username=" + KeycloakContainers.BOOTSTRAP_USERNAME,
-            "bootstrap.admin-password=" + KeycloakContainers.BOOTSTRAP_PASSWORD,
-            "bootstrap.service-account-secret=" + serviceAccountSecret,
-            "bootstrap.operator-username=platform-operator",
-            "bootstrap.operator-temporary-password=TempOperatorPass1!"
+        String[] args = {
+            "--bootstrap.keycloak-url=" + baseUrl,
+            "--bootstrap.admin-username=" + KeycloakContainers.BOOTSTRAP_USERNAME,
+            "--bootstrap.admin-password=" + KeycloakContainers.BOOTSTRAP_PASSWORD,
+            "--bootstrap.service-account-secret=" + serviceAccountSecret,
+            "--bootstrap.operator-username=platform-operator",
+            "--bootstrap.operator-temporary-password=TempOperatorPass1!"
         };
 
         try (ConfigurableApplicationContext firstRun = new SpringApplicationBuilder(IdentityProviderApplication.class)
                 .profiles("bootstrap")
-                .properties(properties)
-                .run()) {
+                .run(args)) {
             assertThat(firstRun).isNotInstanceOf(WebApplicationContext.class);
             assertThat(firstRun.containsBean("bootstrapRunner")).isTrue();
         }
@@ -85,8 +84,7 @@ class BootstrapRunnerIT {
         // Second run: already bootstrapped, exits cleanly
         try (ConfigurableApplicationContext secondRun = new SpringApplicationBuilder(IdentityProviderApplication.class)
                 .profiles("bootstrap")
-                .properties(properties)
-                .run()) {
+                .run(args)) {
             assertThat(secondRun).isNotInstanceOf(WebApplicationContext.class);
         }
     }
@@ -97,14 +95,13 @@ class BootstrapRunnerIT {
 
         assertThatThrownBy(() -> new SpringApplicationBuilder(IdentityProviderApplication.class)
                         .profiles("bootstrap")
-                        .properties(
-                                "bootstrap.keycloak-url=" + baseUrl,
-                                "bootstrap.admin-username=bootstrap",
-                                "bootstrap.admin-password=bootstrap",
-                                "bootstrap.service-account-secret=some-secret",
-                                "bootstrap.operator-username=",
-                                "bootstrap.operator-temporary-password=TempPass1!")
-                        .run())
+                        .run(
+                                "--bootstrap.keycloak-url=" + baseUrl,
+                                "--bootstrap.admin-username=bootstrap",
+                                "--bootstrap.admin-password=bootstrap",
+                                "--bootstrap.service-account-secret=some-secret",
+                                "--bootstrap.operator-username=",
+                                "--bootstrap.operator-temporary-password=TempPass1!"))
                 .hasStackTraceContaining("operatorUsername");
     }
 }
