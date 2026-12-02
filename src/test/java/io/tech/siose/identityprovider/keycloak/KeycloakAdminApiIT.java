@@ -192,6 +192,37 @@ class KeycloakAdminApiIT {
         assertThat(second).isEqualTo(first);
     }
 
+    @Test
+    void cachedTokenCanAdministerNewlyCreatedRealmWithoutRefresh() {
+        RestClient restClient = restClient();
+        KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
+        MasterTokenClient tokenClient = new MasterTokenClient(restClient);
+        String clientId = "identity-provider-admin-cached-token-test";
+        String secret = "cached-token-test-secret";
+
+        bootstrapAdmin.ensureServiceAccountClient("master", clientId, secret);
+        bootstrapAdmin.ensureServiceAccountRealmRole("master", clientId, "create-realm");
+        bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
+
+        // Obtain ONE token and reuse it (simulating Spring Security's OAuth2 token cache)
+        String cachedToken =
+                tokenClient.clientCredentialsToken(clientId, secret).accessToken();
+        KeycloakAdminApi cachedTokenAdmin = new KeycloakAdminApi(restClient, cachedToken);
+
+        // Creating the realm and immediately managing a client in it both succeed with the SAME token
+        cachedTokenAdmin.createRealm("tenant-cached-token");
+        KeycloakClient tenantClient =
+                cachedTokenAdmin.ensureServiceAccountClient("tenant-cached-token", "tenant-mgmt", "tenant-mgmt-secret");
+
+        assertThat(tenantClient.clientId()).isEqualTo("tenant-mgmt");
+        assertThat(tenantClient.serviceAccountsEnabled()).isTrue();
+
+        // The same token still cannot touch master
+        assertThatThrownBy(() -> cachedTokenAdmin.findClient("master", clientId))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403");
+    }
+
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
         return restClient
                 .get()
