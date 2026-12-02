@@ -17,7 +17,7 @@ public final class KeycloakContainers {
     }
 
     public static GenericContainer<?> newKeycloak() {
-        return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.2"))
+        return new GenericContainer<>(IMAGE)
             .withCommand("start-dev")
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", BOOTSTRAP_USERNAME)
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", BOOTSTRAP_PASSWORD)
