@@ -79,7 +79,8 @@ class BootstrapRunnerIT {
                         .body(bootstrapForm)
                         .retrieve()
                         .toBodilessEntity())
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+                .isInstanceOf(HttpClientErrorException.BadRequest.class)
+                .hasMessageContaining("invalid_grant");
 
         // Second run: already bootstrapped, exits cleanly
         try (ConfigurableApplicationContext secondRun = new SpringApplicationBuilder(IdentityProviderApplication.class)
