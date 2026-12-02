@@ -1,0 +1,186 @@
+# identity-provider — Architecture & v1 Plan
+
+## 1. Purpose
+
+`identity-provider` is a multi-tenant identity service operated as a managed platform and rented to companies. Each company (tenant) gets an isolated identity space for its applications: users, roles, OIDC clients, standard sign-in, and tokens.
+
+Tenants manage that space exclusively through `identity-provider`'s public Tenant API. They never get access to the Keycloak instance underneath or to operator credentials.
+
+**Design principle:** The Spring Boot facade service is a **tenant management, policy, and onboarding facade**, not a password proxy. End-user authentication runs over standard OIDC, so tenant applications never handle raw user passwords.
+
+---
+
+## 2. Actors
+
+- **Operator (platform owner):** Onboards, suspends, and reactivates tenants; issues and rotates tenant API credentials; operates the platform.
+- **Tenant backend:** A customer's server-side application. Manages its own users, roles, and OIDC clients through the Tenant API.
+- **End user:** A tenant's customer or employee who signs in to a tenant's application.
+- **Resource server:** A tenant's API. Validates access tokens using that tenant's public signing keys (JWKS) obtained via OIDC discovery.
+
+---
+
+## 3. Core Architecture & Decisions
+
+### 3.1 Two Planes: Management Plane vs. Auth (OIDC) Plane
+
+```text
+                       Internet (Public Ingress)
+                                  │
+           ┌──────────────────────┴──────────────────────┐
+           │                                             │
+           ▼                                             ▼
+  /v1/tenants/{tenantId}/...                 Tenant OIDC endpoints only
+  (Tenant Management API)                    (login, token, discovery, JWKS)
+           │                                 [blocks /admin/*, master, platform]
+           ▼                                             │
+  ┌─────────────────┐     Cluster-internal Admin API     │    ┌────────────┐
+  │ Spring Boot     │ ───────────────────────────────────┼──► │  Keycloak  │──► PostgreSQL
+  │ Facade          │                                    │    │            │
+  │ (Management &   │                                    └──► │            │
+  │  Policy Plane)  │                                         └────────────┘
+  └─────────────────┘                                         (Admin Console &
+           ▲                                                   /admin/* internal)
+  kubectl port-forward
+  /v1/operator/... (no public Ingress)
+           │
+       Operator
+```
+
+- **Management plane (Spring Boot facade):** Exposes the public Tenant API (`/v1/tenants/{tenantId}/...`) and the internal-only Operator API (`/v1/operator/...`). Communicates with Keycloak's Admin API exclusively over the private cluster network (`ClusterIP`).
+- **Auth / OIDC plane (Keycloak):** Handles end-user login, token issuance, logout, OIDC discovery (`.well-known/openid-configuration`), and JWKS. Only these public protocol paths for active tenants are exposed through Ingress; the Keycloak Admin Console and `/admin/**` are never exposed externally.
+
+### 3.2 End-User Sign-In & Machine Clients
+
+- **End-user sign-in:** Standard OIDC **Authorization Code + PKCE**. The user's browser is redirected to `identity-provider`'s login page, authenticates there, and returns to the tenant app with an authorization code that the app exchanges for tokens.
+- **No password proxy (ROPC):** Passing end-user passwords through a tenant app or `/auth/login` proxy is explicitly rejected (deprecated by OAuth 2.0 Security BCP, removed in OAuth 2.1, breaks SSO/MFA readiness, and fails enterprise security reviews). Standard OIDC libraries (e.g., Spring Security OAuth2 Client) work out of the box with no custom integration code.
+- **Machine-to-machine (M2M):** OAuth 2.0 **Client Credentials** flow — used both by tenant backends calling the Tenant API and by tenant service-to-service clients.
+
+### 3.3 Tenant Isolation Model
+
+- **One Keycloak realm per tenant.** Each tenant gets isolated signing keys (JWKS), user namespaces (no cross-tenant email or username collisions), token lifetimes, password policies, and login branding.
+- **v1 scale boundary:** Designed for tens of operator-onboarded B2B tenants (well within single-cluster Keycloak realm limits), not thousands of self-serve free signups.
+
+### 3.4 API Vocabulary & Facade Boundary
+
+- **Engine-agnostic management API:** Public endpoints use `/v1/tenants/{tenantId}/...` (and operator endpoints use `/v1/operator/tenants/...`). Public schemas, DTOs, error codes, and documentation never expose the words `realm` or `Keycloak`. All Keycloak SDK calls stay confined behind an internal adapter layer.
+- **`tenantId` rules:** Immutable, URL-safe slug (lowercase alphanumeric and hyphens). Reserved names (`master`, `platform`, `admin`, `system`) are rejected at onboarding.
+- **Intentional v1 trade-off on OIDC issuer URLs:** Tenants configure only a single `issuer` URL and resolve all endpoints via `.well-known/openid-configuration` (never hardcoding Keycloak paths). In v1, the issuer URL retains Keycloak's native `/realms/{tenantId}` path rather than introducing fragile reverse-proxy path rewriting.
+- **One public issuer:** Keycloak runs with a fixed public hostname (`KC_HOSTNAME`), so every token's `iss` is `https://<auth-domain>/realms/{tenantId}` however the token was requested. In-cluster calls from the facade use the internal Service address.
+
+---
+
+## 4. Security & Trust Boundaries
+
+### 4.1 Operator Identity & Access
+
+- **`master` realm:** Used **only** by `identity-provider`'s own confidential service account to manage tenant realms. No human logs into `master`.
+- **`platform` realm:** Dedicated realm for human operator authentication to the Operator API.
+- **Bootstrap admin deletion:** The initial Keycloak bootstrap admin account is deleted immediately after environment initialization.
+- **No public Ingress for operator access:** The Operator API (`/v1/operator/**`) has no Ingress route; the operator reaches it exclusively via `kubectl port-forward`.
+- **Break-glass recovery:** If operator access or service account credentials are lost, recovery is performed from inside the cluster using Keycloak's `kc.sh bootstrap-admin` command, followed by deleting the temporary bootstrap account again.
+
+### 4.2 Tenant Backend Authorization
+
+- Onboarding issues a dedicated confidential `client_credentials` credential bound to that specific tenant.
+- The management client lives inside the tenant's own identity space. Every request to `/v1/tenants/{tenantId}/...` validates the bearer token and checks that it was issued by `{tenantId}`'s identity space (issuer), to that tenant's management client, with the `identity-provider-tenant-api` audience. Any mismatch fails closed; cross-tenant attempts return `403 Forbidden`.
+- Suspending a tenant disables both Tenant API access and end-user authentication / token issuance for that tenant. Access tokens already issued stay valid until they expire, so access-token lifetime is kept short (5 minutes by default).
+
+### 4.3 Ingress Allowlist (Default-Deny)
+
+| Surface | Exposure | Notes |
+| --- | --- | --- |
+| Tenant Management API (`/v1/tenants/**`) | Public Ingress | Authenticated via tenant M2M bearer token |
+| Tenant OIDC Auth Plane | Public Ingress | Strict allowlist: authorization, token, logout, userinfo, discovery, JWKS, plus the login form's `login-actions` and theme `resources` paths |
+| `master` and `platform` realm OIDC paths | **Blocked at Ingress** | Internal cluster / `port-forward` only |
+| Keycloak Admin Console & `/admin/**` | **Blocked at Ingress** | Never exposed publicly |
+| Operator API (`/v1/operator/**`) | **Blocked at Ingress** | Accessed via `kubectl port-forward` |
+| PostgreSQL | Cluster-internal only | Accessible only by Keycloak (and platform metadata store if added) |
+
+### 4.4 Policies the Facade Enforces
+
+The Tenant API is not a pass-through to Keycloak. Before any change, the facade applies platform policy:
+
+- A tenant cannot read, modify, or delete its own management client, and cannot assign administrative or platform roles to anyone.
+- Every tenant client has the password grant and the implicit flow disabled; public clients must use PKCE.
+- Redirect URIs must be absolute `https` URLs (`http://localhost` is allowed for development clients).
+- Passwords set through the Tenant API are temporary: the user must change them at first sign-in.
+- Brute-force protection is enabled for every tenant at onboarding.
+
+### 4.5 Security Invariants
+
+Each invariant is checked by an automated test.
+
+1. **I1** Keycloak's Admin API and Admin Console are unreachable from outside the cluster.
+2. **I2** The `master` and `platform` realms are unreachable through Ingress.
+3. **I3** The Operator API has no Ingress route.
+4. **I4** After bootstrap, no human account exists in `master`.
+5. **I5** A credential of tenant A receives `403` on every `/v1/tenants/{B}/...` endpoint.
+6. **I6** A token issued by tenant A is rejected by tenant B's resource server (different issuer and signing keys).
+7. **I7** A tenant cannot read, change, or delete its management client, or grant administrative roles.
+8. **I8** No tenant client can use the password grant or the implicit flow.
+9. **I9** For a suspended tenant, sign-in, token issuance, and the Tenant API are all refused.
+10. **I10** The management credential is returned exactly once and never written to logs.
+11. **I11** Public API schemas, responses, and error messages never contain the words `realm` or `keycloak`.
+
+---
+
+## 5. v1 API Surface & Scope
+
+### 5.1 Operator Plane (`/v1/operator/...`)
+
+- `POST /v1/operator/tenants` — Onboard a tenant (create isolated identity space, default policies, and tenant management client; return `tenantId`, OIDC `issuer` URL, and one-time management credential).
+- `GET /v1/operator/tenants` / `GET /v1/operator/tenants/{tenantId}` — Inspect tenant metadata and status (`ACTIVE`, `SUSPENDED`).
+- `POST /v1/operator/tenants/{tenantId}/suspend` — Suspend a tenant (blocks sign-in, token issuance, and Tenant API access).
+- `POST /v1/operator/tenants/{tenantId}/activate` — Reactivate a suspended tenant.
+- `POST /v1/operator/tenants/{tenantId}/credentials/rotate` — Rotate a tenant backend's management client secret.
+
+### 5.2 Tenant Management Plane (`/v1/tenants/{tenantId}/...`)
+
+- **Users:** Create, get, list/search, update, enable/disable, delete, and set/reset password (admin-initiated by the tenant backend).
+- **Roles (RBAC):** Create, list, and delete tenant roles; assign and unassign roles to users (included in issued JWT access tokens).
+- **Clients:** Register, inspect, update, and delete OIDC clients (confidential web apps, public PKCE SPAs/native apps, and M2M service clients) with strict redirect URI validation; rotate confidential client secrets.
+- **Configuration:** Retrieve tenant OIDC `issuer` and discovery URL for configuring tenant apps and resource servers.
+
+### 5.3 Explicitly Not in v1
+
+- Admin or tenant web UI (only the themed OIDC login page is shown to end users)
+- Social login or external IdP federation (Google, GitHub, SAML)
+- Multi-factor authentication (MFA / TOTP / WebAuthn)
+- Email / SMTP flows (self-service password reset, email verification, invite emails) — user lifecycle and password resets are driven via the Tenant API in v1
+- Fine-grained authorization (ABAC, policy engine, Keycloak Authorization Services / UMA) — v1 is RBAC only
+- Self-service tenant signup and billing / usage metering
+- Custom domain per tenant (all tenants share the platform auth domain in v1)
+- Keycloak high availability (single Keycloak instance in v1; stateless facade service)
+
+---
+
+## 6. Tech Stack & Delivery Roadmap
+
+### 6.1 Tech Stack
+
+- **Facade service:** Java 25 + Spring Boot 4.x: Spring Web (REST API), Spring Security OAuth2 Resource Server with one JWT validator per tenant issuer, Actuator, and an internal adapter around the Keycloak Admin Client (`keycloak-admin-client`)
+- **Identity engine:** Keycloak 26.x (single instance in v1) backed by PostgreSQL 17
+- **Local dev & testing:** Docker Compose for local runs; Testcontainers (`testcontainers-keycloak`) for integration tests against a real Keycloak instance
+- **CI:** GitHub Actions (build, tests, container image)
+- **Deployment:** Kubernetes on a local k3d cluster, delivered by Argo CD (GitOps), with strict Ingress path allowlisting and `kubectl port-forward` for operator access
+- **Secrets:** SOPS + age; operator and service-account secrets are encrypted in Git and decrypted only in the cluster
+- **Observability:** Micrometer metrics (Prometheus) and OpenTelemetry traces from the facade; Keycloak metrics and admin events
+- **Documentation:** this plan and ADRs in `docs/`; an Antora site on GitHub Pages later
+
+### 6.2 Phased Implementation
+
+1. **Phase 1 — Foundation & Bootstrap:** Project structure, Spring Boot skeleton, Docker Compose (Keycloak + PostgreSQL), repeatable bootstrap flow (`master` service account, `platform` realm, bootstrap admin removal), health checks.
+2. **Phase 2 — Operator Plane & Tenant Lifecycle:** Tenant onboarding, reserved-name validation, inspect/list, suspend/activate, credential rotation, integration tests.
+3. **Phase 3 — Tenant Management API & Isolation:** Tenant-scoped bearer auth with strict cross-tenant negative tests; Users, Roles (RBAC), and OIDC Clients CRUD + secret rotation.
+4. **Phase 4 — End-User OIDC Verification:** Minimal themed login page, end-to-end verification of Authorization Code + PKCE sign-in, Resource Server JWT validation via JWKS, M2M client credentials flow, and suspend-blocks-access verification.
+5. **Phase 5 — Kubernetes, GitOps & Hardening:** k3d cluster, Kubernetes manifests delivered by Argo CD, SOPS-encrypted secrets, Ingress allowlist verification (confirming `/admin/**`, `master`, `platform`, and `/v1/operator/**` are unreachable externally), and structured audit logging.
+6. **Phase 6 — Observability & Documentation:** Metrics and traces with a dashboard, operational runbooks (onboarding, credential rotation, break-glass recovery), and the documentation site.
+
+---
+
+## 7. Open Questions
+
+- Where does tenant metadata live in v1: Keycloak realm attributes only, or a small database owned by the facade?
+- Should credential rotation keep the old secret valid for a short grace period, so a tenant can switch without downtime?
+- For a tenant that does not exist, should the Tenant API answer `404` rather than `403`, to avoid revealing tenant names?
+- Do tenants need rate limits or quotas on the Tenant API in v1?
