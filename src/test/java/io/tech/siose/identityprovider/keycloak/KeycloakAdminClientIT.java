@@ -190,6 +190,19 @@ class KeycloakAdminClientIT {
         assertThat(secondCredentials).containsExactly(firstCredentials[0]);
     }
 
+    @Test
+    void matchesExistingUserCaseInsensitively() {
+        RestClient restClient = restClient();
+        KeycloakAdminClient bootstrapAdmin = adminClient(restClient);
+
+        bootstrapAdmin.ensureRealm("platform");
+        KeycloakUser first = bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass1!");
+        KeycloakUser second = bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass2!");
+
+        assertThat(first.username()).isEqualTo("mixedcaseop");
+        assertThat(second).isEqualTo(first);
+    }
+
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
         return restClient.get()
             .uri("/admin/realms/{realm}/users/{userId}/credentials", realm, userId)
