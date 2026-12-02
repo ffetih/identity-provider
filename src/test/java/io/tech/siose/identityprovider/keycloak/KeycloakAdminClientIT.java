@@ -71,4 +71,51 @@ class KeycloakAdminClientIT {
             .isInstanceOf(KeycloakTokenException.class)
             .hasMessageNotContaining(oldSecret);
     }
+
+    @Test
+    void grantsCreateRealmAsLeastPrivilegeRole() {
+        RestClient restClient = restClient();
+        KeycloakAdminClient bootstrapAdmin = adminClient(restClient);
+        MasterTokenClient tokenClient = new MasterTokenClient(restClient);
+        String clientId = "identity-provider-admin-role-test";
+        String secret = "service-account-role-secret";
+
+        bootstrapAdmin.ensureServiceAccountClient("master", clientId, secret);
+
+        // Idempotent: granting the same role twice succeeds with no duplicate
+        bootstrapAdmin.ensureServiceAccountRealmRole("master", clientId, "create-realm");
+        bootstrapAdmin.ensureServiceAccountRealmRole("master", clientId, "create-realm");
+
+        bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
+        bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
+
+        assertThat(bootstrapAdmin.serviceAccountRealmRoles("master", clientId))
+            .extracting(KeycloakRole::name)
+            .contains("create-realm")
+            .doesNotContain("admin");
+
+        KeycloakAdminClient serviceAccountAdmin = new KeycloakAdminClient(
+            restClient,
+            () -> tokenClient.clientCredentialsToken(clientId, secret).accessToken()
+        );
+
+        // Can create a realm and administer it
+        serviceAccountAdmin.createRealm("tenant-alpha");
+        KeycloakClient tenantClient = serviceAccountAdmin.ensureServiceAccountClient(
+            "tenant-alpha",
+            "tenant-mgmt",
+            "tenant-mgmt-secret"
+        );
+        assertThat(tenantClient.clientId()).isEqualTo("tenant-mgmt");
+        assertThat(tenantClient.serviceAccountsEnabled()).isTrue();
+
+        // Cannot read or manage master
+        assertThatThrownBy(() -> serviceAccountAdmin.findClient("master", clientId))
+            .isInstanceOf(KeycloakAdminException.class)
+            .hasMessageContaining("HTTP 403");
+
+        assertThatThrownBy(() -> serviceAccountAdmin.ensureServiceAccountRealmRole("master", clientId, "admin"))
+            .isInstanceOf(KeycloakAdminException.class)
+            .hasMessageContaining("HTTP 403");
+    }
 }
