@@ -1,0 +1,46 @@
+package io.tech.siose.identityprovider.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+class KeycloakRealmRolesConverterTest {
+
+    private final KeycloakRealmRolesConverter converter = new KeycloakRealmRolesConverter();
+
+    @Test
+    void returnsEmptyWhenRealmAccessIsMissingOrMalformed() {
+        assertThat(converter.convert(jwtBuilder().build())).isEmpty();
+        assertThat(converter.convert(
+                        jwtBuilder().claim("realm_access", "not-a-map").build()))
+                .isEmpty();
+        assertThat(converter.convert(jwtBuilder()
+                        .claim("realm_access", Map.of("roles", "not-a-list"))
+                        .build()))
+                .isEmpty();
+    }
+
+    @Test
+    void ignoresNonStringAndBlankRoles() {
+        Jwt jwt = jwtBuilder()
+                .claim("realm_access", Map.of("roles", List.of(123, "", "   ", "operator")))
+                .build();
+
+        assertThat(converter.convert(jwt))
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_operator");
+    }
+
+    private static Jwt.Builder jwtBuilder() {
+        return Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("user-1")
+                .issuedAt(Instant.now().minusSeconds(10))
+                .expiresAt(Instant.now().plusSeconds(300));
+    }
+}
