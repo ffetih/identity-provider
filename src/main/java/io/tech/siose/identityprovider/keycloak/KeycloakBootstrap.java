@@ -11,6 +11,9 @@ public class KeycloakBootstrap {
     static final String ADMIN_API_SCOPE = "kc-admin-api";
     static final String PLATFORM_REALM = "platform";
     static final String OPERATOR_ROLE = "operator";
+    static final String OPERATOR_CLI_CLIENT_ID = "operator-cli";
+    static final String OPERATOR_API_AUDIENCE_MAPPER = "operator-api-audience";
+    static final String OPERATOR_API_AUDIENCE = "identity-provider-operator-api";
 
     private final RestClient restClient;
     private final MasterTokenClient tokenClient;
@@ -53,6 +56,9 @@ public class KeycloakBootstrap {
         KeycloakUser operator = admin.ensureUserWithTemporaryPassword(
                 PLATFORM_REALM, config.operatorUsername(), config.operatorTemporaryPassword());
         admin.ensureUserRealmRole(PLATFORM_REALM, operator.id(), OPERATOR_ROLE);
+        admin.ensureDeviceClient(PLATFORM_REALM, OPERATOR_CLI_CLIENT_ID);
+        admin.ensureAudienceMapper(
+                PLATFORM_REALM, OPERATOR_CLI_CLIENT_ID, OPERATOR_API_AUDIENCE_MAPPER, OPERATOR_API_AUDIENCE);
 
         // Step 5: Verify the service account can obtain a token BEFORE deleting the bootstrap admin
         verifyServiceAccountCanAuthenticate(config.serviceAccountSecret());

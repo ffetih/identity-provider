@@ -76,6 +76,19 @@ class KeycloakBootstrapIT {
         assertThat(auditor.userRealmRoles(KeycloakBootstrap.PLATFORM_REALM, operator.id()))
                 .extracting(KeycloakRole::name)
                 .contains(KeycloakBootstrap.OPERATOR_ROLE);
+        // operator-cli device client and audience mapper exist in platform (ADR-0003)
+        KeycloakClient operatorCli = auditor.findClient(
+                        KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID)
+                .orElseThrow();
+        assertThat(operatorCli.publicClient()).isTrue();
+        assertThat(operatorCli.directAccessGrantsEnabled()).isFalse();
+        assertThat(operatorCli.attributes()).containsEntry("oauth2.device.authorization.grant.enabled", "true");
+        assertThat(auditor.listProtocolMappers(
+                        KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID))
+                .filteredOn(mapper -> KeycloakBootstrap.OPERATOR_API_AUDIENCE_MAPPER.equals(mapper.name()))
+                .singleElement()
+                .satisfies(mapper -> assertThat(mapper.config())
+                        .containsEntry("included.custom.audience", KeycloakBootstrap.OPERATOR_API_AUDIENCE));
 
         // Second run: bootstrap admin is gone, service account still authenticates -> ALREADY_BOOTSTRAPPED
         assertThat(bootstrap.run(config)).isEqualTo(BootstrapResult.ALREADY_BOOTSTRAPPED);
