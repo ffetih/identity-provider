@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,8 +19,13 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+/**
+ * Verifies the facade's runtime service-account token: Spring OAuth2 client credentials,
+ * token caching despite master's 60 s token lifetime, and least privilege at runtime.
+ */
 @SpringBootTest
 @Testcontainers
+@DisplayName("Runtime KeycloakAdminApi bean with OAuth2 client credentials")
 class KeycloakAdminBeanIT {
 
     // Includes +, /, = characters like `openssl rand -base64 32` to verify Basic-auth encoding
@@ -55,6 +61,7 @@ class KeycloakAdminBeanIT {
     }
 
     @Test
+    @DisplayName("Creates and lists realms while reusing one cached service-account token")
     void createsAndListsRealmsWhileReusingCachedServiceAccountToken() {
         assertThat(keycloakAdminApi.listRealms()).isEmpty();
 
@@ -74,6 +81,7 @@ class KeycloakAdminBeanIT {
     }
 
     @Test
+    @DisplayName("Runtime service account cannot read master or platform realms (403)")
     void cannotReadMasterOrPlatformRealms() {
         assertThatThrownBy(() -> keycloakAdminApi.findClient(
                         KeycloakBootstrap.MASTER_REALM, KeycloakBootstrap.SERVICE_ACCOUNT_CLIENT_ID))

@@ -23,6 +23,11 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+/**
+ * Real Keycloak tokens go through the real JwtDecoder and converter, so this test proves the wiring
+ * that {@link OperatorSecurityTest} cannot. Each negative test asserts which defence layer rejects
+ * the token, using the WWW-Authenticate header.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -63,6 +68,7 @@ class OperatorSecurityIT {
     }
 
     @Test
+    @DisplayName("Master token is rejected at signature verification: no matching key (401)")
     void masterRealmTokenReturns401() throws Exception {
         // Rejected at signature verification: master's signing key is not in platform's JWKS
         mockMvc.perform(get("/v1/operator/whoami").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.masterToken()))
@@ -80,7 +86,7 @@ class OperatorSecurityIT {
     }
 
     @Test
-    @DisplayName("Platform token with audience but without operator role is forbidden (403)")
+    @DisplayName("Platform token without the operator-api audience is rejected by the audience check (401)")
     void platformTokenWithoutAudienceReturns401() throws Exception {
         // Signature and issuer pass, rejected by the audience claim validator
         mockMvc.perform(get("/v1/operator/whoami")
@@ -90,6 +96,7 @@ class OperatorSecurityIT {
     }
 
     @Test
+    @DisplayName("Platform token with audience but without the operator role is forbidden (403)")
     void platformTokenWithAudienceButWithoutOperatorRoleReturns403() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.platformTokenWithoutRole()))

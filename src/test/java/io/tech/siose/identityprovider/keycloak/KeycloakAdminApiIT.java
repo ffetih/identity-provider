@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -17,7 +18,12 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+/**
+ * Integration tests of the Keycloak Admin REST API adapter. Several tests also pin Keycloak
+ * behaviour the platform relies on; see {@code docs/keycloak-behaviour.md}.
+ */
 @Testcontainers
+@DisplayName("KeycloakAdminApi against real Keycloak (ADR-0002, ADR-0003, ADR-0004)")
 class KeycloakAdminApiIT {
 
     @Container
@@ -35,6 +41,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Ensures the master service-account client; a second run changes nothing")
     void ensuresServiceAccountClientAndIsIdempotent() {
         RestClient restClient = restClient();
         KeycloakAdminApi admin = adminClient(restClient);
@@ -70,6 +77,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Secret rotation: the new secret works, the old one fails without leaking it")
     void updatesExistingClientSecretInPlace() {
         RestClient restClient = restClient();
         KeycloakAdminApi admin = adminClient(restClient);
@@ -90,6 +98,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("create-realm is enough to administer own realms; master and other realms give 403")
     void grantsCreateRealmAsLeastPrivilegeRole() {
         RestClient restClient = restClient();
         KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
@@ -141,6 +150,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Ensures platform realm, operator role and user; a re-run never resets the operator's password")
     void ensuresPlatformRealmOperatorRoleAndUserIdempotently() {
         RestClient restClient = restClient();
         String bootstrapToken = new MasterTokenClient(restClient)
@@ -195,6 +205,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Finds an existing user case-insensitively (Keycloak stores usernames in lowercase)")
     void matchesExistingUserCaseInsensitively() {
         RestClient restClient = restClient();
         KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
@@ -208,6 +219,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("A cached token can administer a realm it just created; no token refresh is needed")
     void cachedTokenCanAdministerNewlyCreatedRealmWithoutRefresh() {
         RestClient restClient = restClient();
         KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
@@ -239,6 +251,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Service account lists only realms it created, including disabled ones, with attributes")
     void serviceAccountListsOnlyRealmsItCreatedIncludingDisabledAndAttributes() {
         RestClient restClient = restClient();
         KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
@@ -287,6 +300,7 @@ class KeycloakAdminApiIT {
     }
 
     @Test
+    @DisplayName("Ensures operator-cli device client and audience mapper; the password grant is refused")
     void ensuresOperatorCliDeviceClientWithAudienceMapperAndRefusesPasswordGrant() {
         String baseUrl = KeycloakContainers.baseUrl(keycloak);
         RestClient restClient = RestClient.create(baseUrl);

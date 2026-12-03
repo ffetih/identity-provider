@@ -10,12 +10,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+/**
+ * Unit tests with hand-built {@link Jwt} objects: no Keycloak, no signature, no decoding.
+ * Covers the fail-closed role mapping used by the operator security chain (ADR-0003).
+ */
 @DisplayName("KeycloakRealmRolesConverter: maps Keycloak realm_access.roles to Spring authorities")
 class KeycloakRealmRolesConverterTest {
 
     private final KeycloakRealmRolesConverter converter = new KeycloakRealmRolesConverter();
 
     @Test
+    @DisplayName("Missing or malformed realm_access yields no authorities (fail closed)")
     void returnsEmptyWhenRealmAccessIsMissingOrMalformed() {
         assertThat(converter.convert(jwtBuilder().build())).isEmpty();
         assertThat(converter.convert(
