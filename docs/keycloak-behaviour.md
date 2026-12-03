@@ -1,0 +1,15 @@
+# Keycloak behaviour we rely on (26.8.2)
+
+Characterization tests: if one of these fails after a Keycloak upgrade,
+Keycloak's behaviour changed.
+
+| Behaviour | Pinned by |
+|---|---|
+| A custom service-account client needs the `kc-admin-api` client scope to call the Admin API (401 otherwise) | `KeycloakAdminApiIT` (#7) |
+| The creator of a realm can administer it with the same cached token | `KeycloakAdminApiIT` (#23) |
+| `GET /admin/realms` lists only realms the service account created, including disabled ones, with attributes | `KeycloakAdminApiIT` (#27) |
+| `GET /admin/realms` returns 403, not `[]`, when the account has created no realms | `KeycloakAdminBeanIT` |
+| A PUT that includes a client secret updates `client.secret.creation.time` | `KeycloakAdminApiIT` |
+| Password login for a deleted user returns 400 `invalid_grant` | `BootstrapRunnerIT` |
+| `master` access tokens live 60 s, equal to Spring's default clock skew | `KeycloakAdminBeanIT` |
+| Usernames are stored in lowercase | `KeycloakAdminApiIT` (#8) |

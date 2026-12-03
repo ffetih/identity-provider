@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+@DisplayName("KeycloakRealmRolesConverter: maps Keycloak realm_access.roles to Spring authorities")
 class KeycloakRealmRolesConverterTest {
 
     private final KeycloakRealmRolesConverter converter = new KeycloakRealmRolesConverter();
@@ -26,6 +28,7 @@ class KeycloakRealmRolesConverterTest {
     }
 
     @Test
+    @DisplayName("Non-string and blank roles are ignored; valid roles get the ROLE_ prefix")
     void ignoresNonStringAndBlankRoles() {
         Jwt jwt = jwtBuilder()
                 .claim("realm_access", Map.of("roles", List.of(123, "", "   ", "operator")))
