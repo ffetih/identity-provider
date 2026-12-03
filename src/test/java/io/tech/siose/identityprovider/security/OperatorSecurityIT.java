@@ -10,6 +10,7 @@ import io.tech.siose.identityprovider.keycloak.KeycloakContainers;
 import io.tech.siose.identityprovider.keycloak.KeycloakTestSetup;
 import io.tech.siose.identityprovider.keycloak.KeycloakTestSetup.OperatorTestTokens;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
+@DisplayName("Operator API with real Keycloak tokens (ADR-0003)")
 class OperatorSecurityIT {
 
     @Container
@@ -51,6 +53,7 @@ class OperatorSecurityIT {
     }
 
     @Test
+    @DisplayName("Valid platform operator token is accepted (200)")
     void validPlatformTokenReturns200() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.validOperatorToken()))
@@ -68,6 +71,7 @@ class OperatorSecurityIT {
     }
 
     @Test
+    @DisplayName("Tenant token is rejected at signature verification, even with operator role and audience (401)")
     void tenantRealmTokenReturns401() throws Exception {
         // Rejected at signature verification: tenant-alpha's signing key is not in platform's JWKS
         mockMvc.perform(get("/v1/operator/whoami").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.tenantToken()))
@@ -76,6 +80,7 @@ class OperatorSecurityIT {
     }
 
     @Test
+    @DisplayName("Platform token with audience but without operator role is forbidden (403)")
     void platformTokenWithoutAudienceReturns401() throws Exception {
         // Signature and issuer pass, rejected by the audience claim validator
         mockMvc.perform(get("/v1/operator/whoami")
