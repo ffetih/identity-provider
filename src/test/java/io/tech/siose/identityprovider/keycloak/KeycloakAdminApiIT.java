@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -57,10 +58,15 @@ class KeycloakAdminApiIT {
         assertThat(token.accessToken().split("\\.")).hasSize(3);
 
         KeycloakClient second = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
+
+        // Keycloak updates client.secret.creation.time on every PUT that includes a secret,
+        // so compare every other field and attribute strictly.
         assertThat(second)
                 .usingRecursiveComparison()
                 .ignoringFields("attributes")
                 .isEqualTo(first);
+        assertThat(withoutKey(second.attributes(), "client.secret.creation.time"))
+                .isEqualTo(withoutKey(first.attributes(), "client.secret.creation.time"));
     }
 
     @Test
@@ -322,6 +328,20 @@ class KeycloakAdminApiIT {
                 .filteredOn(mapper -> "operator-api-audience".equals(mapper.name()))
                 .hasSize(1);
 
+        // Converges in place if the mapper's audience was changed (drifted)
+        KeycloakProtocolMapper drifted = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "wrong-audience");
+        assertThat(drifted.id()).isEqualTo(firstMapper.id());
+        assertThat(drifted.config()).containsEntry("included.custom.audience", "wrong-audience");
+
+        KeycloakProtocolMapper converged = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
+        assertThat(converged.id()).isEqualTo(firstMapper.id());
+        assertThat(converged.config()).containsEntry("included.custom.audience", "identity-provider-operator-api");
+        assertThat(bootstrapAdmin.listProtocolMappers("platform", "operator-cli"))
+                .filteredOn(mapper -> "operator-api-audience".equals(mapper.name()))
+                .hasSize(1);
+
         // Device authorization endpoint works without a browser click
         MultiValueMap<String, String> deviceForm = new LinkedMultiValueMap<>();
         deviceForm.add("client_id", "operator-cli");
@@ -361,6 +381,12 @@ class KeycloakAdminApiIT {
                 .headers(headers -> headers.setBearerAuth(token))
                 .retrieve()
                 .body(CredentialSummary[].class);
+    }
+
+    private static Map<String, String> withoutKey(Map<String, String> map, String key) {
+        Map<String, String> copy = new HashMap<>(map);
+        copy.remove(key);
+        return copy;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

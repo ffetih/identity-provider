@@ -410,35 +410,50 @@ class KeycloakAdminApi {
                 .orElseThrow(() ->
                         new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
 
+        Map<String, String> desiredConfig = Map.of(
+                "included.custom.audience", audience,
+                "access.token.claim", "true",
+                "id.token.claim", "false");
+
         Optional<KeycloakProtocolMapper> existing = listProtocolMappers(realm, clientId).stream()
                 .filter(mapper -> mapperName.equals(mapper.name()))
                 .findFirst();
-        if (existing.isPresent()) {
+
+        if (existing.isEmpty()) {
+            CreateProtocolMapperPayload payload = new CreateProtocolMapperPayload(
+                    mapperName, "openid-connect", "oidc-audience-mapper", desiredConfig);
+            restClient
+                    .post()
+                    .uri("/admin/realms/{realm}/clients/{id}/protocol-mappers/models", realm, client.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } else if (!existing.get().config().entrySet().containsAll(desiredConfig.entrySet())
+                || !"oidc-audience-mapper".equals(existing.get().protocolMapper())
+                || !"openid-connect".equals(existing.get().protocol())) {
+            UpdateProtocolMapperPayload payload = new UpdateProtocolMapperPayload(
+                    existing.get().id(), mapperName, "openid-connect", "oidc-audience-mapper", desiredConfig);
+            restClient
+                    .put()
+                    .uri(
+                            "/admin/realms/{realm}/clients/{clientId}/protocol-mappers/models/{mapperId}",
+                            realm,
+                            client.id(),
+                            existing.get().id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+        } else {
             return existing.get();
         }
-
-        CreateProtocolMapperPayload payload = new CreateProtocolMapperPayload(
-                mapperName,
-                "openid-connect",
-                "oidc-audience-mapper",
-                Map.of(
-                        "included.custom.audience", audience,
-                        "access.token.claim", "true",
-                        "id.token.claim", "false"));
-
-        restClient
-                .post()
-                .uri("/admin/realms/{realm}/clients/{id}/protocol-mappers/models", realm, client.id())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(payload)
-                .retrieve()
-                .toBodilessEntity();
 
         return listProtocolMappers(realm, clientId).stream()
                 .filter(mapper -> mapperName.equals(mapper.name()))
                 .findFirst()
                 .orElseThrow(() -> new KeycloakAdminException(
-                        "Protocol mapper '" + mapperName + "' not found after create on client '" + clientId + "'"));
+                        "Protocol mapper '" + mapperName + "' not found after ensure on client '" + clientId + "'"));
     }
 
     private KeycloakUser serviceAccountUser(String realm, String clientId) {
@@ -512,4 +527,7 @@ class KeycloakAdminApi {
 
     private record CreateProtocolMapperPayload(
             String name, String protocol, String protocolMapper, Map<String, String> config) {}
+
+    private record UpdateProtocolMapperPayload(
+            String id, String name, String protocol, String protocolMapper, Map<String, String> config) {}
 }
