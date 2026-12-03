@@ -4,9 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -53,7 +58,15 @@ class KeycloakAdminApiIT {
         assertThat(token.accessToken().split("\\.")).hasSize(3);
 
         KeycloakClient second = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
-        assertThat(second).isEqualTo(first);
+
+        // Keycloak updates client.secret.creation.time on every PUT that includes a secret,
+        // so compare every other field and attribute strictly.
+        assertThat(second)
+                .usingRecursiveComparison()
+                .ignoringFields("attributes")
+                .isEqualTo(first);
+        assertThat(withoutKey(second.attributes(), "client.secret.creation.time"))
+                .isEqualTo(withoutKey(first.attributes(), "client.secret.creation.time"));
     }
 
     @Test
@@ -273,6 +286,94 @@ class KeycloakAdminApiIT {
         assertThat(suspended.attributes()).containsEntry("identity-provider.tenant", "true");
     }
 
+    @Test
+    void ensuresOperatorCliDeviceClientWithAudienceMapperAndRefusesPasswordGrant() {
+        String baseUrl = KeycloakContainers.baseUrl(keycloak);
+        RestClient restClient = RestClient.create(baseUrl);
+        KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
+
+        bootstrapAdmin.ensureRealm("platform");
+        bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "device-test-user", "TempPass1!");
+
+        // First run: creates public device client and audience mapper
+        KeycloakClient firstClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
+        assertThat(firstClient.id()).isNotBlank();
+        assertThat(firstClient.clientId()).isEqualTo("operator-cli");
+        assertThat(firstClient.protocol()).isEqualTo("openid-connect");
+        assertThat(firstClient.enabled()).isTrue();
+        assertThat(firstClient.publicClient()).isTrue();
+        assertThat(firstClient.serviceAccountsEnabled()).isFalse();
+        assertThat(firstClient.standardFlowEnabled()).isFalse();
+        assertThat(firstClient.directAccessGrantsEnabled()).isFalse();
+        assertThat(firstClient.implicitFlowEnabled()).isFalse();
+        assertThat(firstClient.attributes()).containsEntry("oauth2.device.authorization.grant.enabled", "true");
+
+        KeycloakProtocolMapper firstMapper = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
+        assertThat(firstMapper.id()).isNotBlank();
+        assertThat(firstMapper.protocolMapper()).isEqualTo("oidc-audience-mapper");
+        assertThat(firstMapper.config())
+                .containsEntry("included.custom.audience", "identity-provider-operator-api")
+                .containsEntry("access.token.claim", "true")
+                .containsEntry("id.token.claim", "false");
+
+        // Second run: idempotent — client stays in place and mapper exists exactly once
+        KeycloakClient secondClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
+        KeycloakProtocolMapper secondMapper = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
+
+        assertThat(secondClient.id()).isEqualTo(firstClient.id());
+        assertThat(secondMapper).isEqualTo(firstMapper);
+        assertThat(bootstrapAdmin.listProtocolMappers("platform", "operator-cli"))
+                .filteredOn(mapper -> "operator-api-audience".equals(mapper.name()))
+                .hasSize(1);
+
+        // Converges in place if the mapper's audience was changed (drifted)
+        KeycloakProtocolMapper drifted = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "wrong-audience");
+        assertThat(drifted.id()).isEqualTo(firstMapper.id());
+        assertThat(drifted.config()).containsEntry("included.custom.audience", "wrong-audience");
+
+        KeycloakProtocolMapper converged = bootstrapAdmin.ensureAudienceMapper(
+                "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
+        assertThat(converged.id()).isEqualTo(firstMapper.id());
+        assertThat(converged.config()).containsEntry("included.custom.audience", "identity-provider-operator-api");
+        assertThat(bootstrapAdmin.listProtocolMappers("platform", "operator-cli"))
+                .filteredOn(mapper -> "operator-api-audience".equals(mapper.name()))
+                .hasSize(1);
+
+        // Device authorization endpoint works without a browser click
+        MultiValueMap<String, String> deviceForm = new LinkedMultiValueMap<>();
+        deviceForm.add("client_id", "operator-cli");
+        Map<?, ?> deviceResponse = restClient
+                .post()
+                .uri("/realms/platform/protocol/openid-connect/auth/device")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(deviceForm)
+                .retrieve()
+                .body(Map.class);
+        assertThat(deviceResponse).isNotNull();
+        assertThat((String) deviceResponse.get("device_code")).isNotBlank();
+        assertThat((String) deviceResponse.get("user_code")).isNotBlank();
+        assertThat((String) deviceResponse.get("verification_uri")).startsWith(baseUrl + "/realms/platform/device");
+
+        // Password grant is refused on operator-cli (ADR-0001; assert OAuth error code, not HTTP status)
+        MultiValueMap<String, String> passwordForm = new LinkedMultiValueMap<>();
+        passwordForm.add("grant_type", "password");
+        passwordForm.add("client_id", "operator-cli");
+        passwordForm.add("username", "device-test-user");
+        passwordForm.add("password", "TempPass1!");
+        assertThatThrownBy(() -> restClient
+                        .post()
+                        .uri("/realms/platform/protocol/openid-connect/token")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .body(passwordForm)
+                        .retrieve()
+                        .toBodilessEntity())
+                .isInstanceOf(HttpClientErrorException.class)
+                .hasMessageContaining("unauthorized_client");
+    }
+
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
         return restClient
                 .get()
@@ -280,6 +381,12 @@ class KeycloakAdminApiIT {
                 .headers(headers -> headers.setBearerAuth(token))
                 .retrieve()
                 .body(CredentialSummary[].class);
+    }
+
+    private static Map<String, String> withoutKey(Map<String, String> map, String key) {
+        Map<String, String> copy = new HashMap<>(map);
+        copy.remove(key);
+        return copy;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
