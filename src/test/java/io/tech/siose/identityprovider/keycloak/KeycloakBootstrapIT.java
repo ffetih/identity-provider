@@ -3,19 +3,25 @@ package io.tech.siose.identityprovider.keycloak;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+/**
+ * Verifies ADR-0002 steps 1-6 against a real Keycloak, including invariant I4.
+ */
 @Testcontainers
+@DisplayName("KeycloakBootstrap end to end (ADR-0002)")
 class KeycloakBootstrapIT {
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
     @Test
+    @DisplayName("End state reached, no human user left in master (I4); second run is ALREADY_BOOTSTRAPPED")
     void bootstrapsKeycloakEnforcesI4AndSecondRunIsAlreadyBootstrapped() {
         RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
         MasterTokenClient tokenClient = new MasterTokenClient(restClient);
@@ -96,6 +102,7 @@ class KeycloakBootstrapIT {
     }
 
     @Test
+    @DisplayName("Fails clearly without leaking secrets when neither admin nor service account can sign in")
     void failsClearlyWhenNeitherBootstrapAdminNorServiceAccountCanAuthenticate() {
         RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
         KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient);
@@ -115,6 +122,7 @@ class KeycloakBootstrapIT {
     }
 
     @Test
+    @DisplayName("BootstrapConfig.toString() never contains secrets (I10)")
     void configToStringDoesNotLeakSecrets() {
         BootstrapConfig config = new BootstrapConfig(
                 "bootstrap-admin",

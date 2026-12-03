@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,8 +18,14 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Fast web-slice tests of the URL rules and status codes. Note: {@code jwt()} builds the
+ * Authentication directly and skips the JwtDecoder and the chain's converter; the wiring is
+ * proven by {@link OperatorSecurityIT}.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
+@DisplayName("Operator API security rules with MockMvc (ADR-0003)")
 class OperatorSecurityTest {
 
     private final KeycloakRealmRolesConverter rolesConverter = new KeycloakRealmRolesConverter();
@@ -27,11 +34,13 @@ class OperatorSecurityTest {
     private MockMvc mockMvc;
 
     @Test
+    @DisplayName("Operator endpoint without a token is unauthorized (401)")
     void operatorEndpointWithoutTokenReturns401() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami")).andExpect(status().isUnauthorized());
     }
 
     @Test
+    @DisplayName("Operator endpoint without the operator role is forbidden (403)")
     void operatorEndpointWithoutOperatorRoleReturns403() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami")
                         .with(jwt().jwt(token -> token.subject("user-1")
@@ -41,6 +50,7 @@ class OperatorSecurityTest {
     }
 
     @Test
+    @DisplayName("whoami with the operator role returns the subject and sorted roles (200)")
     void operatorEndpointWithOperatorRoleReturns200AndSubjectAndRoles() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami")
                         .with(jwt().jwt(token -> token.subject("operator-1")
@@ -53,6 +63,7 @@ class OperatorSecurityTest {
     }
 
     @Test
+    @DisplayName("Health endpoint is public for probes and reports UP")
     void actuatorHealthIsPublic() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
@@ -60,11 +71,13 @@ class OperatorSecurityTest {
     }
 
     @Test
+    @DisplayName("Any other path is denied without a token (403)")
     void unmatchedPathIsDeniedWithoutToken() throws Exception {
         mockMvc.perform(get("/v1/other")).andExpect(status().isForbidden());
     }
 
     @Test
+    @DisplayName("Any other path is denied even with the operator role (403)")
     void unmatchedPathIsDeniedEvenWithOperatorRole() throws Exception {
         mockMvc.perform(get("/v1/other")
                         .with(jwt().jwt(token -> token.subject("operator-1")
@@ -74,6 +87,7 @@ class OperatorSecurityTest {
     }
 
     @Test
+    @DisplayName("Token validator rejects a wrong issuer, a wrong audience and a missing audience")
     void operatorJwtValidatorEnforcesIssuerAndAudience() {
         String issuer = "http://localhost:8180/realms/platform";
         String audience = "identity-provider-operator-api";

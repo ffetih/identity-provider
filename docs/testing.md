@@ -17,7 +17,65 @@ Wiring is proven only by integration tests with real tokens.
 - One unit test: `./mvnw test -Dtest='Class#method'`
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
 
+## Conventions
+
+- Every test class has a short Javadoc naming the ADR or invariant it protects, and a `@DisplayName`.
+- Every test method has a `@DisplayName` that states the behaviour and its observable result, not the
+  implementation (e.g. "Missing or malformed realm_access yields no authorities (fail closed)").
+  Security tests also name the defence layer that rejects the request.
+- The "Proves" column below uses the same sentences as the display names.
+- IntelliJ shows display names; Maven console and XML reports show method names.
+- Characterization tests pin Keycloak behaviour we rely on; see [keycloak-behaviour.md](keycloak-behaviour.md).
+
 ## Verification matrix
+
+"(expected)" in the last column is a prediction: make that change, run the test, and replace
+"(expected)" with "confirmed" when the test turns red. Undo the change afterwards.
 
 | Requirement | Test | Proves | Breaks when (mutation check) |
 |---|---|---|---|
+| ADR-0002 step 1 | `MasterTokenClientIT#obtainsJwtForValidBootstrapCredentials` | Valid bootstrap credentials yield a JWT access token | (expected) sending a wrong `client_id` in `MasterTokenClient` |
+| I10 | `MasterTokenClientIT#rejectsWrongPasswordWithoutLeakingIt` | Wrong password fails with `invalid_grant` and the password never appears in the error | (expected) adding the request form to the `KeycloakTokenException` message |
+| ADR-0002 step 2 | `KeycloakAdminApiIT#ensuresServiceAccountClientAndIsIdempotent` | Ensures the master service-account client; a second run changes nothing | (expected) setting `directAccessGrantsEnabled` to `true` in the client payload |
+| Secret rotation | `KeycloakAdminApiIT#updatesExistingClientSecretInPlace` | Secret rotation: the new secret works, the old one fails without leaking it | (expected) leaving the secret out of the update payload |
+| ADR-0002 step 3, least privilege | `KeycloakAdminApiIT#grantsCreateRealmAsLeastPrivilegeRole` | `create-realm` is enough to administer own realms; `master` and other realms give 403 | (expected) granting `admin` instead of `create-realm` |
+| ADR-0002 step 4 | `KeycloakAdminApiIT#ensuresPlatformRealmOperatorRoleAndUserIdempotently` | Ensures platform realm, operator role and user; a re-run never resets the operator's password | (expected) always setting the password in `ensureUserWithTemporaryPassword` |
+| ADR-0002 step 4 | `KeycloakAdminApiIT#matchesExistingUserCaseInsensitively` | Finds an existing user case-insensitively (Keycloak stores usernames in lowercase) | (expected) `equals` instead of `equalsIgnoreCase` when matching usernames |
+| ADR-0003 (#23) | `KeycloakAdminApiIT#cachedTokenCanAdministerNewlyCreatedRealmWithoutRefresh` | A cached token can administer a realm it just created; no token refresh is needed | n/a: characterization test, fails only if Keycloak's behaviour changes |
+| ADR-0004 (#27) | `KeycloakAdminApiIT#serviceAccountListsOnlyRealmsItCreatedIncludingDisabledAndAttributes` | Service account lists only realms it created, including disabled ones, with attributes | n/a: characterization test, fails only if Keycloak's behaviour changes |
+| ADR-0003, ADR-0001 | `KeycloakAdminApiIT#ensuresOperatorCliDeviceClientWithAudienceMapperAndRefusesPasswordGrant` | Ensures the operator-cli device client and audience mapper; the password grant is refused | (expected) enabling `directAccessGrantsEnabled` or dropping the device-grant attribute |
+| ADR-0002 steps 1-6, I4 | `KeycloakBootstrapIT#bootstrapsKeycloakEnforcesI4AndSecondRunIsAlreadyBootstrapped` | End state reached, no human user left in `master` (I4); second run is `ALREADY_BOOTSTRAPPED` | (expected) skipping the bootstrap admin deletion in step 6 |
+| ADR-0002, I10 | `KeycloakBootstrapIT#failsClearlyWhenNeitherBootstrapAdminNorServiceAccountCanAuthenticate` | Fails clearly without leaking secrets when neither admin nor service account can sign in | (expected) adding a secret to the `KeycloakBootstrapException` message |
+| I10 | `KeycloakBootstrapIT#configToStringDoesNotLeakSecrets` | `BootstrapConfig.toString()` never contains secrets | (expected) removing the `toString()` override in `BootstrapConfig` |
+| ADR-0002 (profile isolation) | `BootstrapProfileTest#defaultProfileDoesNotLoadBootstrapBeans` | Default profile loads no bootstrap configuration, properties or runner | (expected) removing `@Profile("bootstrap")` from `BootstrapConfiguration` |
+| I10 | `BootstrapProfileTest#propertiesToStringHidesSecrets` | `BootstrapProperties.toString()` never contains secrets | (expected) removing the `toString()` override in `BootstrapProperties` |
+| ADR-0002 (runner) | `BootstrapRunnerIT#bootstrapsKeycloakWithoutWebServerAndSecondRunSucceeds` | Bootstraps without a web server; a second run exits cleanly as already bootstrapped | (expected) removing `web-application-type: none` from `application-bootstrap.yaml` |
+| Fail fast on config | `BootstrapRunnerIT#failsFastWhenOperatorUsernameIsBlank` | Fails fast at startup when a required bootstrap property is blank | (expected) removing `@Validated` from `BootstrapProperties` |
+| Runtime service-account token | `KeycloakAdminBeanIT#createsAndListsRealmsWhileReusingCachedServiceAccountToken` | Creates and lists realms while reusing one cached service-account token | (expected) removing `setClockSkew(10s)` (token not reused) or the 403-to-empty mapping (fresh Keycloak) |
+| Least privilege at runtime | `KeycloakAdminBeanIT#cannotReadMasterOrPlatformRealms` | Runtime service account cannot read `master` or `platform` realms (403) | (expected) granting the service account `admin` in bootstrap |
+| ADR-0003 (role mapping) | `KeycloakRealmRolesConverterTest#returnsEmptyWhenRealmAccessIsMissingOrMalformed` | Missing or malformed `realm_access` yields no authorities (fail closed) | (expected) replacing the `instanceof` checks with plain casts (ClassCastException) |
+| ADR-0003 (role mapping) | `KeycloakRealmRolesConverterTest#ignoresNonStringAndBlankRoles` | Non-string and blank roles are ignored; valid roles get the `ROLE_` prefix | (expected) removing `.filter(role -> !role.isBlank())` |
+| ADR-0003 (URL rules) | `OperatorSecurityTest#operatorEndpointWithoutTokenReturns401` | Operator endpoint without a token is unauthorized (401) | (expected) `permitAll()` in the operator chain |
+| ADR-0003 (role check) | `OperatorSecurityTest#operatorEndpointWithoutOperatorRoleReturns403` | Operator endpoint without the operator role is forbidden (403) | (expected) `authenticated()` instead of `hasRole("operator")` |
+| ADR-0003 | `OperatorSecurityTest#operatorEndpointWithOperatorRoleReturns200AndSubjectAndRoles` | whoami with the operator role returns the subject and sorted roles (200) | (expected) removing `.sorted()` in `OperatorWhoAmIController` |
+| ADR-0003 (probes) | `OperatorSecurityTest#actuatorHealthIsPublic` | Health endpoint is public for probes and reports UP | (expected) removing the `permitAll()` for `/actuator/health` |
+| ADR-0003 (deny by default) | `OperatorSecurityTest#unmatchedPathIsDeniedWithoutToken` | Any other path is denied without a token (403) | (expected) `anyRequest().permitAll()` in the fallback chain |
+| ADR-0003 (deny by default) | `OperatorSecurityTest#unmatchedPathIsDeniedEvenWithOperatorRole` | Any other path is denied even with the operator role (403) | (expected) `anyRequest().authenticated()` in the fallback chain |
+| ADR-0003 (issuer, audience) | `OperatorSecurityTest#operatorJwtValidatorEnforcesIssuerAndAudience` | Token validator rejects a wrong issuer, a wrong audience and a missing audience | (expected) dropping the audience validator from `DelegatingOAuth2TokenValidator` |
+| ADR-0003 (wiring) | `OperatorSecurityIT#validPlatformTokenReturns200` | Valid platform operator token is accepted (200) | (expected) removing `setJwtGrantedAuthoritiesConverter(...)`: 403 here, MockMvc tests stay green |
+| ADR-0003 (signature) | `OperatorSecurityIT#masterRealmTokenReturns401` | Master token is rejected at signature verification: no matching key (401) | (expected) pointing `jwk-set-uri` at master's JWKS (rejection reason changes) |
+| ADR-0003 (signature) | `OperatorSecurityIT#tenantRealmTokenReturns401` | Tenant token is rejected at signature verification, even with operator role and audience (401) | (expected) pointing `jwk-set-uri` at the tenant realm's JWKS |
+| ADR-0003 (audience) | `OperatorSecurityIT#platformTokenWithoutAudienceReturns401` | Platform token without the operator-api audience is rejected by the audience check (401) | (expected) dropping the audience validator |
+| ADR-0003 (role check) | `OperatorSecurityIT#platformTokenWithAudienceButWithoutOperatorRoleReturns403` | Platform token with audience but without the operator role is forbidden (403) | (expected) `authenticated()` instead of `hasRole("operator")` |
+| Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
+| Smoke | `IdentityProviderApplicationTest#contextLoads` | Default (facade) profile starts with the test configuration | n/a: smoke test |
+
+## Not yet covered
+
+| Invariant | Planned in |
+|---|---|
+| I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
+| I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
+| I9 (suspended tenant refused everywhere) | Phase 2, suspend issue |
+| I10 (management credential returned exactly once) | Phase 2, onboarding issue |
+| I11 (no `realm`/`keycloak` in the public API) | Phase 2, `ProblemDetail` issue |

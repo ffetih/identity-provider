@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.tech.siose.identityprovider.IdentityProviderApplication;
 import io.tech.siose.identityprovider.keycloak.KeycloakContainers;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -19,13 +20,19 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+/**
+ * Starts the application in the {@code bootstrap} profile, the same way {@code java -jar} does,
+ * against a real Keycloak, and checks the result from outside over plain HTTP.
+ */
 @Testcontainers
+@DisplayName("Bootstrap runner against real Keycloak (ADR-0002)")
 class BootstrapRunnerIT {
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
     @Test
+    @DisplayName("Bootstraps without a web server; a second run exits cleanly as already bootstrapped")
     void bootstrapsKeycloakWithoutWebServerAndSecondRunSucceeds() {
         String baseUrl = KeycloakContainers.baseUrl(keycloak);
         String serviceAccountSecret = "runner-service-account-secret";
@@ -91,6 +98,7 @@ class BootstrapRunnerIT {
     }
 
     @Test
+    @DisplayName("Fails fast at startup when a required bootstrap property is blank")
     void failsFastWhenOperatorUsernameIsBlank() {
         String baseUrl = KeycloakContainers.baseUrl(keycloak);
 
