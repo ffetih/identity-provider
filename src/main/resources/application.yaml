@@ -1,3 +1,9 @@
 spring:
   application:
     name: identity-provider
+
+identity-provider:
+  operator:
+    issuer: http://localhost:8180/realms/platform
+    jwk-set-uri: http://localhost:8180/realms/platform/protocol/openid-connect/certs
+    audience: identity-provider-operator-api
