@@ -8,7 +8,7 @@ spring:
           keycloak-admin:
             provider: keycloak-master
             client-id: identity-provider-admin
-            client-secret: ${BOOTSTRAP_SERVICE_ACCOUNT_SECRET:change-me}
+            client-secret: ${IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET}
             authorization-grant-type: client_credentials
         provider:
           keycloak-master:

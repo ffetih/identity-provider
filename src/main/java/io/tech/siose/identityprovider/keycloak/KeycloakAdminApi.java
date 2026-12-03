@@ -9,12 +9,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.RestClient;
 
 class KeycloakAdminApi {
+
+    private static final Logger log = LoggerFactory.getLogger(KeycloakAdminApi.class);
 
     private final RestClient restClient;
 
@@ -340,6 +344,8 @@ class KeycloakAdminApi {
     List<KeycloakRealm> listRealms() {
         return restClient.get().uri("/admin/realms").exchange((req, res) -> {
             if (res.getStatusCode().value() == 403) {
+                log.warn("GET /admin/realms returned 403; treating as empty tenant list "
+                        + "(expected before first tenant is onboarded, but indistinguishable from permission loss)");
                 return List.of();
             }
             if (res.getStatusCode().isError()) {
