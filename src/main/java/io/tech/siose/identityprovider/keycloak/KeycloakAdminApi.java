@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -77,13 +78,18 @@ class KeycloakAdminApi {
     }
 
     void createRealm(String realmName) {
+        createRealm(realmName, true, Map.of());
+    }
+
+    void createRealm(String realmName, boolean enabled, Map<String, String> attributes) {
         requireNotBlank(realmName, "realmName");
+        Map<String, String> safeAttributes = attributes == null ? Map.of() : Map.copyOf(attributes);
 
         restClient
                 .post()
                 .uri("/admin/realms")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new CreateRealmPayload(realmName, true))
+                .body(new CreateRealmPayload(realmName, enabled, safeAttributes))
                 .retrieve()
                 .toBodilessEntity();
     }
@@ -328,6 +334,13 @@ class KeycloakAdminApi {
         return users == null ? List.of() : List.of(users);
     }
 
+    List<KeycloakRealm> listRealms() {
+        KeycloakRealm[] realms =
+                restClient.get().uri("/admin/realms").retrieve().body(KeycloakRealm[].class);
+
+        return realms == null ? List.of() : List.of(realms);
+    }
+
     private KeycloakUser serviceAccountUser(String realm, String clientId) {
         KeycloakClient client = findClient(realm, clientId)
                 .orElseThrow(() ->
@@ -375,7 +388,7 @@ class KeycloakAdminApi {
             boolean directAccessGrantsEnabled,
             boolean implicitFlowEnabled) {}
 
-    private record CreateRealmPayload(String realm, boolean enabled) {}
+    private record CreateRealmPayload(String realm, boolean enabled, Map<String, String> attributes) {}
 
     private record CreateRolePayload(String name) {}
 

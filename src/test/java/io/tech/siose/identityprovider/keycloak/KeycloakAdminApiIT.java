@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
@@ -221,6 +223,54 @@ class KeycloakAdminApiIT {
         assertThatThrownBy(() -> cachedTokenAdmin.findClient("master", clientId))
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
+    }
+
+    @Test
+    void serviceAccountListsOnlyRealmsItCreatedIncludingDisabledAndAttributes() {
+        RestClient restClient = restClient();
+        KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
+        MasterTokenClient tokenClient = new MasterTokenClient(restClient);
+        String clientId = "identity-provider-admin-list-test";
+        String secret = "list-realms-test-secret";
+
+        bootstrapAdmin.ensureServiceAccountClient("master", clientId, secret);
+        bootstrapAdmin.ensureServiceAccountRealmRole("master", clientId, "create-realm");
+        bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
+        bootstrapAdmin.ensureRealm("bootstrap-only-realm");
+
+        String token = tokenClient.clientCredentialsToken(clientId, secret).accessToken();
+        KeycloakAdminApi serviceAccountAdmin = new KeycloakAdminApi(restClient, token);
+
+        serviceAccountAdmin.createRealm(
+                "tenant-list-active",
+                true,
+                Map.of(
+                        "identity-provider.tenant", "true",
+                        "identity-provider.created-at", "2026-12-03T07:00:00Z"));
+        serviceAccountAdmin.createRealm("tenant-list-suspended", false, Map.of("identity-provider.tenant", "true"));
+
+        List<KeycloakRealm> visible = serviceAccountAdmin.listRealms();
+
+        assertThat(visible)
+                .extracting(KeycloakRealm::realm)
+                .containsExactlyInAnyOrder("tenant-list-active", "tenant-list-suspended")
+                .doesNotContain("master", "bootstrap-only-realm");
+
+        KeycloakRealm active = visible.stream()
+                .filter(r -> "tenant-list-active".equals(r.realm()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(active.enabled()).isTrue();
+        assertThat(active.attributes())
+                .containsEntry("identity-provider.tenant", "true")
+                .containsEntry("identity-provider.created-at", "2026-12-03T07:00:00Z");
+
+        KeycloakRealm suspended = visible.stream()
+                .filter(r -> "tenant-list-suspended".equals(r.realm()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(suspended.enabled()).isFalse();
+        assertThat(suspended.attributes()).containsEntry("identity-provider.tenant", "true");
     }
 
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
