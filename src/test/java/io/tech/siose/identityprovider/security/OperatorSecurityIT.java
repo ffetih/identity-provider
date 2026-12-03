@@ -1,6 +1,8 @@
 package io.tech.siose.identityprovider.security;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,21 +61,27 @@ class OperatorSecurityIT {
 
     @Test
     void masterRealmTokenReturns401() throws Exception {
+        // Rejected at signature verification: master's signing key is not in platform's JWKS
         mockMvc.perform(get("/v1/operator/whoami").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.masterToken()))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("no matching key")));
     }
 
     @Test
     void tenantRealmTokenReturns401() throws Exception {
+        // Rejected at signature verification: tenant-alpha's signing key is not in platform's JWKS
         mockMvc.perform(get("/v1/operator/whoami").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.tenantToken()))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("no matching key")));
     }
 
     @Test
     void platformTokenWithoutAudienceReturns401() throws Exception {
+        // Signature and issuer pass, rejected by the audience claim validator
         mockMvc.perform(get("/v1/operator/whoami")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.platformTokenWithoutAudience()))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("The aud claim is not valid")));
     }
 
     @Test
