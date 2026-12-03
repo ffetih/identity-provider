@@ -1,8 +1,22 @@
 spring:
   application:
     name: identity-provider
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak-admin:
+            provider: keycloak-master
+            client-id: identity-provider-admin
+            client-secret: ${BOOTSTRAP_SERVICE_ACCOUNT_SECRET:change-me}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak-master:
+            token-uri: ${identity-provider.keycloak.base-url}/realms/master/protocol/openid-connect/token
 
 identity-provider:
+  keycloak:
+    base-url: http://localhost:8180
   operator:
     issuer: http://localhost:8180/realms/platform
     jwk-set-uri: http://localhost:8180/realms/platform/protocol/openid-connect/certs

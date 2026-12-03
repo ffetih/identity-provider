@@ -1,0 +1,94 @@
+package io.tech.siose.identityprovider.keycloak;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.client.RestClient;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@Testcontainers
+class KeycloakAdminBeanIT {
+
+    // Includes +, /, = characters like `openssl rand -base64 32` to verify Basic-auth encoding
+    private static final String SERVICE_ACCOUNT_SECRET = "runtime+secret/with=base64chars";
+
+    @Container
+    static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
+
+    @Autowired
+    private KeycloakAdminApi keycloakAdminApi;
+
+    @Autowired
+    private OAuth2AuthorizedClientService authorizedClientService;
+
+    @DynamicPropertySource
+    static void keycloakProperties(DynamicPropertyRegistry registry) {
+        registry.add("identity-provider.keycloak.base-url", () -> KeycloakContainers.baseUrl(keycloak));
+        registry.add(
+                "spring.security.oauth2.client.registration.keycloak-admin.client-secret",
+                () -> SERVICE_ACCOUNT_SECRET);
+    }
+
+    @BeforeAll
+    static void bootstrapKeycloak() {
+        RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
+        new KeycloakBootstrap(restClient)
+                .run(new BootstrapConfig(
+                        KeycloakContainers.BOOTSTRAP_USERNAME,
+                        KeycloakContainers.BOOTSTRAP_PASSWORD,
+                        SERVICE_ACCOUNT_SECRET,
+                        "platform-operator",
+                        "TempOperatorPass1!"));
+    }
+
+    @Test
+    void createsAndListsRealmsWhileReusingCachedServiceAccountToken() {
+        assertThat(keycloakAdminApi.listRealms()).isEmpty();
+
+        String firstToken = cachedAccessToken();
+        assertThat(firstToken).isNotBlank();
+
+        keycloakAdminApi.createRealm("tenant-runtime", true, Map.of("identity-provider.tenant", "true"));
+        KeycloakClient client =
+                keycloakAdminApi.ensureServiceAccountClient("tenant-runtime", "tenant-mgmt", "tenant-mgmt-secret");
+        assertThat(client.clientId()).isEqualTo("tenant-mgmt");
+
+        List<KeycloakRealm> realms = keycloakAdminApi.listRealms();
+        assertThat(realms).extracting(KeycloakRealm::realm).containsExactly("tenant-runtime");
+
+        // Proves Spring's OAuth2AuthorizedClientManager cached and reused the same 60s token
+        assertThat(cachedAccessToken()).isEqualTo(firstToken);
+    }
+
+    @Test
+    void cannotReadMasterOrPlatformRealms() {
+        assertThatThrownBy(() -> keycloakAdminApi.findClient(
+                        KeycloakBootstrap.MASTER_REALM, KeycloakBootstrap.SERVICE_ACCOUNT_CLIENT_ID))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403");
+
+        assertThatThrownBy(() -> keycloakAdminApi.findRealm(KeycloakBootstrap.PLATFORM_REALM))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 403");
+    }
+
+    private String cachedAccessToken() {
+        OAuth2AuthorizedClient client = authorizedClientService.loadAuthorizedClient(
+                KeycloakAdminConfiguration.CLIENT_REGISTRATION_ID, KeycloakAdminConfiguration.PRINCIPAL_NAME);
+        assertThat(client).isNotNull();
+        return client.getAccessToken().getTokenValue();
+    }
+}
