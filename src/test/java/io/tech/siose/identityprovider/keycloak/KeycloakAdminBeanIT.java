@@ -80,7 +80,8 @@ class KeycloakAdminBeanIT {
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
 
-        assertThatThrownBy(() -> keycloakAdminApi.findRealm(KeycloakBootstrap.PLATFORM_REALM))
+        assertThatThrownBy(() -> keycloakAdminApi.findClient(
+                        KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID))
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
     }

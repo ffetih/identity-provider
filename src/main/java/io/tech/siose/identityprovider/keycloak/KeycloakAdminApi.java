@@ -334,11 +334,20 @@ class KeycloakAdminApi {
         return users == null ? List.of() : List.of(users);
     }
 
+    // Keycloak's RealmsAdminResource.getRealms() calls throwIfEmpty(realms, new ForbiddenException()),
+    // returning 403 instead of [] when a least-privilege service account has not created any realms yet.
+    // Auth errors (bad secret, missing kc-admin-api) still return 401 and throw KeycloakAdminException.
     List<KeycloakRealm> listRealms() {
-        KeycloakRealm[] realms =
-                restClient.get().uri("/admin/realms").retrieve().body(KeycloakRealm[].class);
-
-        return realms == null ? List.of() : List.of(realms);
+        return restClient.get().uri("/admin/realms").exchange((req, res) -> {
+            if (res.getStatusCode().value() == 403) {
+                return List.of();
+            }
+            if (res.getStatusCode().isError()) {
+                throwAdminError("GET /admin/realms", res);
+            }
+            KeycloakRealm[] realms = res.bodyTo(KeycloakRealm[].class);
+            return realms == null ? List.of() : List.of(realms);
+        });
     }
 
     KeycloakClient ensureDeviceClient(String realm, String clientId) {
