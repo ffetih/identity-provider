@@ -22,9 +22,10 @@ does not own a database.
 - **Status lives only in `enabled`:** a tenant's status is derived strictly from
   its Keycloak realm's `enabled` flag (`ACTIVE` when `true`, `SUSPENDED` when
   `false`). No separate status attribute is stored, so status cannot drift.
-  Suspending a tenant (`enabled=false`) makes Keycloak refuse end-user sign-in
-  and token issuance — including for the tenant's management client — enforcing
-  invariant **I9** directly inside Keycloak rather than in facade code.
+  Suspending a tenant (`enabled=false`) is expected to make Keycloak refuse
+  end-user sign-in and token issuance — including for the tenant's management
+  client — enforcing invariant **I9** directly inside Keycloak rather than in
+  facade code. This is verified by the suspend issue's integration test (I9).
 - **Managed marker (defense in depth):** onboarding sets realm attribute
   `identity-provider.tenant=true`. Listing tenants filters on this marker even
   though Keycloak already limits which realms the service account can see.
@@ -54,9 +55,10 @@ does not own a database.
   (`enabled=false`) realms, and includes custom `attributes` directly in the
   list response (avoiding N+1 fetches).
 
-Access to tenant storage stays behind a small domain port (e.g., `TenantStore`)
-implemented inside the `keycloak` package so REST contracts and services never
-depend on Keycloak realm attributes directly.
+The `TenantStore` interface lives in the tenant domain package; its
+implementation (`KeycloakTenantStore`) lives in the `keycloak` package. REST
+and service code depend only on the interface, never on Keycloak realm
+attributes directly.
 
 ## Alternatives considered
 
@@ -83,8 +85,9 @@ depend on Keycloak realm attributes directly.
 
 - Single source of truth: no dual-write drift between a facade database and
   Keycloak.
-- Invariant **I9** (suspended tenants cannot sign in or obtain tokens) is
-  enforced natively by Keycloak via `enabled=false`.
+- Invariant **I9** (suspended tenants cannot sign in or obtain new tokens) is
+  enforced natively by Keycloak via `enabled=false` (verified in the suspend
+  integration test).
 - The Spring Boot facade remains stateless (plan §5.3) with minimal
   infrastructure in Compose, CI, and Kubernetes.
 - Single-call tenant listing (`GET /admin/realms`) with natural least-privilege
@@ -92,6 +95,8 @@ depend on Keycloak realm attributes directly.
 
 **Bad / costs:**
 
+- Access tokens issued before suspension stay valid until they expire, so
+  access-token lifetime is kept short (plan §4.2).
 - Weak querying: no server-side filtering, sorting, or pagination beyond listing
   realms in memory (fine for tens of tenants in v1, not hundreds or thousands).
 - No change or audit history in storage, and attributes are untyped strings.
