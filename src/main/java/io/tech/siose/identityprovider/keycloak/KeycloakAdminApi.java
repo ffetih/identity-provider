@@ -9,12 +9,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.RestClient;
 
 class KeycloakAdminApi {
+
+    private static final Logger log = LoggerFactory.getLogger(KeycloakAdminApi.class);
 
     private final RestClient restClient;
 
@@ -334,11 +338,22 @@ class KeycloakAdminApi {
         return users == null ? List.of() : List.of(users);
     }
 
+    // Keycloak's RealmsAdminResource.getRealms() calls throwIfEmpty(realms, new ForbiddenException()),
+    // returning 403 instead of [] when a least-privilege service account has not created any realms yet.
+    // Auth errors (bad secret, missing kc-admin-api) still return 401 and throw KeycloakAdminException.
     List<KeycloakRealm> listRealms() {
-        KeycloakRealm[] realms =
-                restClient.get().uri("/admin/realms").retrieve().body(KeycloakRealm[].class);
-
-        return realms == null ? List.of() : List.of(realms);
+        return restClient.get().uri("/admin/realms").exchange((req, res) -> {
+            if (res.getStatusCode().value() == 403) {
+                log.warn("GET /admin/realms returned 403; treating as empty tenant list "
+                        + "(expected before first tenant is onboarded, but indistinguishable from permission loss)");
+                return List.of();
+            }
+            if (res.getStatusCode().isError()) {
+                throwAdminError("GET /admin/realms", res);
+            }
+            KeycloakRealm[] realms = res.bodyTo(KeycloakRealm[].class);
+            return realms == null ? List.of() : List.of(realms);
+        });
     }
 
     KeycloakClient ensureDeviceClient(String realm, String clientId) {

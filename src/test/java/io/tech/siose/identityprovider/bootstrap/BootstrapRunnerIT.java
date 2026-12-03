@@ -43,6 +43,7 @@ class BootstrapRunnerIT {
                 .run(args)) {
             assertThat(firstRun).isNotInstanceOf(WebApplicationContext.class);
             assertThat(firstRun.containsBean("bootstrapRunner")).isTrue();
+            assertThat(firstRun.containsBean("keycloakAdminApi")).isFalse();
         }
 
         RestClient client = RestClient.create(baseUrl);
