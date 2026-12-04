@@ -75,7 +75,8 @@ Wiring is proven only by integration tests with real tokens.
 | RFC 9457 security (401) | `ApiExceptionHandlerTest#security401ReturnsProblemDetailAndPreservesWwwAuthenticate` | Security filter 401 returns ProblemDetail and preserves WWW-Authenticate header | (expected) removing `bearerAuthenticationEntryPoint` from the operator chain |
 | RFC 9457 security (403) | `ApiExceptionHandlerTest#security403ReturnsProblemDetail` | Security filter 403 returns ProblemDetail on operator and fallback chains | (expected) removing `accessDeniedHandler` from the chains |
 | RFC 9457 MVC (405) | `ApiExceptionHandlerTest#methodNotAllowedReturns405ProblemDetail` | Unsupported HTTP method returns 405 ProblemDetail via Spring MVC handler | (expected) removing `extends ResponseEntityExceptionHandler` |
-| Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
+| RFC 9457 security (403) | `ApiExceptionHandlerTest#accessDeniedInsideControllerReturns403Not500` | AccessDeniedException thrown inside MVC is rethrown to Spring Security as 403 ProblemDetail | (expected) removing the security exception rethrow in `handleUnexpected` (returns 500) |
+   | Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
 | Smoke | `IdentityProviderApplicationTest#contextLoads` | Default (facade) profile starts with the test configuration | n/a: smoke test |
 
 ## Not yet covered

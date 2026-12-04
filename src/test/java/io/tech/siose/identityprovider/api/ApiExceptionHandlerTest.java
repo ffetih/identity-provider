@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -157,6 +158,16 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.status").value(405));
     }
 
+    @Test
+    @DisplayName("AccessDeniedException thrown inside MVC is rethrown to Spring Security as 403 ProblemDetail")
+    void accessDeniedInsideControllerReturns403Not500() throws Exception {
+        mockMvc.perform(get("/v1/operator/test-errors/access-denied").with(operatorJwt()))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.FORBIDDEN.toString()))
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
     @RestController
     @RequestMapping("/v1/operator/test-errors")
     static class ErrorTestController {
@@ -183,6 +194,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/backend-token")
         void keycloakToken() {
             throw KeycloakTestExceptions.tokenException("Keycloak master realm token endpoint failed (HTTP 503)");
+        }
+
+        @GetMapping("/access-denied")
+        void accessDenied() {
+            throw new AccessDeniedException("method-level denial");
         }
 
         record SampleRequest(
