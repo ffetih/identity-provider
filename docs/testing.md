@@ -76,7 +76,7 @@ Wiring is proven only by integration tests with real tokens.
 | RFC 9457 security (403) | `ApiExceptionHandlerTest#security403ReturnsProblemDetail` | Security filter 403 returns ProblemDetail on operator and fallback chains | (expected) removing `accessDeniedHandler` from the chains |
 | RFC 9457 MVC (405) | `ApiExceptionHandlerTest#methodNotAllowedReturns405ProblemDetail` | Unsupported HTTP method returns 405 ProblemDetail via Spring MVC handler | (expected) removing `extends ResponseEntityExceptionHandler` |
 | RFC 9457 security (403) | `ApiExceptionHandlerTest#accessDeniedInsideControllerReturns403Not500` | AccessDeniedException thrown inside MVC is rethrown to Spring Security as 403 ProblemDetail | (expected) removing the security exception rethrow in `handleUnexpected` (returns 500) |
-   | Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
+| Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
 | Smoke | `IdentityProviderApplicationTest#contextLoads` | Default (facade) profile starts with the test configuration | n/a: smoke test |
 | Plan §3.4 (slug) | `TenantDomainTest#acceptsValidTenantIds` | Accepts valid lowercase alphanumeric slugs | (expected) tightening the regex to reject hyphens |
 | Plan §3.4 (slug) | `TenantDomainTest#rejectsInvalidTenantIds` | Rejects invalid tenant slugs | (expected) removing the regex check in `TenantId` |
@@ -89,7 +89,6 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterConfigureFailureWithNewSecret` | Resumes a PROVISIONING tenant after configure fails and rotates to a new secret | (expected) throwing `TenantAlreadyExistsException` when `existing.isPresent()` |
 | ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterMarkReadyFailureWithNewSecret` | Resumes a PROVISIONING tenant after markReady fails and rotates to a new secret | (expected) calling `createProvisioning` again on resume |
 
-    
 ## Not yet covered
 
 | Invariant | Planned in |

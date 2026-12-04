@@ -83,9 +83,10 @@ class TenantOnboardingServiceTest {
         assertThat(store.find(new TenantId("acme")).orElseThrow().status()).isEqualTo(TenantStatus.PROVISIONING);
         store.calls.clear();
 
-        OnboardingResult resumed = service.onboard(new TenantId("acme"), "Acme Corp");
+        OnboardingResult resumed = service.onboard(new TenantId("acme"), "Different Name On Retry");
 
         assertThat(store.calls).containsExactly("configure", "markReady");
+        assertThat(resumed.tenant().displayName()).isEqualTo("Acme Corp");
         assertThat(resumed.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
         assertThat(resumed.tenant().createdAt()).isEqualTo(FIXED_NOW);
         assertThat(resumed.credential().clientSecret()).isNotEqualTo(failedAttemptSecret);

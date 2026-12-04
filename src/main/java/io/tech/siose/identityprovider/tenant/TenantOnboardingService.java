@@ -23,6 +23,11 @@ public class TenantOnboardingService {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
+    /**
+     * Onboards a new tenant or resumes an interrupted {@code PROVISIONING} attempt (ADR-0005).
+     * A resumed onboarding keeps the {@code displayName} and {@code createdAt} from the first
+     * attempt and always generates a fresh management secret.
+     */
     public OnboardingResult onboard(TenantId id, String displayName) {
         Objects.requireNonNull(id, "id must not be null");
         if (displayName == null || displayName.isBlank()) {

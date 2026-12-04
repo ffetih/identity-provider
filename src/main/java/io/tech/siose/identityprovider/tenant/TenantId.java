@@ -10,14 +10,14 @@ public record TenantId(String value) {
 
     public TenantId {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("tenantId must not be blank");
+            throw new InvalidTenantIdException("tenantId must not be blank");
         }
         if (!SLUG_PATTERN.matcher(value).matches()) {
-            throw new IllegalArgumentException(
+            throw new InvalidTenantIdException(
                     "tenantId must be 3-63 lowercase letters, digits, or hyphens, starting and ending with a letter or digit");
         }
         if (RESERVED_NAMES.contains(value)) {
-            throw new IllegalArgumentException("tenantId '" + value + "' is reserved");
+            throw new InvalidTenantIdException("tenantId '" + value + "' is reserved");
         }
     }
 

@@ -24,7 +24,7 @@ class TenantDomainTest {
     @ValueSource(strings = {"", "  ", "ab", "Acme", "-acme", "acme-", "acme_1", "acme/1"})
     @DisplayName("Rejects invalid tenant slugs")
     void rejectsInvalidTenantIds(String slug) {
-        assertThatThrownBy(() -> new TenantId(slug)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TenantId(slug)).isInstanceOf(InvalidTenantIdException.class);
     }
 
     @ParameterizedTest
@@ -32,7 +32,7 @@ class TenantDomainTest {
     @DisplayName("Rejects reserved platform names (plan §3.4)")
     void rejectsReservedTenantIds(String reserved) {
         assertThatThrownBy(() -> new TenantId(reserved))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidTenantIdException.class)
                 .hasMessageContaining("reserved");
     }
 
