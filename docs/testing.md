@@ -78,7 +78,18 @@ Wiring is proven only by integration tests with real tokens.
 | RFC 9457 security (403) | `ApiExceptionHandlerTest#accessDeniedInsideControllerReturns403Not500` | AccessDeniedException thrown inside MVC is rethrown to Spring Security as 403 ProblemDetail | (expected) removing the security exception rethrow in `handleUnexpected` (returns 500) |
    | Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
 | Smoke | `IdentityProviderApplicationTest#contextLoads` | Default (facade) profile starts with the test configuration | n/a: smoke test |
+| Plan §3.4 (slug) | `TenantDomainTest#acceptsValidTenantIds` | Accepts valid lowercase alphanumeric slugs | (expected) tightening the regex to reject hyphens |
+| Plan §3.4 (slug) | `TenantDomainTest#rejectsInvalidTenantIds` | Rejects invalid tenant slugs | (expected) removing the regex check in `TenantId` |
+| Plan §3.4 (reserved) | `TenantDomainTest#rejectsReservedTenantIds` | Rejects reserved platform names (plan §3.4) | (expected) removing `RESERVED_NAMES` check in `TenantId` |
+| ADR-0005 (status) | `TenantDomainTest#mapsStatusAndFailsClosed` | Maps ADR-0005 enabled/state combinations and fails closed to PROVISIONING | (expected) returning `ACTIVE` when `enabled=true` and `state=PROVISIONING` |
+| I10 | `TenantDomainTest#toStringHidesManagementSecret` | ManagementCredential and OnboardingResult toString() never expose the secret (I10) | (expected) removing `toString()` override in `ManagementCredential` |
+| ADR-0005 (happy path) | `TenantOnboardingServiceTest#onboardsNewTenantInOrder` | Onboards a new tenant through createProvisioning -> configure -> markReady and returns ACTIVE | (expected) skipping `markReady` in `TenantOnboardingService` |
+| ADR-0005 (409 active) | `TenantOnboardingServiceTest#rejectsAlreadyActiveTenant` | Rejects onboarding for an already ACTIVE tenant with 409 and changes nothing | (expected) resuming `ACTIVE` tenants instead of throwing `TenantAlreadyExistsException` |
+| ADR-0005 (409 suspended) | `TenantOnboardingServiceTest#rejectsSuspendedTenant` | Rejects onboarding for a SUSPENDED tenant with 409 and leaves it SUSPENDED | (expected) checking `status == ACTIVE` instead of `status != PROVISIONING` |
+| ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterConfigureFailureWithNewSecret` | Resumes a PROVISIONING tenant after configure fails and rotates to a new secret | (expected) throwing `TenantAlreadyExistsException` when `existing.isPresent()` |
+| ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterMarkReadyFailureWithNewSecret` | Resumes a PROVISIONING tenant after markReady fails and rotates to a new secret | (expected) calling `createProvisioning` again on resume |
 
+    
 ## Not yet covered
 
 | Invariant | Planned in |
