@@ -1,6 +1,8 @@
 package io.tech.siose.identityprovider.keycloak;
 
-class KeycloakTokenException extends RuntimeException {
+import io.tech.siose.identityprovider.api.IdentityBackendException;
+
+class KeycloakTokenException extends IdentityBackendException {
 
     KeycloakTokenException(String message) {
         super(message);
