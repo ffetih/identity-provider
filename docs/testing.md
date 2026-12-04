@@ -67,6 +67,14 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0003 (signature) | `OperatorSecurityIT#tenantRealmTokenReturns401` | Tenant token is rejected at signature verification, even with operator role and audience (401) | (expected) pointing `jwk-set-uri` at the tenant realm's JWKS |
 | ADR-0003 (audience) | `OperatorSecurityIT#platformTokenWithoutAudienceReturns401` | Platform token without the operator-api audience is rejected by the audience check (401) | (expected) dropping the audience validator |
 | ADR-0003 (role check) | `OperatorSecurityIT#platformTokenWithAudienceButWithoutOperatorRoleReturns403` | Platform token with audience but without the operator role is forbidden (403) | (expected) `authenticated()` instead of `hasRole("operator")` |
+| RFC 9457 validation | `ApiExceptionHandlerTest#validationErrorReturns400WithFieldErrors` | Validation failure returns 400 ProblemDetail with sorted field errors | (expected) removing `handleMethodArgumentNotValid` override |
+| RFC 9457 (404) | `ApiExceptionHandlerTest#tenantNotFoundReturns404ProblemDetail` | Missing tenant returns 404 ProblemDetail with tenant-not-found type | (expected) removing `handleTenantNotFound` |
+| RFC 9457 (409) | `ApiExceptionHandlerTest#tenantAlreadyExistsReturns409ProblemDetail` | Duplicate tenant returns 409 ProblemDetail with tenant-already-exists type | (expected) removing `handleTenantAlreadyExists` |
+| I11 (502) | `ApiExceptionHandlerTest#keycloakAdminExceptionReturns502WithoutLeakingEngineTerms` | Keycloak admin error returns 502 ProblemDetail with correlationId and hides engine terms (I11) | (expected) passing `ex.getMessage()` as detail in `handleIdentityBackendError` |
+| I11 (502) | `ApiExceptionHandlerTest#keycloakTokenExceptionReturns502WithoutLeakingEngineTerms` | Keycloak token error returns 502 ProblemDetail with correlationId and hides engine terms (I11) | (expected) removing `extends IdentityBackendException` from `KeycloakTokenException` |
+| RFC 9457 security (401) | `ApiExceptionHandlerTest#security401ReturnsProblemDetailAndPreservesWwwAuthenticate` | Security filter 401 returns ProblemDetail and preserves WWW-Authenticate header | (expected) removing `bearerAuthenticationEntryPoint` from the operator chain |
+| RFC 9457 security (403) | `ApiExceptionHandlerTest#security403ReturnsProblemDetail` | Security filter 403 returns ProblemDetail on operator and fallback chains | (expected) removing `accessDeniedHandler` from the chains |
+| RFC 9457 MVC (405) | `ApiExceptionHandlerTest#methodNotAllowedReturns405ProblemDetail` | Unsupported HTTP method returns 405 ProblemDetail via Spring MVC handler | (expected) removing `extends ResponseEntityExceptionHandler` |
 | Smoke | `KeycloakContainerIT#masterRealmPublishesDiscoveryDocument` | Master realm publishes an OIDC discovery document with the expected issuer | n/a: smoke test for the test container |
 | Smoke | `IdentityProviderApplicationTest#contextLoads` | Default (facade) profile starts with the test configuration | n/a: smoke test |
 
@@ -78,4 +86,4 @@ Wiring is proven only by integration tests with real tokens.
 | I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
 | I9 (suspended tenant refused everywhere) | Phase 2, suspend issue |
 | I10 (management credential returned exactly once) | Phase 2, onboarding issue |
-| I11 (no `realm`/`keycloak` in the public API) | Phase 2, `ProblemDetail` issue |
+| I11 for successful responses (no `realm`/`keycloak` in DTOs; error responses covered) | Phase 2, onboarding issue |

@@ -1,4 +1,4 @@
-package io.tech.siose.identityprovider.api;
+package io.tech.siose.identityprovider.tenant;
 
 public class IdentityBackendException extends RuntimeException {
 

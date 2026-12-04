@@ -1,6 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
-import io.tech.siose.identityprovider.api.IdentityBackendException;
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 
 class KeycloakAdminException extends IdentityBackendException {
 

@@ -16,6 +16,7 @@ import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
 import io.tech.siose.identityprovider.tenant.TenantNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,9 +34,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Verifies RFC 9457 ProblemDetail error responses across MVC and Spring Security filters, including invariant I11. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ApiExceptionHandlerTest.ErrorTestController.class)
+@DisplayName("API error responses (RFC 9457 ProblemDetail)")
 class ApiExceptionHandlerTest {
 
     @Autowired
@@ -46,6 +49,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Validation failure returns 400 ProblemDetail with sorted field errors")
     void validationErrorReturns400WithFieldErrors() throws Exception {
         mockMvc.perform(post("/v1/operator/test-errors/validate")
                         .with(operatorJwt())
@@ -55,6 +59,7 @@ class ApiExceptionHandlerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
                 .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.instance").value("/v1/operator/test-errors/validate"))
                 .andExpect(jsonPath("$.errors[0].field").value("displayName"))
                 .andExpect(jsonPath("$.errors[0].message").isNotEmpty())
                 .andExpect(jsonPath("$.errors[1].field").value("tenantId"))
@@ -62,6 +67,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Missing tenant returns 404 ProblemDetail with tenant-not-found type")
     void tenantNotFoundReturns404ProblemDetail() throws Exception {
         mockMvc.perform(get("/v1/operator/test-errors/not-found").with(operatorJwt()))
                 .andExpect(status().isNotFound())
@@ -72,6 +78,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Duplicate tenant returns 409 ProblemDetail with tenant-already-exists type")
     void tenantAlreadyExistsReturns409ProblemDetail() throws Exception {
         mockMvc.perform(get("/v1/operator/test-errors/already-exists").with(operatorJwt()))
                 .andExpect(status().isConflict())
@@ -82,6 +89,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Keycloak admin error returns 502 ProblemDetail with correlationId and hides engine terms (I11)")
     void keycloakAdminExceptionReturns502WithoutLeakingEngineTerms() throws Exception {
         MvcResult result = mockMvc.perform(
                         get("/v1/operator/test-errors/backend-admin").with(operatorJwt()))
@@ -93,12 +101,12 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.correlationId").isNotEmpty())
                 .andReturn();
 
-        // Invariant I11: public error responses never mention keycloak or realm
-        String body = result.getResponse().getContentAsString().toLowerCase();
-        assertThat(body).doesNotContain("keycloak").doesNotContain("realm");
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("keycloak").doesNotContainIgnoringCase("realm");
     }
 
     @Test
+    @DisplayName("Keycloak token error returns 502 ProblemDetail with correlationId and hides engine terms (I11)")
     void keycloakTokenExceptionReturns502WithoutLeakingEngineTerms() throws Exception {
         MvcResult result = mockMvc.perform(
                         get("/v1/operator/test-errors/backend-token").with(operatorJwt()))
@@ -109,12 +117,12 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.correlationId").isNotEmpty())
                 .andReturn();
 
-        // Invariant I11: public error responses never mention keycloak or realm
-        String body = result.getResponse().getContentAsString().toLowerCase();
-        assertThat(body).doesNotContain("keycloak").doesNotContain("realm");
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("keycloak").doesNotContainIgnoringCase("realm");
     }
 
     @Test
+    @DisplayName("Security filter 401 returns ProblemDetail and preserves WWW-Authenticate header")
     void security401ReturnsProblemDetailAndPreservesWwwAuthenticate() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami"))
                 .andExpect(status().isUnauthorized())
@@ -125,6 +133,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Security filter 403 returns ProblemDetail on operator and fallback chains")
     void security403ReturnsProblemDetail() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
                 .andExpect(status().isForbidden())
@@ -140,6 +149,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("Unsupported HTTP method returns 405 ProblemDetail via Spring MVC handler")
     void methodNotAllowedReturns405ProblemDetail() throws Exception {
         mockMvc.perform(delete("/v1/operator/whoami").with(operatorJwt()))
                 .andExpect(status().isMethodNotAllowed())

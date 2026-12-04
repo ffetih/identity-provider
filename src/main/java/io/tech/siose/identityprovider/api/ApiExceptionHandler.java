@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.api;
 
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
 import io.tech.siose.identityprovider.tenant.TenantNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,9 +17,12 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -40,6 +44,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request validation failed.");
         problem.setType(ProblemTypes.VALIDATION_FAILED);
         problem.setTitle("Validation Failed");
+        if (request instanceof ServletWebRequest servletWebRequest) {
+            problem.setInstance(URI.create(servletWebRequest.getRequest().getRequestURI()));
+        }
         problem.setProperty("errors", errors);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -51,8 +58,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     ProblemDetail handleConstraintViolation(ConstraintViolationException ex, HttpServletRequest request) {
         List<FieldValidationError> errors = ex.getConstraintViolations().stream()
-                .map(violation ->
-                        new FieldValidationError(violation.getPropertyPath().toString(), violation.getMessage()))
+                .map(violation -> new FieldValidationError(
+                        lastPathSegment(violation.getPropertyPath().toString()), violation.getMessage()))
                 .sorted(Comparator.comparing(FieldValidationError::field))
                 .toList();
 
@@ -99,7 +106,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+    ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) throws Exception {
+        if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException) {
+            throw ex;
+        }
         String correlationId = UUID.randomUUID().toString();
         log.error("Unexpected error (correlationId={})", correlationId, ex);
 
@@ -120,6 +130,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle(title);
         problem.setInstance(URI.create(request.getRequestURI()));
         return problem;
+    }
+
+    private static String lastPathSegment(String path) {
+        int lastDot = path.lastIndexOf('.');
+        return lastDot >= 0 ? path.substring(lastDot + 1) : path;
     }
 
     record FieldValidationError(String field, String message) {}
