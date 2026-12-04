@@ -41,6 +41,14 @@ API status is derived solely from the realm's `enabled` flag and
 | `true` | `READY` | `ACTIVE` |
 | `false` | `READY` | `SUSPENDED` |
 
+Any other combination (for example `enabled=true` with `state=PROVISIONING`, or
+a missing `state` attribute) is reported as `PROVISIONING` and logged as a
+warning, so an inconsistent tenant is never presented as `ACTIVE`.
+
+Suspend and activate toggle only `enabled` and are allowed only for tenants in
+`READY`; for a tenant in `PROVISIONING` they return `409 Conflict`. Only
+onboarding moves a tenant from `PROVISIONING` to `READY`.
+
 **Retry semantics:**
 
 - `POST /v1/operator/tenants` for a `tenantId` in `PROVISIONING` resumes
