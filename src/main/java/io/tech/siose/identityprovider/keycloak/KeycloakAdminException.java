@@ -1,6 +1,8 @@
 package io.tech.siose.identityprovider.keycloak;
 
-class KeycloakAdminException extends RuntimeException {
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
+
+class KeycloakAdminException extends IdentityBackendException {
 
     KeycloakAdminException(String message) {
         super(message);

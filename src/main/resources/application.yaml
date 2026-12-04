@@ -1,6 +1,7 @@
 spring:
   application:
     name: identity-provider
+
   security:
     oauth2:
       client:

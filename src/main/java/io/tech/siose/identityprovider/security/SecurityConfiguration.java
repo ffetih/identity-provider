@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -25,25 +26,40 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecurityConfiguration {
 
     @Bean
+    ProblemDetailSecurityHandlers problemDetailSecurityHandlers(JsonMapper jsonMapper) {
+        return new ProblemDetailSecurityHandlers(jsonMapper);
+    }
+
+    @Bean
     @Order(1)
-    SecurityFilterChain operatorSecurityFilterChain(HttpSecurity http, JwtDecoder operatorJwtDecoder) throws Exception {
+    SecurityFilterChain operatorSecurityFilterChain(
+            HttpSecurity http, JwtDecoder operatorJwtDecoder, ProblemDetailSecurityHandlers errorHandlers)
+            throws Exception {
         JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
         jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(new KeycloakRealmRolesConverter());
 
         return http.securityMatcher("/v1/operator/**")
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                        .accessDeniedHandler(errorHandlers.bearerAccessDeniedHandler()))
                 .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("operator"))
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
-                        jwt -> jwt.decoder(operatorJwtDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                                .accessDeniedHandler(errorHandlers.bearerAccessDeniedHandler())
+                                .jwt(jwt -> jwt.decoder(operatorJwtDecoder)
+                                        .jwtAuthenticationConverter(jwtAuthenticationConverter)))
                 .build();
     }
 
     @Bean
     @Order(2)
-    SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandlers errorHandlers)
+            throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errorHandlers.forbiddenEntryPoint())
+                        .accessDeniedHandler(errorHandlers.bearerAccessDeniedHandler()))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .anyRequest()
