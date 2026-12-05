@@ -1,12 +1,47 @@
 # identity-provider
 
-A central, isolated, multi-tenant identity provider. Companies rent it as the
-IAM provider for their own applications.
+[![CI](https://github.com/ffetih/identity-provider/actions/workflows/ci.yml/badge.svg)](https://github.com/ffetih/identity-provider/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ffetih/identity-provider)](https://github.com/ffetih/identity-provider/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Tenants work only through its public APIs. They never see the Keycloak behind
-it or its admin credentials.
+A central, isolated, multi-tenant B2B identity provider facade built with **Java 25**, **Spring Boot 4.2**, and **Keycloak 26**. Companies rent isolated identity spaces for their own applications through an engine-agnostic REST API — never seeing Keycloak, its realms, or its admin credentials.
 
-Status: early development. Plan: [docs/plan.md](docs/plan.md) · Operator runbook: [docs/operator-runbook.md](docs/operator-runbook.md)
+## Architecture
+
+```mermaid
+flowchart LR
+    Op["Operator CLI<br/>(Device Flow)"] -->|"Bearer JWT (platform)"| OpAPI["Operator API<br/>/v1/operator/**"]
+    TB["Tenant Backend<br/>(M2M Client)"] -->|"Bearer JWT (tenant)"| TenAPI["Tenant API<br/>/v1/tenants/{id}/**"]
+    User["End User Browser"] -->|"OIDC + PKCE"| OIDC["Keycloak OIDC<br/>/realms/{id}/..."]
+
+    subgraph Facade["identity-provider (Spring Boot 4 / Java 25)"]
+        OpAPI
+        TenAPI
+    end
+
+    Facade -->|"Least-privilege Admin API<br/>(create-realm only)"| KC["Keycloak 26<br/>(Internal)"]
+    OIDC --- KC
+    KC --> PG[("PostgreSQL 17")]
+```
+
+## Status by Phase
+
+| Phase | Scope | Status |
+|---|---|---|
+| **Phase 1** | Foundation, Docker Compose, idempotent Java `bootstrap` profile | ✅ Done ([`v0.1.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.1.0)) |
+| **Phase 2** | Operator API (resumable onboard, list, inspect, suspend/activate, rotate), I9/I10/I11 tests, runbook | ✅ Done ([`v0.2.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.2.0)) |
+| **Phase 3** | Tenant Management API (`/v1/tenants/{id}/...`) & strict cross-tenant isolation | 🔜 Next |
+| **Phase 4** | End-user OIDC verification (PKCE login, JWKS validation, themed login) | Planned |
+| **Phase 5** | Kubernetes (k3d), GitOps (Argo CD), SOPS secrets, Ingress allowlist | Planned |
+| **Phase 6** | Observability (Micrometer/OTel) & documentation site | Planned |
+
+## Documentation
+
+- **Plan & Invariants:** [docs/plan.md](docs/plan.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md)
+- **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
+- **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
+- **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
 
 ## Run locally
 
