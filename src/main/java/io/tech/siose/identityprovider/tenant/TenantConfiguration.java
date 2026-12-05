@@ -19,4 +19,9 @@ class TenantConfiguration {
     TenantQueryService tenantQueryService(TenantStore tenantStore, TenantProperties properties) {
         return new TenantQueryService(tenantStore, properties.issuerBaseUrl());
     }
+
+    @Bean
+    TenantLifecycleService tenantLifecycleService(TenantStore tenantStore, TenantProperties properties) {
+        return new TenantLifecycleService(tenantStore, properties.issuerBaseUrl());
+    }
 }

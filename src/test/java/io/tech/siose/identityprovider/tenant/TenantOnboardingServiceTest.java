@@ -206,6 +206,17 @@ class TenantOnboardingServiceTest {
             tenants.put(id, new Tenant(current.id(), current.displayName(), TenantStatus.ACTIVE, current.createdAt()));
         }
 
+        @Override
+        public void setEnabled(TenantId id, boolean enabled) {
+            tenants.computeIfPresent(
+                    id,
+                    (k, current) -> new Tenant(
+                            current.id(),
+                            current.displayName(),
+                            enabled ? TenantStatus.ACTIVE : TenantStatus.SUSPENDED,
+                            current.createdAt()));
+        }
+
         private static final class SimulatedBackendException extends IdentityBackendException {
             SimulatedBackendException(String message) {
                 super(message);

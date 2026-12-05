@@ -11,6 +11,7 @@ public final class ProblemTypes {
     public static final URI TENANT_ALREADY_EXISTS = URI.create("urn:problem:identity-provider:tenant-already-exists");
     public static final URI IDENTITY_BACKEND_ERROR = URI.create("urn:problem:identity-provider:identity-backend-error");
     public static final URI INTERNAL_ERROR = URI.create("urn:problem:identity-provider:internal-error");
+    public static final URI TENANT_NOT_READY = URI.create("urn:problem:identity-provider:tenant-not-ready");
 
     private ProblemTypes() {}
 }

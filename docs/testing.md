@@ -112,7 +112,16 @@ Wiring is proven only by integration tests with real tokens.
 | Plan §3.4 (400) | `OperatorTenantControllerTest#getInvalidTenantIdReturns400` | `GET /v1/operator/tenants/{id}` rejects invalid or reserved tenant IDs with 400 `ProblemDetail` | (expected) passing raw `String` to `TenantStore` without `new TenantId(...)` |
 | Plan §5.1, I10 | `OperatorTenantControllerTest#listsTenantsSortedByIdWithoutSecrets` | `GET /v1/operator/tenants` returns empty list initially, then tenants sorted by `tenantId` without secrets | (expected) removing `.sorted(...)` in `TenantQueryService#list` |
 | ADR-0003 (security) | `OperatorTenantControllerTest#getAndListRequireAuthenticationAndOperatorRole` | `GET` list and inspect endpoints require authentication (401) and `operator` role (403) | (expected) permitting `GET /v1/operator/tenants/**` without `ROLE_operator` |
-
+| ADR-0005 (lifecycle) | `TenantLifecycleServiceTest#suspendsAndActivatesReadyTenant` | Suspends an `ACTIVE` tenant and reactivates a `SUSPENDED` tenant | (expected) passing `true` instead of `false` in `suspend` |
+| ADR-0005 (idempotency) | `TenantLifecycleServiceTest#suspendAndActivateAreIdempotent` | Suspend on `SUSPENDED` and activate on `ACTIVE` are idempotent no-ops | (expected) calling `store.setEnabled` unconditionally |
+| ADR-0005 (gate) | `TenantLifecycleServiceTest#refusesProvisioningTenant` | Refuses suspend and activate for a `PROVISIONING` tenant with 409 without touching enabled | (expected) removing the `PROVISIONING` check in `TenantLifecycleService` |
+| Plan §5.1 (404) | `TenantLifecycleServiceTest#rejectsMissingTenant` | Rejects suspend and activate for a missing tenant with 404 | (expected) creating the tenant instead of throwing `TenantNotFoundException` |
+| I9 | `KeycloakTenantStoreIT#suspendRefusesManagementAndEndUserAuthAndActivateRestoresBoth` | Suspended tenant refuses management tokens (403) and end-user device auth (400); activate restores both | (expected) not setting `enabled=false` in `KeycloakAdminApi#updateRealmEnabled` |
+| ADR-0005 (gate) | `KeycloakTenantStoreIT#suspendAndActivateRejectProvisioningRealm` | Suspend and activate return 409 for a `PROVISIONING` realm and leave it disabled | (expected) allowing `activate` to enable a `PROVISIONING` realm |
+| Plan §5.1, I10 | `OperatorTenantControllerTest#suspendsAndActivatesTenant` | `POST .../suspend` and `.../activate` toggle tenant status and return 200 without secret | (expected) swapping suspend/activate mappings in `OperatorTenantController` |
+| ADR-0005 (409) | `OperatorTenantControllerTest#suspendAndActivateReturn409ForProvisioningTenant` | `POST .../suspend` and `.../activate` return 409 `ProblemDetail` (`tenant-not-ready`) for `PROVISIONING` | (expected) removing `handleTenantNotReady` in `ApiExceptionHandler` |
+| Plan §5.1 (404, 400) | `OperatorTenantControllerTest#suspendAndActivateReturn404And400` | `POST .../suspend` and `.../activate` return 404 for missing tenant and 400 for invalid ID | (expected) omitting `new TenantId(...)` on the path variable |
+| ADR-0003 (security) | `OperatorTenantControllerTest#suspendAndActivateRequireAuthenticationAndOperatorRole` | `POST .../suspend` and `.../activate` require authentication (401) and `operator` role (403) | (expected) permitting `/v1/operator/tenants/**` without `ROLE_operator` |
 
 ## Not yet covered
 
@@ -120,4 +129,4 @@ Wiring is proven only by integration tests with real tokens.
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
 | I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
-| I9 (suspended tenant refused everywhere) | Phase 2, suspend issue |
+| I9 for the Tenant API (a suspended tenant's still-valid access tokens are refused) | Phase 3 |

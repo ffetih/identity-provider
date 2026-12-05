@@ -4,6 +4,7 @@ import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import io.tech.siose.identityprovider.tenant.InvalidTenantIdException;
 import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
 import io.tech.siose.identityprovider.tenant.TenantNotFoundException;
+import io.tech.siose.identityprovider.tenant.TenantNotReadyException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -134,6 +135,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
         problem.setProperty("correlationId", correlationId);
         return problem;
+    }
+
+    @ExceptionHandler(TenantNotReadyException.class)
+    ProblemDetail handleTenantNotReady(TenantNotReadyException ex, HttpServletRequest request) {
+        return problem(
+                HttpStatus.CONFLICT, ProblemTypes.TENANT_NOT_READY, "Tenant Not Ready", ex.getMessage(), request);
     }
 
     private static ProblemDetail problem(

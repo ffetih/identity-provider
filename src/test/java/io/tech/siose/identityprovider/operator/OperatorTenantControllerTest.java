@@ -331,6 +331,77 @@ class OperatorTenantControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    @DisplayName("POST suspend and activate toggle tenant status and return 200 without secret")
+    void suspendsAndActivatesTenant() throws Exception {
+        MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String secret = extractSecret(created.getResponse().getContentAsString());
+
+        MvcResult suspended = mockMvc.perform(
+                        post("/v1/operator/tenants/acme/suspend").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value("acme"))
+                .andExpect(jsonPath("$.status").value("SUSPENDED"))
+                .andExpect(jsonPath("$.managementClient").doesNotExist())
+                .andReturn();
+        assertThat(suspended.getResponse().getContentAsString()).doesNotContain(secret);
+
+        mockMvc.perform(post("/v1/operator/tenants/acme/activate").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value("acme"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.managementClient").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("POST suspend and activate return 409 ProblemDetail for a PROVISIONING tenant (ADR-0005)")
+    void suspendAndActivateReturn409ForProvisioningTenant() throws Exception {
+        fakeStore.putProvisioning(new TenantId("half-done"), "Half Done");
+
+        mockMvc.perform(post("/v1/operator/tenants/half-done/suspend").with(operatorJwt()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_READY.toString()));
+
+        mockMvc.perform(post("/v1/operator/tenants/half-done/activate").with(operatorJwt()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_READY.toString()));
+    }
+
+    @Test
+    @DisplayName("POST suspend and activate return 404 for missing tenant and 400 for invalid ID")
+    void suspendAndActivateReturn404And400() throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants/missing-co/suspend").with(operatorJwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_FOUND.toString()));
+
+        mockMvc.perform(post("/v1/operator/tenants/master/activate").with(operatorJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()));
+    }
+
+    @Test
+    @DisplayName("POST suspend and activate require authentication (401) and operator role (403)")
+    void suspendAndActivateRequireAuthenticationAndOperatorRole() throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants/acme/suspend"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/v1/operator/tenants/acme/activate")
+                        .with(jwt().jwt(token -> token.subject("viewer-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
     private static SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor operatorJwt() {
         return jwt().jwt(token -> token.subject("operator-1")).authorities(new SimpleGrantedAuthority("ROLE_operator"));
     }
@@ -394,6 +465,21 @@ class OperatorTenantControllerTest {
                     id,
                     (k, current) ->
                             new Tenant(current.id(), current.displayName(), TenantStatus.ACTIVE, current.createdAt()));
+        }
+
+        @Override
+        public void setEnabled(TenantId id, boolean enabled) {
+            tenants.computeIfPresent(
+                    id,
+                    (k, current) -> new Tenant(
+                            current.id(),
+                            current.displayName(),
+                            enabled ? TenantStatus.ACTIVE : TenantStatus.SUSPENDED,
+                            current.createdAt()));
+        }
+
+        void putProvisioning(TenantId id, String displayName) {
+            tenants.put(id, new Tenant(id, displayName, TenantStatus.PROVISIONING, Instant.now()));
         }
 
         private static final class SimulatedBackendException extends IdentityBackendException {

@@ -15,4 +15,6 @@ public interface TenantStore {
     ManagementCredential configure(TenantId id);
 
     void markReady(TenantId id);
+
+    void setEnabled(TenantId id, boolean enabled);
 }

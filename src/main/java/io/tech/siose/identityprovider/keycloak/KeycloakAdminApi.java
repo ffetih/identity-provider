@@ -503,6 +503,18 @@ class KeycloakAdminApi {
                 .toBodilessEntity();
     }
 
+    void updateRealmEnabled(String realmName, boolean enabled) {
+        requireNotBlank(realmName, "realmName");
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}", realmName)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new UpdateRealmEnabledPayload(enabled))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     private UserRepresentation serviceAccountUser(String realm, String clientId) {
         ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
@@ -582,4 +594,6 @@ class KeycloakAdminApi {
     private record UpdateRealmPoliciesPayload(boolean bruteForceProtected, int accessTokenLifespan) {}
 
     private record UpdateRealmPayload(boolean enabled, Map<String, String> attributes) {}
+
+    private record UpdateRealmEnabledPayload(boolean enabled) {}
 }

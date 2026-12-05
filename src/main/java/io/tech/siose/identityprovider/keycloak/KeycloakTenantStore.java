@@ -94,6 +94,12 @@ class KeycloakTenantStore implements TenantStore {
         adminApi.updateRealm(id.value(), true, attributes);
     }
 
+    @Override
+    public void setEnabled(TenantId id, boolean enabled) {
+        Objects.requireNonNull(id, "id must not be null");
+        adminApi.updateRealmEnabled(id.value(), enabled);
+    }
+
     private Tenant toTenant(TenantId id, RealmRepresentation realm) {
         String displayName =
                 (realm.displayName() == null || realm.displayName().isBlank()) ? id.value() : realm.displayName();
