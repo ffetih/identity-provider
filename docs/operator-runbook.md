@@ -15,13 +15,13 @@ Operator API (`/v1/operator/**`).
 
 ## 1. Start the facade
 
-The facade requires `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET` (the same value
-used as `BOOTSTRAP_SERVICE_ACCOUNT_SECRET` in `.env`; production config has no
-default so startup fails fast if unset).
+`source .env` sets `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET`, and bootstrap
+reuses the same value (production config has no default so startup fails fast
+if unset).
 
 ```bash
+./mvnw package -DskipTests
 set -a && source .env && set +a
-export IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET="$BOOTSTRAP_SERVICE_ACCOUNT_SECRET"
 java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
 ```
 
@@ -64,6 +64,10 @@ OPERATOR_TOKEN=$(curl -fsS -X POST \
 curl -fsS http://localhost:8080/v1/operator/whoami \
   -H "Authorization: Bearer $OPERATOR_TOKEN" | jq .
 ```
+
+The operator access token is short-lived (Keycloak's default is 5 minutes); if
+a later command returns `401` with `invalid_token`, repeat the device login
+above.
 
 ## 3. Onboard a tenant
 
