@@ -25,6 +25,15 @@ public class TenantLifecycleService {
         return changeEnabled(id, true);
     }
 
+    public ManagementCredential rotateCredentials(TenantId id) {
+        Objects.requireNonNull(id, "id must not be null");
+        Tenant current = store.find(id).orElseThrow(() -> new TenantNotFoundException(id.value()));
+        if (current.status() == TenantStatus.PROVISIONING) {
+            throw new TenantNotReadyException(id.value());
+        }
+        return store.rotateManagementSecret(id);
+    }
+
     private TenantSummary changeEnabled(TenantId id, boolean enabled) {
         Objects.requireNonNull(id, "id must not be null");
         Tenant current = store.find(id).orElseThrow(() -> new TenantNotFoundException(id.value()));

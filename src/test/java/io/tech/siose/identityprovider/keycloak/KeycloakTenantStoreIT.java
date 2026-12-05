@@ -253,6 +253,31 @@ class KeycloakTenantStoreIT {
         assertThat(realm.attributes()).containsEntry("identity-provider.state", "PROVISIONING");
     }
 
+    @Test
+    @DisplayName(
+            "Rotates management credentials: new secret gets token with audience, old secret gets 401 unauthorized_client")
+    void rotateCredentialsIssuesWorkingSecretAndInvalidatesOldSecret() {
+        TenantOnboardingService onboardingService = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
+        TenantLifecycleService lifecycleService = new TenantLifecycleService(tenantStore, keycloakUrl);
+
+        OnboardingResult onboarded = onboardingService.onboard(new TenantId("theta"), "Theta Inc");
+        String oldSecret = onboarded.credential().clientSecret();
+
+        ManagementCredential rotated = lifecycleService.rotateCredentials(new TenantId("theta"));
+        assertThat(rotated.clientId()).isEqualTo("tenant-management");
+        assertThat(rotated.clientSecret()).hasSizeGreaterThanOrEqualTo(43).isNotEqualTo(oldSecret);
+
+        // New secret works and preserves the audience mapper
+        String token = requestTenantManagementToken("theta", rotated.clientSecret());
+        Map<String, Object> claims = decodeJwtPayload(token);
+        assertThat(audienceClaim(claims)).contains("identity-provider-tenant-api");
+
+        // Old secret is rejected with 401 unauthorized_client
+        assertThatThrownBy(() -> requestTenantManagementToken("theta", oldSecret))
+                .isInstanceOf(HttpClientErrorException.Unauthorized.class)
+                .hasMessageContaining("unauthorized_client");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> requestDeviceCode(String realm, String clientId) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
@@ -345,6 +370,11 @@ class KeycloakTenantStoreIT {
                 throw new KeycloakAdminException("Simulated failure before markReady");
             }
             delegate.markReady(id);
+        }
+
+        @Override
+        public ManagementCredential rotateManagementSecret(TenantId id) {
+            return delegate.rotateManagementSecret(id);
         }
     }
 }

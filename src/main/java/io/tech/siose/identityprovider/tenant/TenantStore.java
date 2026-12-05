@@ -17,4 +17,6 @@ public interface TenantStore {
     void markReady(TenantId id);
 
     void setEnabled(TenantId id, boolean enabled);
+
+    ManagementCredential rotateManagementSecret(TenantId id);
 }

@@ -18,6 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,12 +48,17 @@ class OperatorTenantController {
     }
 
     @PostMapping
-    ResponseEntity<OnboardTenantResponse> onboard(@Valid @RequestBody OnboardTenantRequest request) {
+    ResponseEntity<OnboardTenantResponse> onboard(
+            @Valid @RequestBody OnboardTenantRequest request, @AuthenticationPrincipal Jwt jwt) {
         OnboardingResult result = onboardingService.onboard(new TenantId(request.tenantId()), request.displayName());
         Tenant tenant = result.tenant();
         ManagementCredential credential = result.credential();
 
-        log.info("Onboarded tenant '{}' (status={})", tenant.id().value(), tenant.status());
+        log.info(
+                "Operator '{}' onboarded tenant '{}' (status={})",
+                jwt.getSubject(),
+                tenant.id().value(),
+                tenant.status());
 
         OnboardTenantResponse body = new OnboardTenantResponse(
                 tenant.id().value(),
@@ -79,17 +86,31 @@ class OperatorTenantController {
     }
 
     @PostMapping("/{tenantId}/suspend")
-    TenantResponse suspend(@PathVariable String tenantId) {
+    TenantResponse suspend(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
         TenantSummary summary = lifecycleService.suspend(new TenantId(tenantId));
-        log.info("Suspended tenant '{}'", summary.tenant().id().value());
+        log.info(
+                "Operator '{}' suspended tenant '{}'",
+                jwt.getSubject(),
+                summary.tenant().id().value());
         return toTenantResponse(summary);
     }
 
     @PostMapping("/{tenantId}/activate")
-    TenantResponse activate(@PathVariable String tenantId) {
+    TenantResponse activate(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
         TenantSummary summary = lifecycleService.activate(new TenantId(tenantId));
-        log.info("Activated tenant '{}'", summary.tenant().id().value());
+        log.info(
+                "Operator '{}' activated tenant '{}'",
+                jwt.getSubject(),
+                summary.tenant().id().value());
         return toTenantResponse(summary);
+    }
+
+    @PostMapping("/{tenantId}/credentials/rotate")
+    ManagementClientDto rotateCredentials(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
+        TenantId id = new TenantId(tenantId);
+        ManagementCredential credential = lifecycleService.rotateCredentials(id);
+        log.info("Operator '{}' rotated management credentials for tenant '{}'", jwt.getSubject(), id.value());
+        return new ManagementClientDto(credential.clientId(), credential.clientSecret());
     }
 
     private static TenantResponse toTenantResponse(TenantSummary summary) {
