@@ -13,12 +13,11 @@ Wiring is proven only by integration tests with real tokens.
 
 ## How to run
 
-`./mvnw verify` also writes the combined unit + integration JaCoCo coverage report to `target/site/jacoco/index.html`; in CI it is uploaded as the `jacoco-report` artifact alongside a summary table on the run page.
-
 - All: `./mvnw verify`
 - One unit test: `./mvnw test -Dtest='Class#method'`
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
-
+- Coverage: `./mvnw verify` writes the combined unit + integration JaCoCo report to `target/site/jacoco/index.html`.
+  CI uploads it as the `jacoco-report` artifact and adds a summary table to the run page.
 
 ## Conventions
 
@@ -27,7 +26,8 @@ Wiring is proven only by integration tests with real tokens.
   implementation (e.g. "Missing or malformed realm_access yields no authorities (fail closed)").
   Security tests also name the defence layer that rejects the request.
 - The "Proves" column below uses the same sentences as the display names.
-- IntelliJ shows display names; Maven console and XML reports show method names.
+- IntelliJ, the JUnit XML reports and the CI "Test results" check show display names
+  (surefire and failsafe use the phrased JUnit 5 reporter); the Maven console shows class and method names.
 - Characterization tests pin Keycloak behaviour we rely on; see [keycloak-behaviour.md](keycloak-behaviour.md).
 
 ## Verification matrix

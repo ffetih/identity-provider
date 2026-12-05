@@ -42,9 +42,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Web-slice tests of {@code POST /v1/operator/tenants} covering 201 response shape, validation and
- * error mapping, security, I10 (secret returned once and never logged), and I11 (no engine terms
- * outside the OIDC issuer URL).
+ * MockMvc tests of {@code POST /v1/operator/tenants} with the full application context and an
+ * in-memory {@link TenantStore}, covering 201 response shape, validation and error mapping, security,
+ * I10 (secret returned once and never logged), and I11 (no engine terms outside the OIDC issuer URL).
  */
 @SpringBootTest
 @AutoConfigureMockMvc

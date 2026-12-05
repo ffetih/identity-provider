@@ -111,3 +111,9 @@ persistent audit history, hundreds+ tenants, or a second identity engine** are
 needed. When that happens, feed the database *from* Keycloak (admin events or
 an outbox) so Keycloak stays the source of truth rather than adding naive
 dual-writes.
+
+## Updates
+
+- 2026-12-05: The facade does not read `KC_HOSTNAME` itself. It builds the
+  issuer from the `identity-provider.issuer-base-url` property, which must be
+  set to the same public URL as `KC_HOSTNAME` (`<issuer-base-url>/realms/{tenantId}`).
