@@ -129,3 +129,4 @@ Wiring is proven only by integration tests with real tokens.
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
 | I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
+| I9 for the Tenant API (a suspended tenant's still-valid access tokens are refused) | Phase 3 |
