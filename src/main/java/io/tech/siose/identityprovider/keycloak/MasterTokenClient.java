@@ -8,7 +8,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-public class MasterTokenClient {
+class MasterTokenClient {
 
     private final RestClient restClient;
 
