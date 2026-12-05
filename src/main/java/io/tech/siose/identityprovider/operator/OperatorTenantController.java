@@ -4,6 +4,7 @@ import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.OnboardingResult;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.tenant.TenantLifecycleService;
 import io.tech.siose.identityprovider.tenant.TenantOnboardingService;
 import io.tech.siose.identityprovider.tenant.TenantQueryService;
 import io.tech.siose.identityprovider.tenant.TenantSummary;
@@ -33,10 +34,15 @@ class OperatorTenantController {
 
     private final TenantOnboardingService onboardingService;
     private final TenantQueryService queryService;
+    private final TenantLifecycleService lifecycleService;
 
-    OperatorTenantController(TenantOnboardingService onboardingService, TenantQueryService queryService) {
+    OperatorTenantController(
+            TenantOnboardingService onboardingService,
+            TenantQueryService queryService,
+            TenantLifecycleService lifecycleService) {
         this.onboardingService = Objects.requireNonNull(onboardingService, "onboardingService must not be null");
         this.queryService = Objects.requireNonNull(queryService, "queryService must not be null");
+        this.lifecycleService = Objects.requireNonNull(lifecycleService, "lifecycleService must not be null");
     }
 
     @PostMapping
@@ -70,6 +76,20 @@ class OperatorTenantController {
     @GetMapping("/{tenantId}")
     TenantResponse get(@PathVariable String tenantId) {
         return toTenantResponse(queryService.get(new TenantId(tenantId)));
+    }
+
+    @PostMapping("/{tenantId}/suspend")
+    TenantResponse suspend(@PathVariable String tenantId) {
+        TenantSummary summary = lifecycleService.suspend(new TenantId(tenantId));
+        log.info("Suspended tenant '{}'", summary.tenant().id().value());
+        return toTenantResponse(summary);
+    }
+
+    @PostMapping("/{tenantId}/activate")
+    TenantResponse activate(@PathVariable String tenantId) {
+        TenantSummary summary = lifecycleService.activate(new TenantId(tenantId));
+        log.info("Activated tenant '{}'", summary.tenant().id().value());
+        return toTenantResponse(summary);
     }
 
     private static TenantResponse toTenantResponse(TenantSummary summary) {

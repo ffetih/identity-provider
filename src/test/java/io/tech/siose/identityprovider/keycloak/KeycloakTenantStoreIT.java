@@ -8,9 +8,12 @@ import io.tech.siose.identityprovider.tenant.OnboardingResult;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
 import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.tenant.TenantLifecycleService;
+import io.tech.siose.identityprovider.tenant.TenantNotReadyException;
 import io.tech.siose.identityprovider.tenant.TenantOnboardingService;
 import io.tech.siose.identityprovider.tenant.TenantStatus;
 import io.tech.siose.identityprovider.tenant.TenantStore;
+import io.tech.siose.identityprovider.tenant.TenantSummary;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -194,6 +197,75 @@ class KeycloakTenantStoreIT {
                 .doesNotContain("unmarked-list-realm", "master");
     }
 
+    @Test
+    @DisplayName("Suspended tenant refuses management tokens and end-user sign-in; activate restores both (I9)")
+    void suspendRefusesManagementAndEndUserAuthAndActivateRestoresBoth() {
+        TenantOnboardingService onboardingService = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
+        TenantLifecycleService lifecycleService = new TenantLifecycleService(tenantStore, keycloakUrl);
+
+        OnboardingResult onboarded = onboardingService.onboard(new TenantId("epsilon"), "Epsilon Corp");
+        String managementSecret = onboarded.credential().clientSecret();
+        serviceAccountAdmin.ensureDeviceClient("epsilon", "end-user-app");
+
+        // While ACTIVE: both management token and end-user device sign-in work
+        assertThat(requestTenantManagementToken("epsilon", managementSecret)).isNotBlank();
+        assertThat(requestDeviceCode("epsilon", "end-user-app")).containsKey("device_code");
+
+        // Suspend: realm disabled, custom attributes preserved, both flows refused (I9)
+        TenantSummary suspended = lifecycleService.suspend(new TenantId("epsilon"));
+        assertThat(suspended.tenant().status()).isEqualTo(TenantStatus.SUSPENDED);
+
+        RealmRepresentation disabledRealm =
+                serviceAccountAdmin.findRealm("epsilon").orElseThrow();
+        assertThat(disabledRealm.enabled()).isFalse();
+        assertThat(disabledRealm.attributes())
+                .containsEntry("identity-provider.tenant", "true")
+                .containsEntry("identity-provider.state", "READY")
+                .containsEntry("identity-provider.created-at", FIXED_NOW.toString());
+
+        assertThatThrownBy(() -> requestTenantManagementToken("epsilon", managementSecret))
+                .isInstanceOf(HttpClientErrorException.Forbidden.class)
+                .hasMessageContaining("access_denied")
+                .hasMessageContaining("Realm not enabled");
+        assertThatThrownBy(() -> requestDeviceCode("epsilon", "end-user-app"))
+                .isInstanceOf(HttpClientErrorException.BadRequest.class)
+                .hasMessageContaining("Realm not enabled");
+
+        // Activate: both management token and end-user device sign-in work again
+        TenantSummary reactivated = lifecycleService.activate(new TenantId("epsilon"));
+        assertThat(reactivated.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
+        assertThat(requestTenantManagementToken("epsilon", managementSecret)).isNotBlank();
+        assertThat(requestDeviceCode("epsilon", "end-user-app")).containsKey("device_code");
+    }
+
+    @Test
+    @DisplayName("Suspend and activate return 409 for a PROVISIONING realm and leave it disabled (ADR-0005)")
+    void suspendAndActivateRejectProvisioningRealm() {
+        TenantLifecycleService lifecycleService = new TenantLifecycleService(tenantStore, keycloakUrl);
+        TenantId id = new TenantId("zeta-prov");
+        tenantStore.createProvisioning(id, "Zeta Prov", FIXED_NOW);
+
+        assertThatThrownBy(() -> lifecycleService.suspend(id)).isInstanceOf(TenantNotReadyException.class);
+        assertThatThrownBy(() -> lifecycleService.activate(id)).isInstanceOf(TenantNotReadyException.class);
+
+        RealmRepresentation realm = serviceAccountAdmin.findRealm("zeta-prov").orElseThrow();
+        assertThat(realm.enabled()).isFalse();
+        assertThat(realm.attributes()).containsEntry("identity-provider.state", "PROVISIONING");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> requestDeviceCode(String realm, String clientId) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", clientId);
+        return restClient
+                .post()
+                .uri("/realms/{realm}/protocol/openid-connect/auth/device", realm)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(Map.class);
+    }
+
     private static String requestTenantManagementToken(String realm, String clientSecret) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "client_credentials");
@@ -248,6 +320,11 @@ class KeycloakTenantStoreIT {
         @Override
         public List<Tenant> findAll() {
             return delegate.findAll();
+        }
+
+        @Override
+        public void setEnabled(TenantId id, boolean enabled) {
+            delegate.setEnabled(id, enabled);
         }
 
         @Override
