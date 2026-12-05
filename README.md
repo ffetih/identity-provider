@@ -6,7 +6,7 @@ IAM provider for their own applications.
 Tenants work only through its public APIs. They never see the Keycloak behind
 it or its admin credentials.
 
-Status: early development. Plan: [docs/plan.md](docs/plan.md)
+Status: early development. Plan: [docs/plan.md](docs/plan.md) · Operator runbook: [docs/operator-runbook.md](docs/operator-runbook.md)
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Status: early development. Plan: [docs/plan.md](docs/plan.md)
    cp .env.example .env
    ```
    Generate the service-account secret once with `openssl rand -base64 32` and set
-   it as `BOOTSTRAP_SERVICE_ACCOUNT_SECRET` in `.env`.
+   it as `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET` in `.env`.
 
 2. Start PostgreSQL and Keycloak, then wait until both services report `(healthy)`:
    ```bash
@@ -41,8 +41,9 @@ The `bootstrap` profile runs a one-shot setup without starting a web server (see
 `identity-provider-admin` in `master`, creates the `platform` realm and operator
 account, verifies the service account, and deletes the temporary bootstrap admin.
 
-The facade uses the same `BOOTSTRAP_SERVICE_ACCOUNT_SECRET` stored in `.env`; if
-you change it later, run bootstrap again to update the client.
+`source .env` sets `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET`, and bootstrap
+reuses the same value; if you change it later, run bootstrap again to update the
+client.
 
 ```bash
 ./mvnw package -DskipTests
