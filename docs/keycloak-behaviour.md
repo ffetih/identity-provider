@@ -14,6 +14,7 @@ Keycloak's behaviour changed.
 | `master` access tokens live 60 s, equal to Spring's default clock skew | `KeycloakAdminConfigurationIT` |
 | Usernames are stored in lowercase | `KeycloakAdminApiIT` (#8) |
 | `PUT /admin/realms/{realm}` replaces custom `attributes` (unspecified keys are dropped); callers must read-modify-write | `KeycloakAdminApiIT` (#45) |
+| `PUT /admin/realms/{realm}` without an `attributes` key leaves custom attributes untouched | `KeycloakTenantStoreIT` (#56) |
 | Wrong client secret on `client_credentials` returns 401 `unauthorized_client` (RFC 6749 specifies `invalid_client`) | `KeycloakTenantStoreIT` (#45) |
 | Token request against a disabled realm returns 403 `access_denied` (`Realm not enabled`) | `KeycloakTenantStoreIT` (#45) |
 | Device authorization request against a disabled realm returns 400 Bad Request (HTML error page) | `KeycloakTenantStoreIT` (#56) |
