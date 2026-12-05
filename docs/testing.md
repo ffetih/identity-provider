@@ -13,9 +13,12 @@ Wiring is proven only by integration tests with real tokens.
 
 ## How to run
 
+`./mvnw verify` also writes the combined unit + integration JaCoCo coverage report to `target/site/jacoco/index.html`; in CI it is uploaded as the `jacoco-report` artifact alongside a summary table on the run page.
+
 - All: `./mvnw verify`
 - One unit test: `./mvnw test -Dtest='Class#method'`
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
+
 
 ## Conventions
 

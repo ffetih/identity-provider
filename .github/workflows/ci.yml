@@ -16,6 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v7
 
@@ -27,3 +30,33 @@ jobs:
 
       - name: Build and test
         run: ./mvnw -B -ntp verify
+
+      - name: Publish test results
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3
+        with:
+          name: Test results
+          path: target/surefire-reports/TEST-*.xml,target/failsafe-reports/TEST-*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('target/site/jacoco/jacoco.csv') != '' }}
+        run: |
+          awk -F, 'NR > 1 { im += $4; ic += $5; bm += $6; bc += $7; lm += $8; lc += $9 }
+            END {
+              print "### Coverage (unit + integration)\n"
+              print "| Counter | Covered | Total | % |"
+              print "|---|---:|---:|---:|"
+              printf "| Instructions | %d | %d | %.1f%% |\n", ic, ic + im, 100 * ic / (ic + im)
+              printf "| Branches | %d | %d | %.1f%% |\n", bc, bc + bm, (bc + bm) ? 100 * bc / (bc + bm) : 0
+              printf "| Lines | %d | %d | %.1f%% |\n", lc, lc + lm, 100 * lc / (lc + lm)
+            }' target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() && hashFiles('target/site/jacoco/index.html') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+          retention-days: 14
