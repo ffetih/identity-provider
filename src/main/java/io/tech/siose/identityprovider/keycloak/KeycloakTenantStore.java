@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -42,6 +43,14 @@ class KeycloakTenantStore implements TenantStore {
         return adminApi.findRealm(id.value())
                 .filter(realm -> "true".equals(realm.attributes().get(ATTR_TENANT)))
                 .map(realm -> toTenant(id, realm));
+    }
+
+    @Override
+    public List<Tenant> findAll() {
+        return adminApi.listRealms().stream()
+                .filter(realm -> "true".equals(realm.attributes().get(ATTR_TENANT)))
+                .map(realm -> toTenant(new TenantId(realm.realm()), realm))
+                .toList();
     }
 
     @Override

@@ -2,6 +2,7 @@ package io.tech.siose.identityprovider.operator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -18,6 +19,7 @@ import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -210,6 +212,125 @@ class OperatorTenantControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    @DisplayName("GET /v1/operator/tenants/{id} returns tenant metadata without the management secret (I10, I11)")
+    @SuppressWarnings("unchecked")
+    void getsTenantByIdWithoutManagementSecret() throws Exception {
+        MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String secret = extractSecret(created.getResponse().getContentAsString());
+
+        MvcResult fetched = mockMvc.perform(get("/v1/operator/tenants/acme").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value("acme"))
+                .andExpect(jsonPath("$.displayName").value("Acme Corp"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.issuer").value("http://localhost:8180/realms/acme"))
+                .andExpect(jsonPath("$.managementClient").doesNotExist())
+                .andReturn();
+
+        String raw = fetched.getResponse().getContentAsString();
+        assertThat(raw).doesNotContain(secret);
+
+        Map<String, Object> body = new LinkedHashMap<>(JSON_MAPPER.readValue(raw, Map.class));
+        assertThat((String) body.remove("issuer")).endsWith("/realms/acme");
+        assertThat(JSON_MAPPER.writeValueAsString(body))
+                .doesNotContainIgnoringCase("realm")
+                .doesNotContainIgnoringCase("keycloak");
+    }
+
+    @Test
+    @DisplayName("GET /v1/operator/tenants/{id} returns 404 ProblemDetail when tenant does not exist")
+    void getMissingTenantReturns404() throws Exception {
+        mockMvc.perform(get("/v1/operator/tenants/missing-co").with(operatorJwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_FOUND.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ab", "Bad_Id", "master", "platform"})
+    @DisplayName("GET /v1/operator/tenants/{id} rejects invalid or reserved tenant IDs with 400 ProblemDetail")
+    void getInvalidTenantIdReturns400(String badId) throws Exception {
+        mockMvc.perform(get("/v1/operator/tenants/" + badId).with(operatorJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
+                .andExpect(jsonPath("$.errors[0].field").value("tenantId"));
+    }
+
+    @Test
+    @DisplayName(
+            "GET /v1/operator/tenants returns empty list initially, then tenants sorted by tenantId without secrets")
+    void listsTenantsSortedByIdWithoutSecrets() throws Exception {
+        mockMvc.perform(get("/v1/operator/tenants").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenants").isArray())
+                .andExpect(jsonPath("$.tenants").isEmpty());
+
+        MvcResult zeta = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"zeta","displayName":"Zeta LLC"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult alpha = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"alpha","displayName":"Alpha Inc"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        MvcResult listResult = mockMvc.perform(get("/v1/operator/tenants").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenants.length()").value(2))
+                .andExpect(jsonPath("$.tenants[0].tenantId").value("alpha"))
+                .andExpect(jsonPath("$.tenants[0].issuer").value("http://localhost:8180/realms/alpha"))
+                .andExpect(jsonPath("$.tenants[1].tenantId").value("zeta"))
+                .andExpect(jsonPath("$.tenants[1].issuer").value("http://localhost:8180/realms/zeta"))
+                .andReturn();
+
+        String body = listResult.getResponse().getContentAsString();
+        assertThat(body)
+                .doesNotContain(extractSecret(zeta.getResponse().getContentAsString()))
+                .doesNotContain(extractSecret(alpha.getResponse().getContentAsString()));
+    }
+
+    @Test
+    @DisplayName("GET list and inspect endpoints require authentication (401) and operator role (403)")
+    void getAndListRequireAuthenticationAndOperatorRole() throws Exception {
+        mockMvc.perform(get("/v1/operator/tenants"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(get("/v1/operator/tenants/acme"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(get("/v1/operator/tenants")
+                        .with(jwt().jwt(token -> token.subject("viewer-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(get("/v1/operator/tenants/acme")
+                        .with(jwt().jwt(token -> token.subject("viewer-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
     private static SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor operatorJwt() {
         return jwt().jwt(token -> token.subject("operator-1")).authorities(new SimpleGrantedAuthority("ROLE_operator"));
     }
@@ -246,6 +367,11 @@ class OperatorTenantControllerTest {
         @Override
         public Optional<Tenant> find(TenantId id) {
             return Optional.ofNullable(tenants.get(id));
+        }
+
+        @Override
+        public List<Tenant> findAll() {
+            return List.copyOf(tenants.values());
         }
 
         @Override

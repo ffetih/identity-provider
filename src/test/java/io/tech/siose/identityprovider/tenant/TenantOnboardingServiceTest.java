@@ -174,6 +174,11 @@ class TenantOnboardingServiceTest {
         }
 
         @Override
+        public List<Tenant> findAll() {
+            return List.copyOf(tenants.values());
+        }
+
+        @Override
         public void createProvisioning(TenantId id, String displayName, Instant createdAt) {
             calls.add("createProvisioning");
             tenants.put(id, new Tenant(id, displayName, TenantStatus.PROVISIONING, createdAt));
