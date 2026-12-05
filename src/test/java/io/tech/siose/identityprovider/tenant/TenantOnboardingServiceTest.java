@@ -217,6 +217,11 @@ class TenantOnboardingServiceTest {
                             current.createdAt()));
         }
 
+        @Override
+        public ManagementCredential rotateManagementSecret(TenantId id) {
+            throw new UnsupportedOperationException();
+        }
+
         private static final class SimulatedBackendException extends IdentityBackendException {
             SimulatedBackendException(String message) {
                 super(message);

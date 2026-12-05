@@ -122,6 +122,12 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (409) | `OperatorTenantControllerTest#suspendAndActivateReturn409ForProvisioningTenant` | `POST .../suspend` and `.../activate` return 409 `ProblemDetail` (`tenant-not-ready`) for `PROVISIONING` | (expected) removing `handleTenantNotReady` in `ApiExceptionHandler` |
 | Plan §5.1 (404, 400) | `OperatorTenantControllerTest#suspendAndActivateReturn404And400` | `POST .../suspend` and `.../activate` return 404 for missing tenant and 400 for invalid ID | (expected) omitting `new TenantId(...)` on the path variable |
 | ADR-0003 (security) | `OperatorTenantControllerTest#suspendAndActivateRequireAuthenticationAndOperatorRole` | `POST .../suspend` and `.../activate` require authentication (401) and `operator` role (403) | (expected) permitting `/v1/operator/tenants/**` without `ROLE_operator` |
+| Plan §5.1 (rotate) | `TenantLifecycleServiceTest#rotatesCredentialsForActiveAndSuspendedTenants` | Rotates management credentials for `ACTIVE` and `SUSPENDED` tenants | (expected) refusing rotation when `status == SUSPENDED` |
+| ADR-0005 (rotate) | `TenantLifecycleServiceTest#refusesRotationForProvisioningAndMissingTenants` | Refuses credential rotation for `PROVISIONING` (409) and missing (404) tenants | (expected) removing the `PROVISIONING` check in `rotateCredentials` |
+| Plan §5.1, I10 | `KeycloakTenantStoreIT#rotateCredentialsIssuesWorkingSecretAndInvalidatesOldSecret` | Rotates management credentials in Keycloak: new secret works with `aud`, old secret gets 401 `unauthorized_client` | (expected) returning a new secret without calling `ensureServiceAccountClient` |
+| Plan §5.1, I10, I11 | `OperatorTenantControllerTest#rotatesCredentialsLogsOperatorSubjectAndHidesSecret` | `POST .../credentials/rotate` returns new secret, logs operator subject, and hides secrets and engine terms | (expected) logging `credential.clientSecret()` in `rotateCredentials` |
+| Plan §5.1 (409, 404, 400) | `OperatorTenantControllerTest#rotateReturns409And404And400` | `POST .../credentials/rotate` returns 409 for `PROVISIONING`, 404 for missing, and 400 for invalid ID | (expected) omitting `new TenantId(...)` on the path variable |
+| ADR-0003 (security) | `OperatorTenantControllerTest#rotateRequiresAuthenticationAndOperatorRole` | `POST .../credentials/rotate` requires authentication (401) and `operator` role (403) | (expected) permitting `/v1/operator/tenants/**` without `ROLE_operator` |
 
 ## Not yet covered
 

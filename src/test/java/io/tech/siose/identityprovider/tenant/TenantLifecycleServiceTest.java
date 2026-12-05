@@ -73,6 +73,35 @@ class TenantLifecycleServiceTest {
         assertThatThrownBy(() -> service.activate(new TenantId("missing"))).isInstanceOf(TenantNotFoundException.class);
     }
 
+    @Test
+    @DisplayName("Rotates management credentials for ACTIVE and SUSPENDED tenants")
+    void rotatesCredentialsForActiveAndSuspendedTenants() {
+        FakeLifecycleStore store = new FakeLifecycleStore();
+        store.put(new Tenant(new TenantId("acme"), "Acme Corp", TenantStatus.ACTIVE, CREATED_AT));
+        TenantLifecycleService service = new TenantLifecycleService(store, "https://auth.example.com");
+
+        ManagementCredential first = service.rotateCredentials(new TenantId("acme"));
+        service.suspend(new TenantId("acme"));
+        ManagementCredential second = service.rotateCredentials(new TenantId("acme"));
+
+        assertThat(first.clientId()).isEqualTo("tenant-management");
+        assertThat(second.clientSecret()).isNotEqualTo(first.clientSecret());
+    }
+
+    @Test
+    @DisplayName("Refuses credential rotation for PROVISIONING (409) and missing (404) tenants")
+    void refusesRotationForProvisioningAndMissingTenants() {
+        FakeLifecycleStore store = new FakeLifecycleStore();
+        store.put(new Tenant(new TenantId("prov"), "Prov Co", TenantStatus.PROVISIONING, CREATED_AT));
+        TenantLifecycleService service = new TenantLifecycleService(store, "https://auth.example.com");
+
+        assertThatThrownBy(() -> service.rotateCredentials(new TenantId("prov")))
+                .isInstanceOf(TenantNotReadyException.class);
+        assertThatThrownBy(() -> service.rotateCredentials(new TenantId("missing")))
+                .isInstanceOf(TenantNotFoundException.class);
+        assertThat(store.rotateCounter).isZero();
+    }
+
     private static final class FakeLifecycleStore implements TenantStore {
 
         private final Map<TenantId, Tenant> tenants = new HashMap<>();
@@ -117,6 +146,13 @@ class TenantLifecycleServiceTest {
                             current.displayName(),
                             enabled ? TenantStatus.ACTIVE : TenantStatus.SUSPENDED,
                             current.createdAt()));
+        }
+
+        private int rotateCounter;
+
+        @Override
+        public ManagementCredential rotateManagementSecret(TenantId id) {
+            return new ManagementCredential("tenant-management", "rotated-secret-" + (++rotateCounter));
         }
     }
 }

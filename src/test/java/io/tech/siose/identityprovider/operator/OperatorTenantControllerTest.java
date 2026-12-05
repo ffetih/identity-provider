@@ -402,6 +402,77 @@ class OperatorTenantControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    @DisplayName(
+            "POST credentials/rotate returns a new secret, logs operator subject, and hides secrets and engine terms (I10, I11)")
+    void rotatesCredentialsLogsOperatorSubjectAndHidesSecret(CapturedOutput output) throws Exception {
+        MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String firstSecret = extractSecret(created.getResponse().getContentAsString());
+
+        MvcResult rotated = mockMvc.perform(
+                        post("/v1/operator/tenants/acme/credentials/rotate").with(operatorJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientId").value("tenant-management"))
+                .andExpect(jsonPath("$.clientSecret").isNotEmpty())
+                .andReturn();
+
+        String raw = rotated.getResponse().getContentAsString();
+        assertThat(raw)
+                .doesNotContain(firstSecret)
+                .doesNotContainIgnoringCase("realm")
+                .doesNotContainIgnoringCase("keycloak");
+
+        Map<?, ?> body = JSON_MAPPER.readValue(raw, Map.class);
+        String newSecret = (String) body.get("clientSecret");
+        assertThat(newSecret).isNotEqualTo(firstSecret);
+
+        assertThat(output.getAll())
+                .contains("operator-1")
+                .doesNotContain(firstSecret)
+                .doesNotContain(newSecret);
+    }
+
+    @Test
+    @DisplayName("POST credentials/rotate returns 409 for PROVISIONING, 404 for missing, and 400 for invalid ID")
+    void rotateReturns409And404And400() throws Exception {
+        fakeStore.putProvisioning(new TenantId("half-done"), "Half Done");
+
+        mockMvc.perform(post("/v1/operator/tenants/half-done/credentials/rotate")
+                        .with(operatorJwt()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_READY.toString()));
+
+        mockMvc.perform(post("/v1/operator/tenants/missing-co/credentials/rotate")
+                        .with(operatorJwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_NOT_FOUND.toString()));
+
+        mockMvc.perform(post("/v1/operator/tenants/master/credentials/rotate").with(operatorJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()));
+    }
+
+    @Test
+    @DisplayName("POST credentials/rotate requires authentication (401) and operator role (403)")
+    void rotateRequiresAuthenticationAndOperatorRole() throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants/acme/credentials/rotate"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/v1/operator/tenants/acme/credentials/rotate")
+                        .with(jwt().jwt(token -> token.subject("viewer-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
     private static SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor operatorJwt() {
         return jwt().jwt(token -> token.subject("operator-1")).authorities(new SimpleGrantedAuthority("ROLE_operator"));
     }
@@ -476,6 +547,11 @@ class OperatorTenantControllerTest {
                             current.displayName(),
                             enabled ? TenantStatus.ACTIVE : TenantStatus.SUSPENDED,
                             current.createdAt()));
+        }
+
+        @Override
+        public ManagementCredential rotateManagementSecret(TenantId id) {
+            return new ManagementCredential("tenant-management", "generated-secret-" + (++secretCounter));
         }
 
         void putProvisioning(TenantId id, String displayName) {
