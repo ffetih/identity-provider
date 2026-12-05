@@ -16,10 +16,11 @@ public class TenantOnboardingService {
 
     public TenantOnboardingService(TenantStore store, String publicBaseUrl, Clock clock) {
         this.store = Objects.requireNonNull(store, "store must not be null");
-        if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+        String normalized = publicBaseUrl == null ? null : stripTrailingSlashes(publicBaseUrl);
+        if (normalized == null || normalized.isBlank()) {
             throw new IllegalArgumentException("publicBaseUrl must not be blank");
         }
-        this.publicBaseUrl = stripTrailingSlashes(publicBaseUrl);
+        this.publicBaseUrl = normalized;
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
