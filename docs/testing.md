@@ -92,6 +92,7 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0004, ADR-0005 | `KeycloakTenantStoreIT#onboardsTenantWithPoliciesAudienceAndWorkingManagementToken` | Onboards a tenant in Keycloak with policies, preserved attributes, issuer and audience token claims | (expected) omitting `ensureAudienceMapper` in `KeycloakTenantStore#configure` |
 | ADR-0005 (gate, resume) | `KeycloakTenantStoreIT#resumesAfterMidOnboardingFailureAndRotatesSecret` | `PROVISIONING` round trip and disabled realm return 403 (`Realm not enabled`); retry activates, preserves `displayName`/`createdAt`, and old secret gets 401 `unauthorized_client` | (expected) creating the realm with `enabled=true` in `createProvisioning` |
 | ADR-0004 (marker) | `KeycloakTenantStoreIT#findReturnsEmptyForRealmWithoutTenantMarker` | `find()` ignores realms that lack the `identity-provider.tenant` marker | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#find` |
+| ADR-0005 (409) | `KeycloakTenantStoreIT#rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential` | Rejects onboarding for a `READY` tenant with 409 without rotating its credential | (expected) calling `configure` before checking existing tenant status |
 
 ## Not yet covered
 
