@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Verifies ADR-0005 resumable tenant onboarding and retry semantics using an in-memory TenantStore fake. */
 @DisplayName("Tenant onboarding service (ADR-0005)")
@@ -111,6 +114,44 @@ class TenantOnboardingServiceTest {
         assertThat(store.calls).containsExactly("configure", "markReady");
         assertThat(resumed.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
         assertThat(resumed.credential().clientSecret()).isNotEqualTo(firstSecret);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    @DisplayName("Rejects null or blank displayName before touching the store")
+    void rejectsBlankDisplayNameWithoutCallingStore(String displayName) {
+        FakeTenantStore store = new FakeTenantStore();
+        TenantOnboardingService service = new TenantOnboardingService(store, "https://auth.example.com", FIXED_CLOCK);
+
+        assertThatThrownBy(() -> service.onboard(new TenantId("acme"), displayName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("displayName");
+
+        assertThat(store.calls).isEmpty();
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  ", "///"})
+    @DisplayName("Rejects null, blank or slash-only issuer base URL")
+    void rejectsBlankOrSlashOnlyBaseUrl(String baseUrl) {
+        FakeTenantStore store = new FakeTenantStore();
+
+        assertThatThrownBy(() -> new TenantOnboardingService(store, baseUrl, FIXED_CLOCK))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("Strips trailing slashes from the issuer base URL so the issuer has no double slash")
+    void stripsTrailingSlashesFromIssuerBaseUrl() {
+        FakeTenantStore store = new FakeTenantStore();
+        TenantOnboardingService service =
+                new TenantOnboardingService(store, "https://auth.example.com///", FIXED_CLOCK);
+
+        OnboardingResult result = service.onboard(new TenantId("acme"), "Acme Corp");
+
+        assertThat(result.issuer()).isEqualTo("https://auth.example.com/realms/acme");
     }
 
     private static final class FakeTenantStore implements TenantStore {
