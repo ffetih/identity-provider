@@ -18,7 +18,7 @@ public class TenantOnboardingService {
         this.store = Objects.requireNonNull(store, "store must not be null");
         String normalized = issuerBaseUrl == null ? null : stripTrailingSlashes(issuerBaseUrl);
         if (normalized == null || normalized.isBlank()) {
-            throw new IllegalArgumentException("issuerBaseUrl  must not be blank");
+            throw new IllegalArgumentException("issuerBaseUrl must not be blank");
         }
         this.issuerBaseUrl = normalized;
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
