@@ -132,7 +132,7 @@ Each invariant is checked by an automated test.
 - `GET /v1/operator/tenants` / `GET /v1/operator/tenants/{tenantId}` — Inspect tenant metadata and status (`ACTIVE`, `SUSPENDED`).
 - `POST /v1/operator/tenants/{tenantId}/suspend` — Suspend a tenant (blocks sign-in, token issuance, and Tenant API access).
 - `POST /v1/operator/tenants/{tenantId}/activate` — Reactivate a suspended tenant.
-- `POST /v1/operator/tenants/{tenantId}/credentials/rotate` — Rotate a tenant backend's management client secret.
+- `POST /v1/operator/tenants/{tenantId}/credentials/rotate` — Rotate a tenant backend's management client secret. In v1 there is no grace period: the old secret stops working immediately, while already-issued access tokens remain valid for up to 300 s (Keycloak's built-in client secret rotation policy is a later option if zero-downtime routine rotation is needed).
 
 ### 5.2 Tenant Management Plane (`/v1/tenants/{tenantId}/...`)
 
@@ -180,7 +180,5 @@ Each invariant is checked by an automated test.
 
 ## 7. Open Questions
 
-- Where does tenant metadata live in v1: Keycloak realm attributes only, or a small database owned by the facade?
-- Should credential rotation keep the old secret valid for a short grace period, so a tenant can switch without downtime?
 - For a tenant that does not exist, should the Tenant API answer `404` rather than `403`, to avoid revealing tenant names?
 - Do tenants need rate limits or quotas on the Tenant API in v1?

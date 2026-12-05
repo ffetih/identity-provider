@@ -6,7 +6,7 @@ IAM provider for their own applications.
 Tenants work only through its public APIs. They never see the Keycloak behind
 it or its admin credentials.
 
-Status: early development. Plan: [docs/plan.md](docs/plan.md)
+Status: early development. Plan: [docs/plan.md](docs/plan.md) · Operator runbook: [docs/operator-runbook.md](docs/operator-runbook.md)
 
 ## Run locally
 
