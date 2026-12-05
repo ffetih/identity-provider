@@ -12,6 +12,6 @@ class TenantConfiguration {
 
     @Bean
     TenantOnboardingService tenantOnboardingService(TenantStore tenantStore, TenantProperties properties) {
-        return new TenantOnboardingService(tenantStore, properties.publicBaseUrl());
+        return new TenantOnboardingService(tenantStore, properties.issuerBaseUrl());
     }
 }

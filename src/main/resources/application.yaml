@@ -15,7 +15,8 @@ spring:
             token-uri: ${identity-provider.keycloak.base-url}/realms/master/protocol/openid-connect/token
 
 identity-provider:
-  public-base-url: http://localhost:8180
+  issuer-base-url: http://localhost:8180
+  #public-base-url: http://localhost:8180
   keycloak:
     base-url: http://localhost:8180
   operator:

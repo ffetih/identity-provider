@@ -6,4 +6,4 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties("identity-provider")
-record TenantProperties(@NotBlank String publicBaseUrl) {}
+record TenantProperties(@NotBlank String issuerBaseUrl) {}

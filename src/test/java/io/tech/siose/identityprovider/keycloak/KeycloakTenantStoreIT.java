@@ -113,7 +113,7 @@ class KeycloakTenantStoreIT {
 
     @Test
     @DisplayName(
-            "Resumes after a crash: PROVISIONING blocks tokens, retry activates and old secret gets invalid_client")
+            "Resumes after a crash: PROVISIONING blocks tokens with 403, retry activates and old secret gets 401 unauthorized_client")
     void resumesAfterMidOnboardingFailureAndRotatesSecret() {
         FailNextMarkReadyStore flakyStore = new FailNextMarkReadyStore(tenantStore);
         TenantOnboardingService service = new TenantOnboardingService(flakyStore, publicBaseUrl, FIXED_CLOCK);
@@ -130,7 +130,9 @@ class KeycloakTenantStoreIT {
         assertThat(partial.displayName()).isEqualTo("Beta Inc");
         assertThat(partial.createdAt()).isEqualTo(FIXED_NOW);
         assertThatThrownBy(() -> requestTenantManagementToken("beta", oldSecret))
-                .isInstanceOf(HttpClientErrorException.class);
+                .isInstanceOf(HttpClientErrorException.Forbidden.class)
+                .hasMessageContaining("access_denied")
+                .hasMessageContaining("Realm not enabled");
 
         // Retry resumes onboarding, keeps original displayName & createdAt, and rotates the secret
         OnboardingResult resumed = service.onboard(new TenantId("beta"), "Different Name On Retry");
