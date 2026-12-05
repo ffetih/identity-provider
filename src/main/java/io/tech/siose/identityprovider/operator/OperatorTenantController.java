@@ -22,13 +22,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/v1/operator/tenants")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-class TenantController {
+class OperatorTenantController {
 
-    private static final Logger log = LoggerFactory.getLogger(TenantController.class);
+    private static final Logger log = LoggerFactory.getLogger(OperatorTenantController.class);
 
     private final TenantOnboardingService onboardingService;
 
-    TenantController(TenantOnboardingService onboardingService) {
+    OperatorTenantController(TenantOnboardingService onboardingService) {
         this.onboardingService = Objects.requireNonNull(onboardingService, "onboardingService must not be null");
     }
 

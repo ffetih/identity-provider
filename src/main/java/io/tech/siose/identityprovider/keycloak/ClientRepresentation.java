@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record KeycloakClient(
+record ClientRepresentation(
         String id,
         String clientId,
         String protocol,
@@ -16,7 +16,7 @@ record KeycloakClient(
         boolean directAccessGrantsEnabled,
         boolean implicitFlowEnabled,
         Map<String, String> attributes) {
-    KeycloakClient {
+    ClientRepresentation {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
     }
 }

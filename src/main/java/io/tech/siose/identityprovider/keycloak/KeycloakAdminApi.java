@@ -55,24 +55,24 @@ class KeycloakAdminApi {
         return value;
     }
 
-    Optional<KeycloakRealm> findRealm(String realmName) {
+    Optional<RealmRepresentation> findRealm(String realmName) {
         requireNotBlank(realmName, "realmName");
 
         return restClient.get().uri("/admin/realms/{realm}", realmName).exchange((req, res) -> {
             if (res.getStatusCode().value() == 404) {
-                return Optional.<KeycloakRealm>empty();
+                return Optional.<RealmRepresentation>empty();
             }
             if (res.getStatusCode().isError()) {
                 throwAdminError("Find realm", res);
             }
-            return Optional.ofNullable(res.bodyTo(KeycloakRealm.class));
+            return Optional.ofNullable(res.bodyTo(RealmRepresentation.class));
         });
     }
 
-    KeycloakRealm ensureRealm(String realmName) {
+    RealmRepresentation ensureRealm(String realmName) {
         requireNotBlank(realmName, "realmName");
 
-        Optional<KeycloakRealm> existing = findRealm(realmName);
+        Optional<RealmRepresentation> existing = findRealm(realmName);
         if (existing.isPresent()) {
             return existing.get();
         }
@@ -102,7 +102,7 @@ class KeycloakAdminApi {
                 .toBodilessEntity();
     }
 
-    Optional<KeycloakRole> findRealmRole(String realm, String roleName) {
+    Optional<RoleRepresentation> findRealmRole(String realm, String roleName) {
         requireNotBlank(realm, "realm");
         requireNotBlank(roleName, "roleName");
 
@@ -111,20 +111,20 @@ class KeycloakAdminApi {
                 .uri("/admin/realms/{realm}/roles/{roleName}", realm, roleName)
                 .exchange((req, res) -> {
                     if (res.getStatusCode().value() == 404) {
-                        return Optional.<KeycloakRole>empty();
+                        return Optional.<RoleRepresentation>empty();
                     }
                     if (res.getStatusCode().isError()) {
                         throwAdminError("Find realm role", res);
                     }
-                    return Optional.ofNullable(res.bodyTo(KeycloakRole.class));
+                    return Optional.ofNullable(res.bodyTo(RoleRepresentation.class));
                 });
     }
 
-    KeycloakRole ensureRealmRole(String realm, String roleName) {
+    RoleRepresentation ensureRealmRole(String realm, String roleName) {
         requireNotBlank(realm, "realm");
         requireNotBlank(roleName, "roleName");
 
-        Optional<KeycloakRole> existing = findRealmRole(realm, roleName);
+        Optional<RoleRepresentation> existing = findRealmRole(realm, roleName);
         if (existing.isPresent()) {
             return existing.get();
         }
@@ -142,15 +142,15 @@ class KeycloakAdminApi {
                         "Realm role '" + roleName + "' not found after create in realm '" + realm + "'"));
     }
 
-    Optional<KeycloakUser> findUserByUsername(String realm, String username) {
+    Optional<UserRepresentation> findUserByUsername(String realm, String username) {
         requireNotBlank(realm, "realm");
         requireNotBlank(username, "username");
 
-        KeycloakUser[] users = restClient
+        UserRepresentation[] users = restClient
                 .get()
                 .uri("/admin/realms/{realm}/users?username={username}&exact=true", realm, username)
                 .retrieve()
-                .body(KeycloakUser[].class);
+                .body(UserRepresentation[].class);
 
         if (users == null) {
             return Optional.empty();
@@ -163,12 +163,12 @@ class KeycloakAdminApi {
     // Creates the user with a temporary password (causing Keycloak to add UPDATE_PASSWORD to
     // requiredActions). If the user already exists, leaves the account and its password untouched
     // so re-running bootstrap never resets an operator's changed password.
-    KeycloakUser ensureUserWithTemporaryPassword(String realm, String username, String temporaryPassword) {
+    UserRepresentation ensureUserWithTemporaryPassword(String realm, String username, String temporaryPassword) {
         requireNotBlank(realm, "realm");
         requireNotBlank(username, "username");
         requireNotBlank(temporaryPassword, "temporaryPassword");
 
-        Optional<KeycloakUser> existing = findUserByUsername(realm, username);
+        Optional<UserRepresentation> existing = findUserByUsername(realm, username);
         if (existing.isPresent()) {
             return existing.get();
         }
@@ -196,7 +196,7 @@ class KeycloakAdminApi {
         requireNotBlank(userId, "userId");
         requireNotBlank(roleName, "roleName");
 
-        KeycloakRole role = findRealmRole(realm, roleName)
+        RoleRepresentation role = findRealmRole(realm, roleName)
                 .orElseThrow(() ->
                         new KeycloakAdminException("Realm role '" + roleName + "' not found in realm '" + realm + "'"));
 
@@ -209,28 +209,28 @@ class KeycloakAdminApi {
                 .toBodilessEntity();
     }
 
-    List<KeycloakRole> userRealmRoles(String realm, String userId) {
+    List<RoleRepresentation> userRealmRoles(String realm, String userId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(userId, "userId");
 
-        KeycloakRole[] roles = restClient
+        RoleRepresentation[] roles = restClient
                 .get()
                 .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
                 .retrieve()
-                .body(KeycloakRole[].class);
+                .body(RoleRepresentation[].class);
 
         return roles == null ? List.of() : List.of(roles);
     }
 
-    Optional<KeycloakClient> findClient(String realm, String clientId) {
+    Optional<ClientRepresentation> findClient(String realm, String clientId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
 
-        KeycloakClient[] clients = restClient
+        ClientRepresentation[] clients = restClient
                 .get()
                 .uri("/admin/realms/{realm}/clients?clientId={clientId}", realm, clientId)
                 .retrieve()
-                .body(KeycloakClient[].class);
+                .body(ClientRepresentation[].class);
 
         if (clients == null) {
             return Optional.empty();
@@ -240,7 +240,7 @@ class KeycloakAdminApi {
                 .findFirst();
     }
 
-    KeycloakClient ensureServiceAccountClient(String realm, String clientId, String clientSecret) {
+    ClientRepresentation ensureServiceAccountClient(String realm, String clientId, String clientSecret) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
         requireNotBlank(clientSecret, "clientSecret");
@@ -248,7 +248,7 @@ class KeycloakAdminApi {
         ServiceAccountClientPayload payload = new ServiceAccountClientPayload(
                 clientId, "openid-connect", true, false, "client-secret", clientSecret, true, false, false, false);
 
-        Optional<KeycloakClient> existing = findClient(realm, clientId);
+        Optional<ClientRepresentation> existing = findClient(realm, clientId);
         if (existing.isEmpty()) {
             restClient
                     .post()
@@ -280,15 +280,15 @@ class KeycloakAdminApi {
         requireNotBlank(clientId, "clientId");
         requireNotBlank(roleName, "roleName");
 
-        KeycloakUser user = serviceAccountUser(realm, clientId);
+        UserRepresentation user = serviceAccountUser(realm, clientId);
         ensureUserRealmRole(realm, user.id(), roleName);
     }
 
-    List<KeycloakRole> serviceAccountRealmRoles(String realm, String clientId) {
+    List<RoleRepresentation> serviceAccountRealmRoles(String realm, String clientId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
 
-        KeycloakUser user = serviceAccountUser(realm, clientId);
+        UserRepresentation user = serviceAccountUser(realm, clientId);
         return userRealmRoles(realm, user.id());
     }
 
@@ -302,7 +302,7 @@ class KeycloakAdminApi {
         requireNotBlank(clientId, "clientId");
         requireNotBlank(scopeName, "scopeName");
 
-        KeycloakClient client = findClient(realm, clientId)
+        ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
                         new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
         KeycloakClientScope scope = findClientScope(realm, scopeName);
@@ -330,14 +330,14 @@ class KeycloakAdminApi {
     }
 
     // Without query parameters, Keycloak returns only human users (excluding service-account users).
-    List<KeycloakUser> listUsers(String realm) {
+    List<UserRepresentation> listUsers(String realm) {
         requireNotBlank(realm, "realm");
 
-        KeycloakUser[] users = restClient
+        UserRepresentation[] users = restClient
                 .get()
                 .uri("/admin/realms/{realm}/users", realm)
                 .retrieve()
-                .body(KeycloakUser[].class);
+                .body(UserRepresentation[].class);
 
         return users == null ? List.of() : List.of(users);
     }
@@ -345,7 +345,7 @@ class KeycloakAdminApi {
     // Keycloak's RealmsAdminResource.getRealms() calls throwIfEmpty(realms, new ForbiddenException()),
     // returning 403 instead of [] when a least-privilege service account has not created any realms yet.
     // Auth errors (bad secret, missing kc-admin-api) still return 401 and throw KeycloakAdminException.
-    List<KeycloakRealm> listRealms() {
+    List<RealmRepresentation> listRealms() {
         return restClient.get().uri("/admin/realms").exchange((req, res) -> {
             if (res.getStatusCode().value() == 403) {
                 log.warn("GET /admin/realms returned 403; treating as empty tenant list "
@@ -355,12 +355,12 @@ class KeycloakAdminApi {
             if (res.getStatusCode().isError()) {
                 throwAdminError("GET /admin/realms", res);
             }
-            KeycloakRealm[] realms = res.bodyTo(KeycloakRealm[].class);
+            RealmRepresentation[] realms = res.bodyTo(RealmRepresentation[].class);
             return realms == null ? List.of() : List.of(realms);
         });
     }
 
-    KeycloakClient ensureDeviceClient(String realm, String clientId) {
+    ClientRepresentation ensureDeviceClient(String realm, String clientId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
 
@@ -375,7 +375,7 @@ class KeycloakAdminApi {
                 false,
                 Map.of("oauth2.device.authorization.grant.enabled", "true"));
 
-        Optional<KeycloakClient> existing = findClient(realm, clientId);
+        Optional<ClientRepresentation> existing = findClient(realm, clientId);
         if (existing.isEmpty()) {
             restClient
                     .post()
@@ -402,30 +402,31 @@ class KeycloakAdminApi {
                         "Client '" + clientId + "' not found after ensure in realm '" + realm + "'"));
     }
 
-    List<KeycloakProtocolMapper> listProtocolMappers(String realm, String clientId) {
+    List<ProtocolMapperRepresentation> listProtocolMappers(String realm, String clientId) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
 
-        KeycloakClient client = findClient(realm, clientId)
+        ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
                         new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
 
-        KeycloakProtocolMapper[] mappers = restClient
+        ProtocolMapperRepresentation[] mappers = restClient
                 .get()
                 .uri("/admin/realms/{realm}/clients/{id}/protocol-mappers/models", realm, client.id())
                 .retrieve()
-                .body(KeycloakProtocolMapper[].class);
+                .body(ProtocolMapperRepresentation[].class);
 
         return mappers == null ? List.of() : List.of(mappers);
     }
 
-    KeycloakProtocolMapper ensureAudienceMapper(String realm, String clientId, String mapperName, String audience) {
+    ProtocolMapperRepresentation ensureAudienceMapper(
+            String realm, String clientId, String mapperName, String audience) {
         requireNotBlank(realm, "realm");
         requireNotBlank(clientId, "clientId");
         requireNotBlank(mapperName, "mapperName");
         requireNotBlank(audience, "audience");
 
-        KeycloakClient client = findClient(realm, clientId)
+        ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
                         new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
 
@@ -434,7 +435,7 @@ class KeycloakAdminApi {
                 "access.token.claim", "true",
                 "id.token.claim", "false");
 
-        Optional<KeycloakProtocolMapper> existing = listProtocolMappers(realm, clientId).stream()
+        Optional<ProtocolMapperRepresentation> existing = listProtocolMappers(realm, clientId).stream()
                 .filter(mapper -> mapperName.equals(mapper.name()))
                 .findFirst();
 
@@ -502,16 +503,16 @@ class KeycloakAdminApi {
                 .toBodilessEntity();
     }
 
-    private KeycloakUser serviceAccountUser(String realm, String clientId) {
-        KeycloakClient client = findClient(realm, clientId)
+    private UserRepresentation serviceAccountUser(String realm, String clientId) {
+        ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
                         new KeycloakAdminException("Client '" + clientId + "' not found in realm '" + realm + "'"));
 
-        KeycloakUser user = restClient
+        UserRepresentation user = restClient
                 .get()
                 .uri("/admin/realms/{realm}/clients/{id}/service-account-user", realm, client.id())
                 .retrieve()
-                .body(KeycloakUser.class);
+                .body(UserRepresentation.class);
 
         if (user == null || user.id() == null || user.id().isBlank()) {
             throw new KeycloakAdminException(

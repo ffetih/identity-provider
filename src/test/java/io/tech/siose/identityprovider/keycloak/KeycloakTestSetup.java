@@ -52,7 +52,7 @@ public final class KeycloakTestSetup {
         // Run the real bootstrap so master/platform match production end state
         String serviceAccountSecret = "it-service-account-secret";
         new KeycloakBootstrap(restClient)
-                .run(new BootstrapConfig(
+                .run(new BootstrapCredentials(
                         KeycloakContainers.BOOTSTRAP_USERNAME,
                         KeycloakContainers.BOOTSTRAP_PASSWORD,
                         serviceAccountSecret,

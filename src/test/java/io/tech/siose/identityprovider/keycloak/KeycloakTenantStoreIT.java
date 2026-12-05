@@ -93,7 +93,7 @@ class KeycloakTenantStoreIT {
         assertThat(result.credential().clientId()).isEqualTo("tenant-management");
         assertThat(result.credential().clientSecret()).hasSizeGreaterThanOrEqualTo(43);
 
-        KeycloakRealm realm = serviceAccountAdmin.findRealm("acme").orElseThrow();
+        RealmRepresentation realm = serviceAccountAdmin.findRealm("acme").orElseThrow();
         assertThat(realm.enabled()).isTrue();
         assertThat(realm.displayName()).isEqualTo("Acme Corp");
         assertThat(realm.bruteForceProtected()).isTrue();

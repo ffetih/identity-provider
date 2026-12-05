@@ -26,7 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @Testcontainers
 @DisplayName("Runtime KeycloakAdminApi bean with OAuth2 client credentials")
-class KeycloakAdminBeanIT {
+class KeycloakAdminConfigurationIT {
 
     // Includes +, /, = characters like `openssl rand -base64 32` to verify Basic-auth encoding
     private static final String SERVICE_ACCOUNT_SECRET = "runtime+secret/with=base64chars";
@@ -52,7 +52,7 @@ class KeycloakAdminBeanIT {
     static void bootstrapKeycloak() {
         RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
         new KeycloakBootstrap(restClient)
-                .run(new BootstrapConfig(
+                .run(new BootstrapCredentials(
                         KeycloakContainers.BOOTSTRAP_USERNAME,
                         KeycloakContainers.BOOTSTRAP_PASSWORD,
                         SERVICE_ACCOUNT_SECRET,
@@ -69,12 +69,12 @@ class KeycloakAdminBeanIT {
         assertThat(firstToken).isNotBlank();
 
         keycloakAdminApi.createRealm("tenant-runtime", true, Map.of("identity-provider.tenant", "true"));
-        KeycloakClient client =
+        ClientRepresentation client =
                 keycloakAdminApi.ensureServiceAccountClient("tenant-runtime", "tenant-mgmt", "tenant-mgmt-secret");
         assertThat(client.clientId()).isEqualTo("tenant-mgmt");
 
-        List<KeycloakRealm> realms = keycloakAdminApi.listRealms();
-        assertThat(realms).extracting(KeycloakRealm::realm).containsExactly("tenant-runtime");
+        List<RealmRepresentation> realms = keycloakAdminApi.listRealms();
+        assertThat(realms).extracting(RealmRepresentation::realm).containsExactly("tenant-runtime");
 
         // Proves Spring's OAuth2AuthorizedClientManager cached and reused the same 60s token
         assertThat(cachedAccessToken()).isEqualTo(firstToken);

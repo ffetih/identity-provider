@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("Operator API POST /v1/operator/tenants (ADR-0003, ADR-0005, I10, I11)")
-class TenantControllerTest {
+class OperatorTenantControllerTest {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 

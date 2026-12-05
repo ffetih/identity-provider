@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record KeycloakRealm(
+record RealmRepresentation(
         String id,
         String realm,
         String displayName,
@@ -12,7 +12,7 @@ record KeycloakRealm(
         boolean bruteForceProtected,
         int accessTokenLifespan,
         Map<String, String> attributes) {
-    KeycloakRealm {
+    RealmRepresentation {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
     }
 }
