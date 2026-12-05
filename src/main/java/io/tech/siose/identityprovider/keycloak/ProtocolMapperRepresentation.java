@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record KeycloakProtocolMapper(
+record ProtocolMapperRepresentation(
         String id, String name, String protocol, String protocolMapper, Map<String, String> config) {
-    KeycloakProtocolMapper {
+    ProtocolMapperRepresentation {
         config = config == null ? Map.of() : Map.copyOf(config);
     }
 }

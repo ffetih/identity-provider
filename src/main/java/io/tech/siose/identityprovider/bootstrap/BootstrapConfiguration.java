@@ -1,6 +1,6 @@
 package io.tech.siose.identityprovider.bootstrap;
 
-import io.tech.siose.identityprovider.keycloak.BootstrapConfig;
+import io.tech.siose.identityprovider.keycloak.BootstrapCredentials;
 import io.tech.siose.identityprovider.keycloak.BootstrapResult;
 import io.tech.siose.identityprovider.keycloak.KeycloakBootstrap;
 import org.slf4j.Logger;
@@ -22,14 +22,15 @@ class BootstrapConfiguration {
     @Bean
     ApplicationRunner bootstrapRunner(BootstrapProperties properties) {
         return args -> {
-            BootstrapConfig config = new BootstrapConfig(
+            BootstrapCredentials credentials = new BootstrapCredentials(
                     properties.adminUsername(),
                     properties.adminPassword(),
                     properties.serviceAccountSecret(),
                     properties.operatorUsername(),
                     properties.operatorTemporaryPassword());
 
-            BootstrapResult result = new KeycloakBootstrap(RestClient.create(properties.keycloakUrl())).run(config);
+            BootstrapResult result =
+                    new KeycloakBootstrap(RestClient.create(properties.keycloakUrl())).run(credentials);
 
             switch (result) {
                 case BOOTSTRAPPED ->

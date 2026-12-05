@@ -23,16 +23,16 @@ public class KeycloakBootstrap {
         this.tokenClient = new MasterTokenClient(this.restClient);
     }
 
-    public BootstrapResult run(BootstrapConfig config) {
-        Objects.requireNonNull(config, "config must not be null");
+    public BootstrapResult run(BootstrapCredentials credentials) {
+        Objects.requireNonNull(credentials, "credentials must not be null");
 
         String bootstrapToken;
         try {
             bootstrapToken = tokenClient
-                    .passwordToken(config.bootstrapUsername(), config.bootstrapPassword())
+                    .passwordToken(credentials.bootstrapUsername(), credentials.bootstrapPassword())
                     .accessToken();
         } catch (KeycloakTokenException bootstrapLoginFailed) {
-            if (canServiceAccountAuthenticate(config.serviceAccountSecret())) {
+            if (canServiceAccountAuthenticate(credentials.serviceAccountSecret())) {
                 return BootstrapResult.ALREADY_BOOTSTRAPPED;
             }
             throw new KeycloakBootstrapException(
@@ -44,7 +44,7 @@ public class KeycloakBootstrap {
         KeycloakAdminApi admin = new KeycloakAdminApi(restClient, bootstrapToken);
 
         // Step 2: Ensure the facade's confidential service-account client in master
-        admin.ensureServiceAccountClient(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, config.serviceAccountSecret());
+        admin.ensureServiceAccountClient(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, credentials.serviceAccountSecret());
 
         // Step 3: Grant least-privilege realm role and Admin API scope
         admin.ensureServiceAccountRealmRole(MASTER_REALM, SERVICE_ACCOUNT_CLIENT_ID, CREATE_REALM_ROLE);
@@ -53,20 +53,20 @@ public class KeycloakBootstrap {
         // Step 4: Ensure platform realm, operator role, and operator user with temporary password
         admin.ensureRealm(PLATFORM_REALM);
         admin.ensureRealmRole(PLATFORM_REALM, OPERATOR_ROLE);
-        KeycloakUser operator = admin.ensureUserWithTemporaryPassword(
-                PLATFORM_REALM, config.operatorUsername(), config.operatorTemporaryPassword());
+        UserRepresentation operator = admin.ensureUserWithTemporaryPassword(
+                PLATFORM_REALM, credentials.operatorUsername(), credentials.operatorTemporaryPassword());
         admin.ensureUserRealmRole(PLATFORM_REALM, operator.id(), OPERATOR_ROLE);
         admin.ensureDeviceClient(PLATFORM_REALM, OPERATOR_CLI_CLIENT_ID);
         admin.ensureAudienceMapper(
                 PLATFORM_REALM, OPERATOR_CLI_CLIENT_ID, OPERATOR_API_AUDIENCE_MAPPER, OPERATOR_API_AUDIENCE);
 
         // Step 5: Verify the service account can obtain a token BEFORE deleting the bootstrap admin
-        verifyServiceAccountCanAuthenticate(config.serviceAccountSecret());
+        verifyServiceAccountCanAuthenticate(credentials.serviceAccountSecret());
 
         // Step 6: Only now delete the bootstrap admin from master (invariant I4)
-        KeycloakUser bootstrapUser = admin.findUserByUsername(MASTER_REALM, config.bootstrapUsername())
+        UserRepresentation bootstrapUser = admin.findUserByUsername(MASTER_REALM, credentials.bootstrapUsername())
                 .orElseThrow(() -> new KeycloakBootstrapException(
-                        "Bootstrap admin user '" + config.bootstrapUsername() + "' not found in master"));
+                        "Bootstrap admin user '" + credentials.bootstrapUsername() + "' not found in master"));
         admin.deleteUser(MASTER_REALM, bootstrapUser.id());
 
         return BootstrapResult.BOOTSTRAPPED;

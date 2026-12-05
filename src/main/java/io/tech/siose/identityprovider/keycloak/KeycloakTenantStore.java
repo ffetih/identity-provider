@@ -78,14 +78,14 @@ class KeycloakTenantStore implements TenantStore {
     @Override
     public void markReady(TenantId id) {
         Objects.requireNonNull(id, "id must not be null");
-        KeycloakRealm current = adminApi.findRealm(id.value())
+        RealmRepresentation current = adminApi.findRealm(id.value())
                 .orElseThrow(() -> new KeycloakAdminException("Realm '" + id + "' not found when marking ready"));
         Map<String, String> attributes = new HashMap<>(current.attributes());
         attributes.put(ATTR_STATE, TenantStatus.STATE_READY);
         adminApi.updateRealm(id.value(), true, attributes);
     }
 
-    private Tenant toTenant(TenantId id, KeycloakRealm realm) {
+    private Tenant toTenant(TenantId id, RealmRepresentation realm) {
         String displayName =
                 (realm.displayName() == null || realm.displayName().isBlank()) ? id.value() : realm.displayName();
         TenantStatus status =

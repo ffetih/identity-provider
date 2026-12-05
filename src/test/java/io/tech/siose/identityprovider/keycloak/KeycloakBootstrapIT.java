@@ -31,10 +31,10 @@ class KeycloakBootstrapIT {
         // least-privilege facade client can read master once bootstrap completes).
         KeycloakAdminApi auditor = createTestAuditor(restClient, tokenClient);
         assertThat(auditor.listUsers(KeycloakBootstrap.MASTER_REALM))
-                .extracting(KeycloakUser::username)
+                .extracting(UserRepresentation::username)
                 .containsExactly(KeycloakContainers.BOOTSTRAP_USERNAME);
 
-        BootstrapConfig config = new BootstrapConfig(
+        BootstrapCredentials credentials = new BootstrapCredentials(
                 KeycloakContainers.BOOTSTRAP_USERNAME,
                 KeycloakContainers.BOOTSTRAP_PASSWORD,
                 "bootstrap-service-account-secret",
@@ -44,7 +44,7 @@ class KeycloakBootstrapIT {
         KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient);
 
         // First run: executes steps 1–6
-        assertThat(bootstrap.run(config)).isEqualTo(BootstrapResult.BOOTSTRAPPED);
+        assertThat(bootstrap.run(credentials)).isEqualTo(BootstrapResult.BOOTSTRAPPED);
 
         // Invariant I4: no human user remains in master, and bootstrap admin can no longer sign in
         assertThat(auditor.listUsers(KeycloakBootstrap.MASTER_REALM)).isEmpty();
@@ -58,7 +58,7 @@ class KeycloakBootstrapIT {
                 restClient,
                 () -> tokenClient
                         .clientCredentialsToken(
-                                KeycloakBootstrap.SERVICE_ACCOUNT_CLIENT_ID, config.serviceAccountSecret())
+                                KeycloakBootstrap.SERVICE_ACCOUNT_CLIENT_ID, credentials.serviceAccountSecret())
                         .accessToken());
         serviceAccountAdmin.createRealm("tenant-smoke");
         assertThat(serviceAccountAdmin.findRealm("tenant-smoke")).isPresent();
@@ -67,7 +67,7 @@ class KeycloakBootstrapIT {
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
         assertThatThrownBy(() -> serviceAccountAdmin.findUserByUsername(
-                        KeycloakBootstrap.PLATFORM_REALM, config.operatorUsername()))
+                        KeycloakBootstrap.PLATFORM_REALM, credentials.operatorUsername()))
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
 
@@ -75,15 +75,16 @@ class KeycloakBootstrapIT {
         assertThat(auditor.findRealm(KeycloakBootstrap.PLATFORM_REALM)).isPresent();
         assertThat(auditor.findRealmRole(KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_ROLE))
                 .isPresent();
-        KeycloakUser operator = auditor.findUserByUsername(KeycloakBootstrap.PLATFORM_REALM, config.operatorUsername())
+        UserRepresentation operator = auditor.findUserByUsername(
+                        KeycloakBootstrap.PLATFORM_REALM, credentials.operatorUsername())
                 .orElseThrow();
         assertThat(operator.enabled()).isTrue();
         assertThat(operator.requiredActions()).contains("UPDATE_PASSWORD");
         assertThat(auditor.userRealmRoles(KeycloakBootstrap.PLATFORM_REALM, operator.id()))
-                .extracting(KeycloakRole::name)
+                .extracting(RoleRepresentation::name)
                 .contains(KeycloakBootstrap.OPERATOR_ROLE);
         // operator-cli device client and audience mapper exist in platform (ADR-0003)
-        KeycloakClient operatorCli = auditor.findClient(
+        ClientRepresentation operatorCli = auditor.findClient(
                         KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID)
                 .orElseThrow();
         assertThat(operatorCli.publicClient()).isTrue();
@@ -97,7 +98,7 @@ class KeycloakBootstrapIT {
                         .containsEntry("included.custom.audience", KeycloakBootstrap.OPERATOR_API_AUDIENCE));
 
         // Second run: bootstrap admin is gone, service account still authenticates -> ALREADY_BOOTSTRAPPED
-        assertThat(bootstrap.run(config)).isEqualTo(BootstrapResult.ALREADY_BOOTSTRAPPED);
+        assertThat(bootstrap.run(credentials)).isEqualTo(BootstrapResult.ALREADY_BOOTSTRAPPED);
         assertThat(auditor.listUsers(KeycloakBootstrap.MASTER_REALM)).isEmpty();
     }
 
@@ -107,14 +108,14 @@ class KeycloakBootstrapIT {
         RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
         KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient);
 
-        BootstrapConfig badConfig = new BootstrapConfig(
+        BootstrapCredentials badCredentials = new BootstrapCredentials(
                 KeycloakContainers.BOOTSTRAP_USERNAME,
                 "wrong-bootstrap-password",
                 "wrong-service-account-secret",
                 "platform-operator",
                 "TempOperatorPass1!");
 
-        assertThatThrownBy(() -> bootstrap.run(badConfig))
+        assertThatThrownBy(() -> bootstrap.run(badCredentials))
                 .isInstanceOf(KeycloakBootstrapException.class)
                 .hasMessageContaining("invalid_grant")
                 .hasMessageNotContaining("wrong-bootstrap-password")
@@ -122,16 +123,16 @@ class KeycloakBootstrapIT {
     }
 
     @Test
-    @DisplayName("BootstrapConfig.toString() never contains secrets (I10)")
+    @DisplayName("BootstrapCredentials.toString() never contains secrets (I10)")
     void configToStringDoesNotLeakSecrets() {
-        BootstrapConfig config = new BootstrapConfig(
+        BootstrapCredentials credentials = new BootstrapCredentials(
                 "bootstrap-admin",
                 "super-secret-bootstrap-pass",
                 "super-secret-sa-key",
                 "platform-operator",
                 "super-secret-temp-pass");
 
-        assertThat(config.toString())
+        assertThat(credentials.toString())
                 .doesNotContain("super-secret-bootstrap-pass")
                 .doesNotContain("super-secret-sa-key")
                 .doesNotContain("super-secret-temp-pass");

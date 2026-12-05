@@ -42,15 +42,15 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Web-slice tests of {@code POST /v1/operator/tenants} covering 201 response shape, validation and
- * error mapping, security, I10 (secret returned once and never logged), and I11 (no engine terms
- * outside the OIDC issuer URL).
+ * MockMvc tests of {@code POST /v1/operator/tenants} with the full application context and an
+ * in-memory {@link TenantStore}, covering 201 response shape, validation and error mapping, security,
+ * I10 (secret returned once and never logged), and I11 (no engine terms outside the OIDC issuer URL).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("Operator API POST /v1/operator/tenants (ADR-0003, ADR-0005, I10, I11)")
-class TenantControllerTest {
+class OperatorTenantControllerTest {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 

@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record KeycloakUser(String id, String username, boolean enabled, List<String> requiredActions) {
-    KeycloakUser {
+record UserRepresentation(String id, String username, boolean enabled, List<String> requiredActions) {
+    UserRepresentation {
         requiredActions = requiredActions == null ? List.of() : List.copyOf(requiredActions);
     }
 }

@@ -13,12 +13,11 @@ Wiring is proven only by integration tests with real tokens.
 
 ## How to run
 
-`./mvnw verify` also writes the combined unit + integration JaCoCo coverage report to `target/site/jacoco/index.html`; in CI it is uploaded as the `jacoco-report` artifact alongside a summary table on the run page.
-
 - All: `./mvnw verify`
 - One unit test: `./mvnw test -Dtest='Class#method'`
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
-
+- Coverage: `./mvnw verify` writes the combined unit + integration JaCoCo report to `target/site/jacoco/index.html`.
+  CI uploads it as the `jacoco-report` artifact and adds a summary table to the run page.
 
 ## Conventions
 
@@ -27,7 +26,8 @@ Wiring is proven only by integration tests with real tokens.
   implementation (e.g. "Missing or malformed realm_access yields no authorities (fail closed)").
   Security tests also name the defence layer that rejects the request.
 - The "Proves" column below uses the same sentences as the display names.
-- IntelliJ shows display names; Maven console and XML reports show method names.
+- IntelliJ, the JUnit XML reports and the CI "Test results" check show display names
+  (surefire and failsafe use the phrased JUnit 5 reporter); the Maven console shows class and method names.
 - Characterization tests pin Keycloak behaviour we rely on; see [keycloak-behaviour.md](keycloak-behaviour.md).
 
 ## Verification matrix
@@ -49,13 +49,13 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0003, ADR-0001 | `KeycloakAdminApiIT#ensuresOperatorCliDeviceClientWithAudienceMapperAndRefusesPasswordGrant` | Ensures the operator-cli device client and audience mapper; the password grant is refused | (expected) enabling `directAccessGrantsEnabled` or dropping the device-grant attribute |
 | ADR-0002 steps 1-6, I4 | `KeycloakBootstrapIT#bootstrapsKeycloakEnforcesI4AndSecondRunIsAlreadyBootstrapped` | End state reached, no human user left in `master` (I4); second run is `ALREADY_BOOTSTRAPPED` | (expected) skipping the bootstrap admin deletion in step 6 |
 | ADR-0002, I10 | `KeycloakBootstrapIT#failsClearlyWhenNeitherBootstrapAdminNorServiceAccountCanAuthenticate` | Fails clearly without leaking secrets when neither admin nor service account can sign in | (expected) adding a secret to the `KeycloakBootstrapException` message |
-| I10 | `KeycloakBootstrapIT#configToStringDoesNotLeakSecrets` | `BootstrapConfig.toString()` never contains secrets | (expected) removing the `toString()` override in `BootstrapConfig` |
+| I10 | `KeycloakBootstrapIT#configToStringDoesNotLeakSecrets` | `BootstrapCredentials.toString()` never contains secrets | (expected) removing the `toString()` override in `BootstrapCredentials` |
 | ADR-0002 (profile isolation) | `BootstrapProfileTest#defaultProfileDoesNotLoadBootstrapBeans` | Default profile loads no bootstrap configuration, properties or runner | (expected) removing `@Profile("bootstrap")` from `BootstrapConfiguration` |
 | I10 | `BootstrapProfileTest#propertiesToStringHidesSecrets` | `BootstrapProperties.toString()` never contains secrets | (expected) removing the `toString()` override in `BootstrapProperties` |
-| ADR-0002 (runner) | `BootstrapRunnerIT#bootstrapsKeycloakWithoutWebServerAndSecondRunSucceeds` | Bootstraps without a web server; a second run exits cleanly as already bootstrapped | (expected) removing `web-application-type: none` from `application-bootstrap.yaml` |
-| Fail fast on config | `BootstrapRunnerIT#failsFastWhenOperatorUsernameIsBlank` | Fails fast at startup when a required bootstrap property is blank | (expected) removing `@Validated` from `BootstrapProperties` |
-| Runtime service-account token | `KeycloakAdminBeanIT#createsAndListsRealmsWhileReusingCachedServiceAccountToken` | Creates and lists realms while reusing one cached service-account token | (expected) removing `setClockSkew(10s)` (token not reused) or the 403-to-empty mapping (fresh Keycloak) |
-| Least privilege at runtime | `KeycloakAdminBeanIT#cannotReadMasterOrPlatformRealms` | Runtime service account cannot read `master` or `platform` realms (403) | (expected) granting the service account `admin` in bootstrap |
+| ADR-0002 (runner) | `BootstrapProfileIT#bootstrapsKeycloakWithoutWebServerAndSecondRunSucceeds` | Bootstraps without a web server; a second run exits cleanly as already bootstrapped | (expected) removing `web-application-type: none` from `application-bootstrap.yaml` |
+| Fail fast on config | `BootstrapProfileIT#failsFastWhenOperatorUsernameIsBlank` | Fails fast at startup when a required bootstrap property is blank | (expected) removing `@Validated` from `BootstrapProperties` |
+| Runtime service-account token | `KeycloakAdminConfigurationIT#createsAndListsRealmsWhileReusingCachedServiceAccountToken` | Creates and lists realms while reusing one cached service-account token | (expected) removing `setClockSkew(10s)` (token not reused) or the 403-to-empty mapping (fresh Keycloak) |
+| Least privilege at runtime | `KeycloakAdminConfigurationIT#cannotReadMasterOrPlatformRealms` | Runtime service account cannot read `master` or `platform` realms (403) | (expected) granting the service account `admin` in bootstrap |
 | ADR-0003 (role mapping) | `KeycloakRealmRolesConverterTest#returnsEmptyWhenRealmAccessIsMissingOrMalformed` | Missing or malformed `realm_access` yields no authorities (fail closed) | (expected) replacing the `instanceof` checks with plain casts (ClassCastException) |
 | ADR-0003 (role mapping) | `KeycloakRealmRolesConverterTest#ignoresNonStringAndBlankRoles` | Non-string and blank roles are ignored; valid roles get the `ROLE_` prefix | (expected) removing `.filter(role -> !role.isBlank())` |
 | ADR-0003 (URL rules) | `OperatorSecurityTest#operatorEndpointWithoutTokenReturns401` | Operator endpoint without a token is unauthorized (401) | (expected) `permitAll()` in the operator chain |
@@ -99,13 +99,13 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (gate, resume) | `KeycloakTenantStoreIT#resumesAfterMidOnboardingFailureAndRotatesSecret` | `PROVISIONING` round trip and disabled realm return 403 (`Realm not enabled`); retry activates, preserves `displayName`/`createdAt`, and old secret gets 401 `unauthorized_client` | (expected) creating the realm with `enabled=true` in `createProvisioning` |
 | ADR-0004 (marker) | `KeycloakTenantStoreIT#findReturnsEmptyForRealmWithoutTenantMarker` | `find()` ignores realms that lack the `identity-provider.tenant` marker | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#find` |
 | ADR-0005 (409) | `KeycloakTenantStoreIT#rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential` | Rejects onboarding for a `READY` tenant with 409 without rotating its credential | (expected) calling `configure` before checking existing tenant status |
-| Plan §5.1 (onboard) | `TenantControllerTest#onboardsTenantAndReturns201WithLocationAndBody` | `POST /v1/operator/tenants` returns 201 with `Location`, issuer, and management credential | (expected) returning `200 OK` instead of `201 Created` in `TenantController` |
-| Plan §3.4 (400) | `TenantControllerTest#rejectsInvalidSlugAndReservedNameWith400` | Rejects invalid slugs and reserved platform names with 400 `ProblemDetail` | (expected) removing `handleInvalidTenantId` from `ApiExceptionHandler` |
-| Validation (400) | `TenantControllerTest#rejectsBlankRequestFieldsWith400` | Rejects blank `tenantId` and `displayName` with 400 `ProblemDetail` field errors | (expected) removing `@Valid` on `TenantController#onboard` |
-| I10 | `TenantControllerTest#returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret` | Returns management secret once on 201; later 409 and application logs never contain it (I10) | (expected) logging `credential.clientSecret()` in `TenantController#onboard` |
-| I11 | `TenantControllerTest#successResponseContainsNoKeycloakOrRealmOutsideIssuer` | 201 response never contains `realm` or `keycloak` outside the OIDC `issuer` URL (I11) | (expected) renaming `tenantId` field to `realmName` in `OnboardTenantResponse` |
-| I11 (502) | `TenantControllerTest#returns502WithCorrelationIdAndHidesBackendDetails` | Backend failure during onboarding returns 502 with `correlationId` and hides engine details (I11) | (expected) passing `ex.getMessage()` into 502 `ProblemDetail` |
-| ADR-0003 (security) | `TenantControllerTest#requiresAuthenticationAndOperatorRole` | `POST /v1/operator/tenants` requires authentication (401) and `operator` role (403) | (expected) opening `/v1/operator/tenants` with `permitAll()` |
+| Plan §5.1 (onboard) | `OperatorTenantControllerTest#onboardsTenantAndReturns201WithLocationAndBody` | `POST /v1/operator/tenants` returns 201 with `Location`, issuer, and management credential | (expected) returning `200 OK` instead of `201 Created` in `OperatorTenantController` |
+| Plan §3.4 (400) | `OperatorTenantControllerTest#rejectsInvalidSlugAndReservedNameWith400` | Rejects invalid slugs and reserved platform names with 400 `ProblemDetail` | (expected) removing `handleInvalidTenantId` from `ApiExceptionHandler` |
+| Validation (400) | `OperatorTenantControllerTest#rejectsBlankRequestFieldsWith400` | Rejects blank `tenantId` and `displayName` with 400 `ProblemDetail` field errors | (expected) removing `@Valid` on `OperatorTenantController#onboard` |
+| I10 | `OperatorTenantControllerTest#returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret` | Returns management secret once on 201; later 409 and application logs never contain it (I10) | (expected) logging `credential.clientSecret()` in `OperatorTenantController#onboard` |
+| I11 | `OperatorTenantControllerTest#successResponseContainsNoKeycloakOrRealmOutsideIssuer` | 201 response never contains `realm` or `keycloak` outside the OIDC `issuer` URL (I11) | (expected) renaming `tenantId` field to `realmName` in `OnboardTenantResponse` |
+| I11 (502) | `OperatorTenantControllerTest#returns502WithCorrelationIdAndHidesBackendDetails` | Backend failure during onboarding returns 502 with `correlationId` and hides engine details (I11) | (expected) passing `ex.getMessage()` into 502 `ProblemDetail` |
+| ADR-0003 (security) | `OperatorTenantControllerTest#requiresAuthenticationAndOperatorRole` | `POST /v1/operator/tenants` requires authentication (401) and `operator` role (403) | (expected) opening `/v1/operator/tenants` with `permitAll()` |
 
 ## Not yet covered
 

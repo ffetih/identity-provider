@@ -48,7 +48,7 @@ class KeycloakAdminApiIT {
         MasterTokenClient tokenClient = new MasterTokenClient(restClient);
         String secret = "bootstrap-service-account-secret-1";
 
-        KeycloakClient first = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
+        ClientRepresentation first = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
 
         assertThat(first.id()).isNotBlank();
         assertThat(first.clientId()).isEqualTo("identity-provider-admin");
@@ -64,7 +64,7 @@ class KeycloakAdminApiIT {
         TokenResponse token = tokenClient.clientCredentialsToken("identity-provider-admin", secret);
         assertThat(token.accessToken().split("\\.")).hasSize(3);
 
-        KeycloakClient second = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
+        ClientRepresentation second = admin.ensureServiceAccountClient("master", "identity-provider-admin", secret);
 
         // Keycloak updates client.secret.creation.time on every PUT that includes a secret,
         // so compare every other field and attribute strictly.
@@ -86,8 +86,8 @@ class KeycloakAdminApiIT {
         String oldSecret = "old-service-account-secret";
         String newSecret = "new-service-account-secret";
 
-        KeycloakClient initial = admin.ensureServiceAccountClient("master", clientId, oldSecret);
-        KeycloakClient updated = admin.ensureServiceAccountClient("master", clientId, newSecret);
+        ClientRepresentation initial = admin.ensureServiceAccountClient("master", clientId, oldSecret);
+        ClientRepresentation updated = admin.ensureServiceAccountClient("master", clientId, newSecret);
 
         assertThat(updated.id()).isEqualTo(initial.id());
         assertThat(tokenClient.clientCredentialsToken(clientId, newSecret).accessToken())
@@ -116,7 +116,7 @@ class KeycloakAdminApiIT {
         bootstrapAdmin.ensureDefaultClientScope("master", clientId, "kc-admin-api");
 
         assertThat(bootstrapAdmin.serviceAccountRealmRoles("master", clientId))
-                .extracting(KeycloakRole::name)
+                .extracting(RoleRepresentation::name)
                 .contains("create-realm")
                 .doesNotContain("admin");
 
@@ -126,7 +126,7 @@ class KeycloakAdminApiIT {
 
         // Can create a realm and administer it
         serviceAccountAdmin.createRealm("tenant-alpha");
-        KeycloakClient tenantClient =
+        ClientRepresentation tenantClient =
                 serviceAccountAdmin.ensureServiceAccountClient("tenant-alpha", "tenant-mgmt", "tenant-mgmt-secret");
         assertThat(tenantClient.clientId()).isEqualTo("tenant-mgmt");
         assertThat(tenantClient.serviceAccountsEnabled()).isTrue();
@@ -159,15 +159,15 @@ class KeycloakAdminApiIT {
         KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(restClient, bootstrapToken);
 
         // First run: creates platform realm, operator role, and operator user with temporary password
-        KeycloakRealm firstRealm = bootstrapAdmin.ensureRealm("platform");
+        RealmRepresentation firstRealm = bootstrapAdmin.ensureRealm("platform");
         assertThat(firstRealm.realm()).isEqualTo("platform");
         assertThat(firstRealm.enabled()).isTrue();
 
-        KeycloakRole firstRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
+        RoleRepresentation firstRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
         assertThat(firstRole.id()).isNotBlank();
         assertThat(firstRole.name()).isEqualTo("operator");
 
-        KeycloakUser firstUser =
+        UserRepresentation firstUser =
                 bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "operator", "TempOperatorPass1!");
         assertThat(firstUser.id()).isNotBlank();
         assertThat(firstUser.username()).isEqualTo("operator");
@@ -176,7 +176,7 @@ class KeycloakAdminApiIT {
 
         bootstrapAdmin.ensureUserRealmRole("platform", firstUser.id(), "operator");
         assertThat(bootstrapAdmin.userRealmRoles("platform", firstUser.id()))
-                .extracting(KeycloakRole::name)
+                .extracting(RoleRepresentation::name)
                 .contains("operator");
 
         CredentialSummary[] firstCredentials = userCredentials(restClient, bootstrapToken, "platform", firstUser.id());
@@ -184,19 +184,19 @@ class KeycloakAdminApiIT {
         assertThat(firstCredentials[0].type()).isEqualTo("password");
 
         // Second run: idempotent — realm, role, user, role mapping, and password credential stay unchanged
-        KeycloakRealm secondRealm = bootstrapAdmin.ensureRealm("platform");
+        RealmRepresentation secondRealm = bootstrapAdmin.ensureRealm("platform");
         assertThat(secondRealm).isEqualTo(firstRealm);
 
-        KeycloakRole secondRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
+        RoleRepresentation secondRole = bootstrapAdmin.ensureRealmRole("platform", "operator");
         assertThat(secondRole).isEqualTo(firstRole);
 
-        KeycloakUser secondUser =
+        UserRepresentation secondUser =
                 bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "operator", "DifferentTempPass2!");
         assertThat(secondUser).isEqualTo(firstUser);
 
         bootstrapAdmin.ensureUserRealmRole("platform", secondUser.id(), "operator");
         assertThat(bootstrapAdmin.userRealmRoles("platform", secondUser.id()))
-                .extracting(KeycloakRole::name)
+                .extracting(RoleRepresentation::name)
                 .contains("operator");
 
         CredentialSummary[] secondCredentials =
@@ -211,8 +211,10 @@ class KeycloakAdminApiIT {
         KeycloakAdminApi bootstrapAdmin = adminClient(restClient);
 
         bootstrapAdmin.ensureRealm("platform");
-        KeycloakUser first = bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass1!");
-        KeycloakUser second = bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass2!");
+        UserRepresentation first =
+                bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass1!");
+        UserRepresentation second =
+                bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "MixedCaseOp", "TempPass2!");
 
         assertThat(first.username()).isEqualTo("mixedcaseop");
         assertThat(second).isEqualTo(first);
@@ -238,7 +240,7 @@ class KeycloakAdminApiIT {
 
         // Creating the realm and immediately managing a client in it both succeed with the SAME token
         cachedTokenAdmin.createRealm("tenant-cached-token");
-        KeycloakClient tenantClient =
+        ClientRepresentation tenantClient =
                 cachedTokenAdmin.ensureServiceAccountClient("tenant-cached-token", "tenant-mgmt", "tenant-mgmt-secret");
 
         assertThat(tenantClient.clientId()).isEqualTo("tenant-mgmt");
@@ -275,14 +277,14 @@ class KeycloakAdminApiIT {
                         "identity-provider.created-at", "2026-12-03T07:00:00Z"));
         serviceAccountAdmin.createRealm("tenant-list-suspended", false, Map.of("identity-provider.tenant", "true"));
 
-        List<KeycloakRealm> visible = serviceAccountAdmin.listRealms();
+        List<RealmRepresentation> visible = serviceAccountAdmin.listRealms();
 
         assertThat(visible)
-                .extracting(KeycloakRealm::realm)
+                .extracting(RealmRepresentation::realm)
                 .containsExactlyInAnyOrder("tenant-list-active", "tenant-list-suspended")
                 .doesNotContain("master", "bootstrap-only-realm");
 
-        KeycloakRealm active = visible.stream()
+        RealmRepresentation active = visible.stream()
                 .filter(r -> "tenant-list-active".equals(r.realm()))
                 .findFirst()
                 .orElseThrow();
@@ -291,7 +293,7 @@ class KeycloakAdminApiIT {
                 .containsEntry("identity-provider.tenant", "true")
                 .containsEntry("identity-provider.created-at", "2026-12-03T07:00:00Z");
 
-        KeycloakRealm suspended = visible.stream()
+        RealmRepresentation suspended = visible.stream()
                 .filter(r -> "tenant-list-suspended".equals(r.realm()))
                 .findFirst()
                 .orElseThrow();
@@ -310,7 +312,7 @@ class KeycloakAdminApiIT {
         bootstrapAdmin.ensureUserWithTemporaryPassword("platform", "device-test-user", "TempPass1!");
 
         // First run: creates public device client and audience mapper
-        KeycloakClient firstClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
+        ClientRepresentation firstClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
         assertThat(firstClient.id()).isNotBlank();
         assertThat(firstClient.clientId()).isEqualTo("operator-cli");
         assertThat(firstClient.protocol()).isEqualTo("openid-connect");
@@ -322,7 +324,7 @@ class KeycloakAdminApiIT {
         assertThat(firstClient.implicitFlowEnabled()).isFalse();
         assertThat(firstClient.attributes()).containsEntry("oauth2.device.authorization.grant.enabled", "true");
 
-        KeycloakProtocolMapper firstMapper = bootstrapAdmin.ensureAudienceMapper(
+        ProtocolMapperRepresentation firstMapper = bootstrapAdmin.ensureAudienceMapper(
                 "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
         assertThat(firstMapper.id()).isNotBlank();
         assertThat(firstMapper.protocolMapper()).isEqualTo("oidc-audience-mapper");
@@ -332,8 +334,8 @@ class KeycloakAdminApiIT {
                 .containsEntry("id.token.claim", "false");
 
         // Second run: idempotent — client stays in place and mapper exists exactly once
-        KeycloakClient secondClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
-        KeycloakProtocolMapper secondMapper = bootstrapAdmin.ensureAudienceMapper(
+        ClientRepresentation secondClient = bootstrapAdmin.ensureDeviceClient("platform", "operator-cli");
+        ProtocolMapperRepresentation secondMapper = bootstrapAdmin.ensureAudienceMapper(
                 "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
 
         assertThat(secondClient.id()).isEqualTo(firstClient.id());
@@ -343,12 +345,12 @@ class KeycloakAdminApiIT {
                 .hasSize(1);
 
         // Converges in place if the mapper's audience was changed (drifted)
-        KeycloakProtocolMapper drifted = bootstrapAdmin.ensureAudienceMapper(
+        ProtocolMapperRepresentation drifted = bootstrapAdmin.ensureAudienceMapper(
                 "platform", "operator-cli", "operator-api-audience", "wrong-audience");
         assertThat(drifted.id()).isEqualTo(firstMapper.id());
         assertThat(drifted.config()).containsEntry("included.custom.audience", "wrong-audience");
 
-        KeycloakProtocolMapper converged = bootstrapAdmin.ensureAudienceMapper(
+        ProtocolMapperRepresentation converged = bootstrapAdmin.ensureAudienceMapper(
                 "platform", "operator-cli", "operator-api-audience", "identity-provider-operator-api");
         assertThat(converged.id()).isEqualTo(firstMapper.id());
         assertThat(converged.config()).containsEntry("included.custom.audience", "identity-provider-operator-api");
@@ -414,7 +416,7 @@ class KeycloakAdminApiIT {
                 .retrieve()
                 .toBodilessEntity();
 
-        KeycloakRealm updated = admin.findRealm(realm).orElseThrow();
+        RealmRepresentation updated = admin.findRealm(realm).orElseThrow();
 
         assertThat(updated.attributes())
                 .containsEntry("identity-provider.state", "READY")

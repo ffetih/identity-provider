@@ -50,15 +50,16 @@ class KeycloakTenantStoreIT {
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
-    private static String publicBaseUrl;
+    private static String keycloakUrl;
     private static RestClient restClient;
     private static KeycloakAdminApi serviceAccountAdmin;
     private static KeycloakTenantStore tenantStore;
 
     @BeforeAll
     static void bootstrapKeycloak() {
-        publicBaseUrl = KeycloakContainers.baseUrl(keycloak);
-        restClient = RestClient.create(publicBaseUrl);
+        // The container has no separate public hostname, so its URL is also the issuer base URL.
+        keycloakUrl = KeycloakContainers.baseUrl(keycloak);
+        restClient = RestClient.create(keycloakUrl);
         KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(
                 restClient,
                 new MasterTokenClient(restClient)
@@ -81,7 +82,7 @@ class KeycloakTenantStoreIT {
     @Test
     @DisplayName("Onboards a tenant with policies, preserved attributes, issuer and audience token claims")
     void onboardsTenantWithPoliciesAudienceAndWorkingManagementToken() {
-        TenantOnboardingService service = new TenantOnboardingService(tenantStore, publicBaseUrl, FIXED_CLOCK);
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
 
         OnboardingResult result = service.onboard(new TenantId("acme"), "Acme Corp");
 
@@ -89,11 +90,11 @@ class KeycloakTenantStoreIT {
         assertThat(result.tenant().displayName()).isEqualTo("Acme Corp");
         assertThat(result.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
         assertThat(result.tenant().createdAt()).isEqualTo(FIXED_NOW);
-        assertThat(result.issuer()).isEqualTo(publicBaseUrl + "/realms/acme");
+        assertThat(result.issuer()).isEqualTo(keycloakUrl + "/realms/acme");
         assertThat(result.credential().clientId()).isEqualTo("tenant-management");
         assertThat(result.credential().clientSecret()).hasSizeGreaterThanOrEqualTo(43);
 
-        KeycloakRealm realm = serviceAccountAdmin.findRealm("acme").orElseThrow();
+        RealmRepresentation realm = serviceAccountAdmin.findRealm("acme").orElseThrow();
         assertThat(realm.enabled()).isTrue();
         assertThat(realm.displayName()).isEqualTo("Acme Corp");
         assertThat(realm.bruteForceProtected()).isTrue();
@@ -116,7 +117,7 @@ class KeycloakTenantStoreIT {
             "Resumes after a crash: PROVISIONING blocks tokens with 403, retry activates and old secret gets 401 unauthorized_client")
     void resumesAfterMidOnboardingFailureAndRotatesSecret() {
         FailNextMarkReadyStore flakyStore = new FailNextMarkReadyStore(tenantStore);
-        TenantOnboardingService service = new TenantOnboardingService(flakyStore, publicBaseUrl, FIXED_CLOCK);
+        TenantOnboardingService service = new TenantOnboardingService(flakyStore, keycloakUrl, FIXED_CLOCK);
 
         // First attempt: createProvisioning + configure succeed in Keycloak, then markReady crashes
         assertThatThrownBy(() -> service.onboard(new TenantId("beta"), "Beta Inc"))
@@ -156,7 +157,7 @@ class KeycloakTenantStoreIT {
     @Test
     @DisplayName("Rejects onboarding for an already READY tenant with 409 without rotating its credential")
     void rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential() {
-        TenantOnboardingService service = new TenantOnboardingService(tenantStore, publicBaseUrl, FIXED_CLOCK);
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
 
         OnboardingResult initial = service.onboard(new TenantId("gamma"), "Gamma Ltd");
 

@@ -25,8 +25,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * against a real Keycloak, and checks the result from outside over plain HTTP.
  */
 @Testcontainers
-@DisplayName("Bootstrap runner against real Keycloak (ADR-0002)")
-class BootstrapRunnerIT {
+@DisplayName("Bootstrap profile against real Keycloak (ADR-0002)")
+class BootstrapProfileIT {
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
