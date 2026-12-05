@@ -7,20 +7,20 @@ import java.util.Optional;
 public class TenantOnboardingService {
 
     private final TenantStore store;
-    private final String publicBaseUrl;
+    private final String issuerBaseUrl;
     private final Clock clock;
 
-    public TenantOnboardingService(TenantStore store, String publicBaseUrl) {
-        this(store, publicBaseUrl, Clock.systemUTC());
+    public TenantOnboardingService(TenantStore store, String issuerBaseUrl) {
+        this(store, issuerBaseUrl, Clock.systemUTC());
     }
 
-    public TenantOnboardingService(TenantStore store, String publicBaseUrl, Clock clock) {
+    public TenantOnboardingService(TenantStore store, String issuerBaseUrl, Clock clock) {
         this.store = Objects.requireNonNull(store, "store must not be null");
-        String normalized = publicBaseUrl == null ? null : stripTrailingSlashes(publicBaseUrl);
+        String normalized = issuerBaseUrl == null ? null : stripTrailingSlashes(issuerBaseUrl);
         if (normalized == null || normalized.isBlank()) {
-            throw new IllegalArgumentException("publicBaseUrl must not be blank");
+            throw new IllegalArgumentException("issuerBaseUrl must not be blank");
         }
-        this.publicBaseUrl = normalized;
+        this.issuerBaseUrl = normalized;
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -49,7 +49,7 @@ public class TenantOnboardingService {
 
         Tenant ready = store.find(id)
                 .orElseThrow(() -> new IllegalStateException("Tenant '" + id + "' not found after onboarding"));
-        String issuer = publicBaseUrl + "/realms/" + id.value();
+        String issuer = issuerBaseUrl + "/realms/" + id.value();
         return new OnboardingResult(ready, issuer, credential);
     }
 

@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.api;
 
 import io.tech.siose.identityprovider.tenant.IdentityBackendException;
+import io.tech.siose.identityprovider.tenant.InvalidTenantIdException;
 import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
 import io.tech.siose.identityprovider.tenant.TenantNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -70,6 +71,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "Request validation failed.",
                 request);
         problem.setProperty("errors", errors);
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidTenantIdException.class)
+    ProblemDetail handleInvalidTenantId(InvalidTenantIdException ex, HttpServletRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.BAD_REQUEST,
+                ProblemTypes.VALIDATION_FAILED,
+                "Validation Failed",
+                "Request validation failed.",
+                request);
+        problem.setProperty("errors", List.of(new FieldValidationError("tenantId", ex.getMessage())));
         return problem;
     }
 

@@ -139,7 +139,8 @@ class TenantOnboardingServiceTest {
         FakeTenantStore store = new FakeTenantStore();
 
         assertThatThrownBy(() -> new TenantOnboardingService(store, baseUrl, FIXED_CLOCK))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("issuerBaseUrl");
     }
 
     @Test
