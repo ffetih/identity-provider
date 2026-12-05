@@ -88,7 +88,11 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (409 suspended) | `TenantOnboardingServiceTest#rejectsSuspendedTenant` | Rejects onboarding for a SUSPENDED tenant with 409 and leaves it SUSPENDED | (expected) checking `status == ACTIVE` instead of `status != PROVISIONING` |
 | ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterConfigureFailureWithNewSecret` | Resumes a PROVISIONING tenant after configure fails and rotates to a new secret | (expected) throwing `TenantAlreadyExistsException` when `existing.isPresent()` |
 | ADR-0005 (resume) | `TenantOnboardingServiceTest#resumesAfterMarkReadyFailureWithNewSecret` | Resumes a PROVISIONING tenant after markReady fails and rotates to a new secret | (expected) calling `createProvisioning` again on resume |
-
+| Keycloak behaviour | `KeycloakAdminApiIT#realmPutAttributesReplacesCustomAttributes` | `PUT /admin/realms/{realm}` replaces unspecified custom attributes (requires read-modify-write) | n/a: characterization test |
+| ADR-0004, ADR-0005 | `KeycloakTenantStoreIT#onboardsTenantWithPoliciesAudienceAndWorkingManagementToken` | Onboards a tenant in Keycloak with policies, preserved attributes, issuer and audience token claims | (expected) omitting `ensureAudienceMapper` in `KeycloakTenantStore#configure` |
+| ADR-0005 (gate, resume) | `KeycloakTenantStoreIT#resumesAfterMidOnboardingFailureAndRotatesSecret` | `PROVISIONING` round trip and disabled realm block tokens; retry activates, preserves `displayName`/`createdAt`, and old secret gets `invalid_client` | (expected) creating the realm with `enabled=true` in `createProvisioning` |
+| ADR-0005 (409) | `KeycloakTenantStoreIT#rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential` | Rejects onboarding for a `READY` tenant with 409 without rotating its credential | (expected) calling `configure` before checking existing tenant status |
+| ADR-0004 (marker) | `KeycloakTenantStoreIT#findReturnsEmptyForRealmWithoutTenantMarker` | `find()` ignores realms that lack the `identity-provider.tenant` marker | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#find` |
 ## Not yet covered
 
 | Invariant | Planned in |

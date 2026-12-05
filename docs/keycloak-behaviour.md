@@ -13,3 +13,4 @@ Keycloak's behaviour changed.
 | Password login for a deleted user returns 400 `invalid_grant` | `BootstrapRunnerIT` |
 | `master` access tokens live 60 s, equal to Spring's default clock skew | `KeycloakAdminBeanIT` |
 | Usernames are stored in lowercase | `KeycloakAdminApiIT` (#8) |
+| `PUT /admin/realms/{realm}` replaces custom `attributes` (unspecified keys are dropped); callers must read-modify-write | `KeycloakAdminApiIT` (#45) |
