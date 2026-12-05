@@ -388,6 +388,39 @@ class KeycloakAdminApiIT {
                 .hasMessageContaining("unauthorized_client");
     }
 
+    @Test
+    @DisplayName("PUT /admin/realms/{realm} with partial attributes replaces unspecified custom attributes")
+    void realmPutAttributesReplacesCustomAttributes() {
+        RestClient restClient = restClient();
+        String token = new MasterTokenClient(restClient)
+                .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+                .accessToken();
+        KeycloakAdminApi admin = new KeycloakAdminApi(restClient, token);
+
+        String realm = "tenant-attr-put-test";
+        admin.createRealm(
+                realm,
+                false,
+                Map.of(
+                        "identity-provider.state", "PROVISIONING",
+                        "identity-provider.display-name", "Acme"));
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}", realm)
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("attributes", Map.of("identity-provider.state", "READY")))
+                .retrieve()
+                .toBodilessEntity();
+
+        KeycloakRealm updated = admin.findRealm(realm).orElseThrow();
+
+        assertThat(updated.attributes())
+                .containsEntry("identity-provider.state", "READY")
+                .doesNotContainKey("identity-provider.display-name");
+    }
+
     private CredentialSummary[] userCredentials(RestClient restClient, String token, String realm, String userId) {
         return restClient
                 .get()

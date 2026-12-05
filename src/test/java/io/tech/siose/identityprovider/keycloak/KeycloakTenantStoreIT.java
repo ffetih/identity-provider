@@ -1,0 +1,252 @@
+package io.tech.siose.identityprovider.keycloak;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.tech.siose.identityprovider.tenant.ManagementCredential;
+import io.tech.siose.identityprovider.tenant.OnboardingResult;
+import io.tech.siose.identityprovider.tenant.Tenant;
+import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
+import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.tenant.TenantOnboardingService;
+import io.tech.siose.identityprovider.tenant.TenantStatus;
+import io.tech.siose.identityprovider.tenant.TenantStore;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Integration tests of {@link KeycloakTenantStore} and {@link TenantOnboardingService} against a
+ * real Keycloak instance using the least-privilege {@code create-realm} service account
+ * (ADR-0004, ADR-0005).
+ */
+@Testcontainers
+@DisplayName("KeycloakTenantStore and resumable onboarding against real Keycloak (ADR-0004, ADR-0005)")
+class KeycloakTenantStoreIT {
+
+    private static final String SERVICE_ACCOUNT_CLIENT_ID = "identity-provider-admin";
+    private static final String SERVICE_ACCOUNT_SECRET = "tenant-store-it-service-account-secret";
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-05T18:00:00Z");
+    private static final Clock FIXED_CLOCK = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+
+    @Container
+    static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
+
+    private static String publicBaseUrl;
+    private static RestClient restClient;
+    private static KeycloakAdminApi serviceAccountAdmin;
+    private static KeycloakTenantStore tenantStore;
+
+    @BeforeAll
+    static void bootstrapKeycloak() {
+        publicBaseUrl = KeycloakContainers.baseUrl(keycloak);
+        restClient = RestClient.create(publicBaseUrl);
+        KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(
+                restClient,
+                new MasterTokenClient(restClient)
+                        .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+                        .accessToken());
+
+        bootstrapAdmin.ensureServiceAccountClient("master", SERVICE_ACCOUNT_CLIENT_ID, SERVICE_ACCOUNT_SECRET);
+        bootstrapAdmin.ensureServiceAccountRealmRole("master", SERVICE_ACCOUNT_CLIENT_ID, "create-realm");
+        bootstrapAdmin.ensureDefaultClientScope("master", SERVICE_ACCOUNT_CLIENT_ID, "kc-admin-api");
+
+        MasterTokenClient tokenClient = new MasterTokenClient(restClient);
+        serviceAccountAdmin = new KeycloakAdminApi(
+                restClient,
+                () -> tokenClient
+                        .clientCredentialsToken(SERVICE_ACCOUNT_CLIENT_ID, SERVICE_ACCOUNT_SECRET)
+                        .accessToken());
+        tenantStore = new KeycloakTenantStore(serviceAccountAdmin);
+    }
+
+    @Test
+    @DisplayName("Onboards a tenant with policies, preserved attributes, issuer and audience token claims")
+    void onboardsTenantWithPoliciesAudienceAndWorkingManagementToken() {
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, publicBaseUrl, FIXED_CLOCK);
+
+        OnboardingResult result = service.onboard(new TenantId("acme"), "Acme Corp");
+
+        assertThat(result.tenant().id().value()).isEqualTo("acme");
+        assertThat(result.tenant().displayName()).isEqualTo("Acme Corp");
+        assertThat(result.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
+        assertThat(result.tenant().createdAt()).isEqualTo(FIXED_NOW);
+        assertThat(result.issuer()).isEqualTo(publicBaseUrl + "/realms/acme");
+        assertThat(result.credential().clientId()).isEqualTo("tenant-management");
+        assertThat(result.credential().clientSecret()).hasSizeGreaterThanOrEqualTo(43);
+
+        KeycloakRealm realm = serviceAccountAdmin.findRealm("acme").orElseThrow();
+        assertThat(realm.enabled()).isTrue();
+        assertThat(realm.displayName()).isEqualTo("Acme Corp");
+        assertThat(realm.bruteForceProtected()).isTrue();
+        assertThat(realm.accessTokenLifespan()).isEqualTo(300);
+        // Proves markReady's read-modify-write preserved all other custom attributes
+        assertThat(realm.attributes())
+                .containsEntry("identity-provider.tenant", "true")
+                .containsEntry("identity-provider.state", "READY")
+                .containsEntry("identity-provider.created-at", FIXED_NOW.toString());
+
+        String accessToken =
+                requestTenantManagementToken("acme", result.credential().clientSecret());
+        Map<String, Object> claims = decodeJwtPayload(accessToken);
+        assertThat(claims.get("iss")).isEqualTo(result.issuer());
+        assertThat(audienceClaim(claims)).contains("identity-provider-tenant-api");
+    }
+
+    @Test
+    @DisplayName(
+            "Resumes after a crash: PROVISIONING blocks tokens with 403, retry activates and old secret gets 401 unauthorized_client")
+    void resumesAfterMidOnboardingFailureAndRotatesSecret() {
+        FailNextMarkReadyStore flakyStore = new FailNextMarkReadyStore(tenantStore);
+        TenantOnboardingService service = new TenantOnboardingService(flakyStore, publicBaseUrl, FIXED_CLOCK);
+
+        // First attempt: createProvisioning + configure succeed in Keycloak, then markReady crashes
+        assertThatThrownBy(() -> service.onboard(new TenantId("beta"), "Beta Inc"))
+                .isInstanceOf(KeycloakAdminException.class);
+
+        String oldSecret = flakyStore.lastCredential.clientSecret();
+
+        // createProvisioning -> find round trip + activation gate (ADR-0005)
+        Tenant partial = tenantStore.find(new TenantId("beta")).orElseThrow();
+        assertThat(partial.status()).isEqualTo(TenantStatus.PROVISIONING);
+        assertThat(partial.displayName()).isEqualTo("Beta Inc");
+        assertThat(partial.createdAt()).isEqualTo(FIXED_NOW);
+        assertThatThrownBy(() -> requestTenantManagementToken("beta", oldSecret))
+                .isInstanceOf(HttpClientErrorException.Forbidden.class)
+                .hasMessageContaining("access_denied")
+                .hasMessageContaining("Realm not enabled");
+
+        // Retry resumes onboarding, keeps original displayName & createdAt, and rotates the secret
+        OnboardingResult resumed = service.onboard(new TenantId("beta"), "Different Name On Retry");
+
+        assertThat(resumed.tenant().status()).isEqualTo(TenantStatus.ACTIVE);
+        assertThat(resumed.tenant().displayName()).isEqualTo("Beta Inc");
+        assertThat(resumed.tenant().createdAt()).isEqualTo(FIXED_NOW);
+        assertThat(resumed.credential().clientSecret()).isNotEqualTo(oldSecret);
+
+        // New secret works with expected issuer & audience; old secret is rejected with invalid_client
+        String token = requestTenantManagementToken("beta", resumed.credential().clientSecret());
+        Map<String, Object> claims = decodeJwtPayload(token);
+        assertThat(claims.get("iss")).isEqualTo(resumed.issuer());
+        assertThat(audienceClaim(claims)).contains("identity-provider-tenant-api");
+
+        assertThatThrownBy(() -> requestTenantManagementToken("beta", oldSecret))
+                .isInstanceOf(HttpClientErrorException.Unauthorized.class)
+                .hasMessageContaining("unauthorized_client");
+    }
+
+    @Test
+    @DisplayName("Rejects onboarding for an already READY tenant with 409 without rotating its credential")
+    void rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential() {
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, publicBaseUrl, FIXED_CLOCK);
+
+        OnboardingResult initial = service.onboard(new TenantId("gamma"), "Gamma Ltd");
+
+        assertThatThrownBy(() -> service.onboard(new TenantId("gamma"), "Gamma Ltd"))
+                .isInstanceOf(TenantAlreadyExistsException.class)
+                .hasMessageContaining("gamma");
+
+        // Original secret still works — nothing was modified
+        String token =
+                requestTenantManagementToken("gamma", initial.credential().clientSecret());
+        assertThat(token).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("find() returns empty for a realm that lacks the identity-provider.tenant marker")
+    void findReturnsEmptyForRealmWithoutTenantMarker() {
+        serviceAccountAdmin.createRealm("unmarked-realm");
+
+        assertThat(tenantStore.find(new TenantId("unmarked-realm"))).isEmpty();
+    }
+
+    private static String requestTenantManagementToken(String realm, String clientSecret) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "client_credentials");
+        form.add("client_id", KeycloakTenantStore.MANAGEMENT_CLIENT_ID);
+        form.add("client_secret", clientSecret);
+
+        TokenResponse response = restClient
+                .post()
+                .uri("/realms/{realm}/protocol/openid-connect/token", realm)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(TokenResponse.class);
+        assertThat(response).isNotNull();
+        return response.accessToken();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> decodeJwtPayload(String jwt) {
+        String[] parts = jwt.split("\\.");
+        assertThat(parts).hasSize(3);
+        byte[] decoded = Base64.getUrlDecoder().decode(parts[1]);
+        return JSON_MAPPER.readValue(new String(decoded, StandardCharsets.UTF_8), Map.class);
+    }
+
+    private static List<String> audienceClaim(Map<String, Object> claims) {
+        Object aud = claims.get("aud");
+        if (aud instanceof String single) {
+            return List.of(single);
+        }
+        if (aud instanceof List<?> list) {
+            return list.stream().map(Object::toString).toList();
+        }
+        return List.of();
+    }
+
+    private static final class FailNextMarkReadyStore implements TenantStore {
+
+        private final TenantStore delegate;
+        private boolean failMarkReady = true;
+        private ManagementCredential lastCredential;
+
+        FailNextMarkReadyStore(TenantStore delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public Optional<Tenant> find(TenantId id) {
+            return delegate.find(id);
+        }
+
+        @Override
+        public void createProvisioning(TenantId id, String displayName, Instant createdAt) {
+            delegate.createProvisioning(id, displayName, createdAt);
+        }
+
+        @Override
+        public ManagementCredential configure(TenantId id) {
+            lastCredential = delegate.configure(id);
+            return lastCredential;
+        }
+
+        @Override
+        public void markReady(TenantId id) {
+            if (failMarkReady) {
+                failMarkReady = false;
+                throw new KeycloakAdminException("Simulated failure before markReady");
+            }
+            delegate.markReady(id);
+        }
+    }
+}

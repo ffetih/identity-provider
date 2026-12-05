@@ -1,7 +1,6 @@
 spring:
   application:
     name: identity-provider
-
   security:
     oauth2:
       client:
@@ -16,6 +15,7 @@ spring:
             token-uri: ${identity-provider.keycloak.base-url}/realms/master/protocol/openid-connect/token
 
 identity-provider:
+  issuer-base-url: http://localhost:8180
   keycloak:
     base-url: http://localhost:8180
   operator:

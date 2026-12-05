@@ -86,6 +86,10 @@ class KeycloakAdminApi {
     }
 
     void createRealm(String realmName, boolean enabled, Map<String, String> attributes) {
+        createRealm(realmName, null, enabled, attributes);
+    }
+
+    void createRealm(String realmName, String displayName, boolean enabled, Map<String, String> attributes) {
         requireNotBlank(realmName, "realmName");
         Map<String, String> safeAttributes = attributes == null ? Map.of() : Map.copyOf(attributes);
 
@@ -93,7 +97,7 @@ class KeycloakAdminApi {
                 .post()
                 .uri("/admin/realms")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new CreateRealmPayload(realmName, enabled, safeAttributes))
+                .body(new CreateRealmPayload(realmName, displayName, enabled, safeAttributes))
                 .retrieve()
                 .toBodilessEntity();
     }
@@ -471,6 +475,33 @@ class KeycloakAdminApi {
                         "Protocol mapper '" + mapperName + "' not found after ensure on client '" + clientId + "'"));
     }
 
+    void updateRealmPolicies(String realmName, boolean bruteForceProtected, int accessTokenLifespan) {
+        requireNotBlank(realmName, "realmName");
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}", realmName)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new UpdateRealmPoliciesPayload(bruteForceProtected, accessTokenLifespan))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    // Keycloak replaces custom attributes on PUT (pinned by KeycloakAdminApiIT); callers must pass
+    // the full attribute map.
+    void updateRealm(String realmName, boolean enabled, Map<String, String> attributes) {
+        requireNotBlank(realmName, "realmName");
+        Map<String, String> safeAttributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}", realmName)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new UpdateRealmPayload(enabled, safeAttributes))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     private KeycloakUser serviceAccountUser(String realm, String clientId) {
         KeycloakClient client = findClient(realm, clientId)
                 .orElseThrow(() ->
@@ -518,7 +549,8 @@ class KeycloakAdminApi {
             boolean directAccessGrantsEnabled,
             boolean implicitFlowEnabled) {}
 
-    private record CreateRealmPayload(String realm, boolean enabled, Map<String, String> attributes) {}
+    private record CreateRealmPayload(
+            String realm, String displayName, boolean enabled, Map<String, String> attributes) {}
 
     private record CreateRolePayload(String name) {}
 
@@ -545,4 +577,8 @@ class KeycloakAdminApi {
 
     private record UpdateProtocolMapperPayload(
             String id, String name, String protocol, String protocolMapper, Map<String, String> config) {}
+
+    private record UpdateRealmPoliciesPayload(boolean bruteForceProtected, int accessTokenLifespan) {}
+
+    private record UpdateRealmPayload(boolean enabled, Map<String, String> attributes) {}
 }
