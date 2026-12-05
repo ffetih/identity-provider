@@ -7,7 +7,7 @@ import java.util.Optional;
 public class TenantOnboardingService {
 
     private final TenantStore store;
-    private final String issuerBaseUrl;
+    private final IssuerUrl issuerUrl;
     private final Clock clock;
 
     public TenantOnboardingService(TenantStore store, String issuerBaseUrl) {
@@ -16,11 +16,7 @@ public class TenantOnboardingService {
 
     public TenantOnboardingService(TenantStore store, String issuerBaseUrl, Clock clock) {
         this.store = Objects.requireNonNull(store, "store must not be null");
-        String normalized = issuerBaseUrl == null ? null : stripTrailingSlashes(issuerBaseUrl);
-        if (normalized == null || normalized.isBlank()) {
-            throw new IllegalArgumentException("issuerBaseUrl must not be blank");
-        }
-        this.issuerBaseUrl = normalized;
+        this.issuerUrl = IssuerUrl.of(issuerBaseUrl);
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -49,15 +45,6 @@ public class TenantOnboardingService {
 
         Tenant ready = store.find(id)
                 .orElseThrow(() -> new IllegalStateException("Tenant '" + id + "' not found after onboarding"));
-        String issuer = issuerBaseUrl + "/realms/" + id.value();
-        return new OnboardingResult(ready, issuer, credential);
-    }
-
-    private static String stripTrailingSlashes(String url) {
-        int end = url.length();
-        while (end > 0 && url.charAt(end - 1) == '/') {
-            end--;
-        }
-        return url.substring(0, end);
+        return new OnboardingResult(ready, issuerUrl.forTenant(id), credential);
     }
 }

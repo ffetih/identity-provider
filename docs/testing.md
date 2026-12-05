@@ -99,6 +99,7 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (gate, resume) | `KeycloakTenantStoreIT#resumesAfterMidOnboardingFailureAndRotatesSecret` | `PROVISIONING` round trip and disabled realm return 403 (`Realm not enabled`); retry activates, preserves `displayName`/`createdAt`, and old secret gets 401 `unauthorized_client` | (expected) creating the realm with `enabled=true` in `createProvisioning` |
 | ADR-0004 (marker) | `KeycloakTenantStoreIT#findReturnsEmptyForRealmWithoutTenantMarker` | `find()` ignores realms that lack the `identity-provider.tenant` marker | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#find` |
 | ADR-0005 (409) | `KeycloakTenantStoreIT#rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential` | Rejects onboarding for a `READY` tenant with 409 without rotating its credential | (expected) calling `configure` before checking existing tenant status |
+| ADR-0004 (list) | `KeycloakTenantStoreIT#findAllListsManagedTenantsAndExcludesUnmarkedRealms` | `findAll()` lists managed tenants and excludes realms without `identity-provider.tenant=true` | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#findAll` |
 | Plan §5.1 (onboard) | `OperatorTenantControllerTest#onboardsTenantAndReturns201WithLocationAndBody` | `POST /v1/operator/tenants` returns 201 with `Location`, issuer, and management credential | (expected) returning `200 OK` instead of `201 Created` in `OperatorTenantController` |
 | Plan §3.4 (400) | `OperatorTenantControllerTest#rejectsInvalidSlugAndReservedNameWith400` | Rejects invalid slugs and reserved platform names with 400 `ProblemDetail` | (expected) removing `handleInvalidTenantId` from `ApiExceptionHandler` |
 | Validation (400) | `OperatorTenantControllerTest#rejectsBlankRequestFieldsWith400` | Rejects blank `tenantId` and `displayName` with 400 `ProblemDetail` field errors | (expected) removing `@Valid` on `OperatorTenantController#onboard` |
@@ -106,6 +107,12 @@ Wiring is proven only by integration tests with real tokens.
 | I11 | `OperatorTenantControllerTest#successResponseContainsNoKeycloakOrRealmOutsideIssuer` | 201 response never contains `realm` or `keycloak` outside the OIDC `issuer` URL (I11) | (expected) renaming `tenantId` field to `realmName` in `OnboardTenantResponse` |
 | I11 (502) | `OperatorTenantControllerTest#returns502WithCorrelationIdAndHidesBackendDetails` | Backend failure during onboarding returns 502 with `correlationId` and hides engine details (I11) | (expected) passing `ex.getMessage()` into 502 `ProblemDetail` |
 | ADR-0003 (security) | `OperatorTenantControllerTest#requiresAuthenticationAndOperatorRole` | `POST /v1/operator/tenants` requires authentication (401) and `operator` role (403) | (expected) opening `/v1/operator/tenants` with `permitAll()` |
+| Plan §5.1, I10, I11 | `OperatorTenantControllerTest#getsTenantByIdWithoutManagementSecret` | `GET /v1/operator/tenants/{id}` returns tenant metadata without management secret or engine terms | (expected) including `managementClient` in `TenantResponse` |
+| Plan §5.1 (404) | `OperatorTenantControllerTest#getMissingTenantReturns404` | `GET /v1/operator/tenants/{id}` returns 404 `ProblemDetail` when tenant does not exist | (expected) returning `200` with `null` instead of throwing `TenantNotFoundException` |
+| Plan §3.4 (400) | `OperatorTenantControllerTest#getInvalidTenantIdReturns400` | `GET /v1/operator/tenants/{id}` rejects invalid or reserved tenant IDs with 400 `ProblemDetail` | (expected) passing raw `String` to `TenantStore` without `new TenantId(...)` |
+| Plan §5.1, I10 | `OperatorTenantControllerTest#listsTenantsSortedByIdWithoutSecrets` | `GET /v1/operator/tenants` returns empty list initially, then tenants sorted by `tenantId` without secrets | (expected) removing `.sorted(...)` in `TenantQueryService#list` |
+| ADR-0003 (security) | `OperatorTenantControllerTest#getAndListRequireAuthenticationAndOperatorRole` | `GET` list and inspect endpoints require authentication (401) and `operator` role (403) | (expected) permitting `GET /v1/operator/tenants/**` without `ROLE_operator` |
+
 
 ## Not yet covered
 

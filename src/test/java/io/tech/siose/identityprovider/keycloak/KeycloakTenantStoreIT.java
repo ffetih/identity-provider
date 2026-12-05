@@ -179,6 +179,21 @@ class KeycloakTenantStoreIT {
         assertThat(tenantStore.find(new TenantId("unmarked-realm"))).isEmpty();
     }
 
+    @Test
+    @DisplayName("findAll() lists managed tenants and excludes realms without the tenant marker")
+    void findAllListsManagedTenantsAndExcludesUnmarkedRealms() {
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
+        service.onboard(new TenantId("delta"), "Delta Co");
+        serviceAccountAdmin.createRealm("unmarked-list-realm");
+
+        List<Tenant> tenants = tenantStore.findAll();
+
+        assertThat(tenants)
+                .extracting(tenant -> tenant.id().value())
+                .contains("delta")
+                .doesNotContain("unmarked-list-realm", "master");
+    }
+
     private static String requestTenantManagementToken(String realm, String clientSecret) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "client_credentials");
@@ -228,6 +243,11 @@ class KeycloakTenantStoreIT {
         @Override
         public Optional<Tenant> find(TenantId id) {
             return delegate.find(id);
+        }
+
+        @Override
+        public List<Tenant> findAll() {
+            return delegate.findAll();
         }
 
         @Override
