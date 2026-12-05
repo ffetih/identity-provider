@@ -99,6 +99,13 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0005 (gate, resume) | `KeycloakTenantStoreIT#resumesAfterMidOnboardingFailureAndRotatesSecret` | `PROVISIONING` round trip and disabled realm return 403 (`Realm not enabled`); retry activates, preserves `displayName`/`createdAt`, and old secret gets 401 `unauthorized_client` | (expected) creating the realm with `enabled=true` in `createProvisioning` |
 | ADR-0004 (marker) | `KeycloakTenantStoreIT#findReturnsEmptyForRealmWithoutTenantMarker` | `find()` ignores realms that lack the `identity-provider.tenant` marker | (expected) removing the `ATTR_TENANT` filter in `KeycloakTenantStore#find` |
 | ADR-0005 (409) | `KeycloakTenantStoreIT#rejectsOnboardingForAlreadyReadyTenantWithoutChangingCredential` | Rejects onboarding for a `READY` tenant with 409 without rotating its credential | (expected) calling `configure` before checking existing tenant status |
+| Plan §5.1 (onboard) | `TenantControllerTest#onboardsTenantAndReturns201WithLocationAndBody` | `POST /v1/operator/tenants` returns 201 with `Location`, issuer, and management credential | (expected) returning `200 OK` instead of `201 Created` in `TenantController` |
+| Plan §3.4 (400) | `TenantControllerTest#rejectsInvalidSlugAndReservedNameWith400` | Rejects invalid slugs and reserved platform names with 400 `ProblemDetail` | (expected) removing `handleInvalidTenantId` from `ApiExceptionHandler` |
+| Validation (400) | `TenantControllerTest#rejectsBlankRequestFieldsWith400` | Rejects blank `tenantId` and `displayName` with 400 `ProblemDetail` field errors | (expected) removing `@Valid` on `TenantController#onboard` |
+| I10 | `TenantControllerTest#returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret` | Returns management secret once on 201; later 409 and application logs never contain it (I10) | (expected) logging `credential.clientSecret()` in `TenantController#onboard` |
+| I11 | `TenantControllerTest#successResponseContainsNoKeycloakOrRealmOutsideIssuer` | 201 response never contains `realm` or `keycloak` outside the OIDC `issuer` URL (I11) | (expected) renaming `tenantId` field to `realmName` in `OnboardTenantResponse` |
+| I11 (502) | `TenantControllerTest#returns502WithCorrelationIdAndHidesBackendDetails` | Backend failure during onboarding returns 502 with `correlationId` and hides engine details (I11) | (expected) passing `ex.getMessage()` into 502 `ProblemDetail` |
+| ADR-0003 (security) | `TenantControllerTest#requiresAuthenticationAndOperatorRole` | `POST /v1/operator/tenants` requires authentication (401) and `operator` role (403) | (expected) opening `/v1/operator/tenants` with `permitAll()` |
 
 ## Not yet covered
 
@@ -107,5 +114,3 @@ Wiring is proven only by integration tests with real tokens.
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
 | I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
 | I9 (suspended tenant refused everywhere) | Phase 2, suspend issue |
-| I10 (management credential returned exactly once) | Phase 2, onboarding issue |
-| I11 for successful responses (no `realm`/`keycloak` in DTOs; error responses covered) | Phase 2, onboarding issue |

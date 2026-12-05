@@ -120,8 +120,7 @@ Each invariant is checked by an automated test.
 8. **I8** No tenant client can use the password grant or the implicit flow.
 9. **I9** For a suspended tenant, sign-in, token issuance, and the Tenant API are all refused.
 10. **I10** The management credential is returned exactly once and never written to logs.
-11. **I11** Public API schemas, responses, and error messages never contain the words `realm` or `keycloak`.
-
+11. **I11** Public API schemas, responses, and error messages never contain the words `realm` or `keycloak`, except for the OIDC `issuer` URL (a protocol value tenants validate tokens against, which contains `/realms/{tenantId}`).
 ---
 
 ## 5. v1 API Surface & Scope

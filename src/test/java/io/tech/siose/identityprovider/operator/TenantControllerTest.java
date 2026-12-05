@@ -1,0 +1,279 @@
+package io.tech.siose.identityprovider.operator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.tech.siose.identityprovider.api.ProblemTypes;
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
+import io.tech.siose.identityprovider.tenant.ManagementCredential;
+import io.tech.siose.identityprovider.tenant.Tenant;
+import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.tenant.TenantStatus;
+import io.tech.siose.identityprovider.tenant.TenantStore;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Web-slice tests of {@code POST /v1/operator/tenants} covering 201 response shape, validation and
+ * error mapping, security, I10 (secret returned once and never logged), and I11 (no engine terms
+ * outside the OIDC issuer URL).
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
+@DisplayName("Operator API POST /v1/operator/tenants (ADR-0003, ADR-0005, I10, I11)")
+class TenantControllerTest {
+
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private InMemoryTenantStore fakeStore;
+
+    @BeforeEach
+    void resetStore() {
+        fakeStore.reset();
+    }
+
+    @Test
+    @DisplayName("Onboards a tenant and returns 201 with Location header, issuer, and management credential")
+    void onboardsTenantAndReturns201WithLocationAndBody() throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/v1/operator/tenants/acme"))
+                .andExpect(jsonPath("$.tenantId").value("acme"))
+                .andExpect(jsonPath("$.displayName").value("Acme Corp"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.issuer").value("http://localhost:8180/realms/acme"))
+                .andExpect(jsonPath("$.managementClient.clientId").value("tenant-management"))
+                .andExpect(jsonPath("$.managementClient.clientSecret").value("generated-secret-1"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ab", "Acme", "-acme", "acme_1", "master", "platform", "admin", "system"})
+    @DisplayName("Rejects invalid tenant slugs and reserved platform names with 400 ProblemDetail")
+    void rejectsInvalidSlugAndReservedNameWith400(String badTenantId) throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tenantId\":\"" + badTenantId + "\",\"displayName\":\"Acme Corp\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
+                .andExpect(jsonPath("$.errors[0].field").value("tenantId"));
+    }
+
+    @Test
+    @DisplayName("Rejects blank tenantId and displayName with 400 ProblemDetail field errors")
+    void rejectsBlankRequestFieldsWith400() throws Exception {
+        mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"","displayName":"  "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
+                .andExpect(jsonPath("$.errors[0].field").value("displayName"))
+                .andExpect(jsonPath("$.errors[1].field").value("tenantId"));
+    }
+
+    @Test
+    @DisplayName("Returns management secret once on 201; later 409 and application logs never contain it (I10)")
+    void returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret(CapturedOutput output) throws Exception {
+        MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        String secret = extractSecret(created.getResponse().getContentAsString());
+        assertThat(secret).isNotBlank();
+
+        MvcResult conflict = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.TENANT_ALREADY_EXISTS.toString()))
+                .andReturn();
+
+        assertThat(conflict.getResponse().getContentAsString()).doesNotContain(secret);
+        assertThat(output.getAll()).doesNotContain(secret);
+    }
+
+    @Test
+    @DisplayName("201 response never contains 'realm' or 'keycloak' outside the OIDC issuer URL (I11)")
+    @SuppressWarnings("unchecked")
+    void successResponseContainsNoKeycloakOrRealmOutsideIssuer() throws Exception {
+        MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        Map<String, Object> body =
+                new LinkedHashMap<>(JSON_MAPPER.readValue(created.getResponse().getContentAsString(), Map.class));
+        assertThat((String) body.remove("issuer")).endsWith("/realms/acme");
+
+        String bodyWithoutIssuer = JSON_MAPPER.writeValueAsString(body);
+        assertThat(bodyWithoutIssuer).doesNotContainIgnoringCase("realm").doesNotContainIgnoringCase("keycloak");
+    }
+
+    @Test
+    @DisplayName("Backend failure during onboarding returns 502 with correlationId and hides engine details (I11)")
+    void returns502WithCorrelationIdAndHidesBackendDetails() throws Exception {
+        fakeStore.failNextConfigure = true;
+
+        MvcResult result = mockMvc.perform(post("/v1/operator/tenants")
+                        .with(operatorJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"acme","displayName":"Acme Corp"}
+                                """))
+                .andExpect(status().isBadGateway())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.IDENTITY_BACKEND_ERROR.toString()))
+                .andExpect(jsonPath("$.correlationId").isNotEmpty())
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString())
+                .doesNotContainIgnoringCase("keycloak")
+                .doesNotContainIgnoringCase("realm");
+    }
+
+    @Test
+    @DisplayName("Requires authentication (401) and the operator role (403)")
+    void requiresAuthenticationAndOperatorRole() throws Exception {
+        String body = """
+                {"tenantId":"acme","displayName":"Acme Corp"}
+                """;
+
+        mockMvc.perform(post("/v1/operator/tenants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/v1/operator/tenants")
+                        .with(jwt().jwt(token -> token.subject("viewer-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_viewer")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    private static SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor operatorJwt() {
+        return jwt().jwt(token -> token.subject("operator-1")).authorities(new SimpleGrantedAuthority("ROLE_operator"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String extractSecret(String json) {
+        Map<String, Object> body = JSON_MAPPER.readValue(json, Map.class);
+        Map<String, Object> client = (Map<String, Object>) body.get("managementClient");
+        return (String) client.get("clientSecret");
+    }
+
+    @TestConfiguration
+    static class FakeStoreConfiguration {
+
+        @Bean
+        @Primary
+        InMemoryTenantStore inMemoryTenantStore() {
+            return new InMemoryTenantStore();
+        }
+    }
+
+    static class InMemoryTenantStore implements TenantStore {
+
+        private final Map<TenantId, Tenant> tenants = new HashMap<>();
+        private int secretCounter;
+        private boolean failNextConfigure;
+
+        void reset() {
+            tenants.clear();
+            secretCounter = 0;
+            failNextConfigure = false;
+        }
+
+        @Override
+        public Optional<Tenant> find(TenantId id) {
+            return Optional.ofNullable(tenants.get(id));
+        }
+
+        @Override
+        public void createProvisioning(TenantId id, String displayName, Instant createdAt) {
+            tenants.put(id, new Tenant(id, displayName, TenantStatus.PROVISIONING, createdAt));
+        }
+
+        @Override
+        public ManagementCredential configure(TenantId id) {
+            if (failNextConfigure) {
+                failNextConfigure = false;
+                throw new SimulatedBackendException("Keycloak admin failed on /admin/realms/" + id.value());
+            }
+            return new ManagementCredential("tenant-management", "generated-secret-" + (++secretCounter));
+        }
+
+        @Override
+        public void markReady(TenantId id) {
+            tenants.compute(
+                    id,
+                    (k, current) ->
+                            new Tenant(current.id(), current.displayName(), TenantStatus.ACTIVE, current.createdAt()));
+        }
+
+        private static final class SimulatedBackendException extends IdentityBackendException {
+            SimulatedBackendException(String message) {
+                super(message);
+            }
+        }
+    }
+}
