@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.operator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,7 +18,6 @@ import io.tech.siose.identityprovider.tenant.TenantId;
 import io.tech.siose.identityprovider.tenant.TenantStatus;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +84,8 @@ class OperatorTenantControllerTest {
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.issuer").value("http://localhost:8180/realms/acme"))
                 .andExpect(jsonPath("$.managementClient.clientId").value("tenant-management"))
-                .andExpect(jsonPath("$.managementClient.clientSecret").value("generated-secret-1"));
+                .andExpect(jsonPath("$.managementClient.clientSecret").value("generated-secret-1"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
     }
 
     @ParameterizedTest
@@ -419,6 +420,7 @@ class OperatorTenantControllerTest {
         MvcResult rotated = mockMvc.perform(
                         post("/v1/operator/tenants/acme/credentials/rotate").with(operatorJwt()))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.clientId").value("tenant-management"))
                 .andExpect(jsonPath("$.clientSecret").isNotEmpty())
                 .andReturn();
@@ -496,7 +498,7 @@ class OperatorTenantControllerTest {
 
     static class InMemoryTenantStore implements TenantStore {
 
-        private final Map<TenantId, Tenant> tenants = new HashMap<>();
+        private final Map<TenantId, Tenant> tenants = new LinkedHashMap<>();
         private int secretCounter;
         private boolean failNextConfigure;
 

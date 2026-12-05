@@ -278,6 +278,23 @@ class KeycloakTenantStoreIT {
                 .hasMessageContaining("unauthorized_client");
     }
 
+    @Test
+    @DisplayName("findAll() skips a malformed tenant realm with a warning instead of failing healthy tenants")
+    void findAllSkipsMalformedTenantRealm() {
+        TenantOnboardingService service = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
+        service.onboard(new TenantId("iota"), "Iota Corp");
+
+        // Manually created realm with tenant marker but invalid slug and missing created-at
+        serviceAccountAdmin.createRealm("Bad_Realm", true, Map.of("identity-provider.tenant", "true"));
+
+        List<Tenant> tenants = tenantStore.findAll();
+
+        assertThat(tenants)
+                .extracting(tenant -> tenant.id().value())
+                .contains("iota")
+                .doesNotContain("Bad_Realm");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> requestDeviceCode(String realm, String clientId) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();

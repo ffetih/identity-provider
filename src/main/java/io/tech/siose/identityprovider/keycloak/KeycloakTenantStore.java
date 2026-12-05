@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import io.tech.siose.identityprovider.tenant.InvalidTenantIdException;
 import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantId;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * {@link TenantStore} backed by Keycloak realms (ADR-0004, ADR-0005).
@@ -28,6 +31,7 @@ class KeycloakTenantStore implements TenantStore {
     static final String TENANT_API_AUDIENCE = "identity-provider-tenant-api";
     static final int ACCESS_TOKEN_LIFESPAN_SECONDS = 300;
 
+    private static final Logger log = LoggerFactory.getLogger(KeycloakTenantStore.class);
     private static final int SECRET_BYTES = 32;
 
     private final KeycloakAdminApi adminApi;
@@ -49,7 +53,7 @@ class KeycloakTenantStore implements TenantStore {
     public List<Tenant> findAll() {
         return adminApi.listRealms().stream()
                 .filter(realm -> "true".equals(realm.attributes().get(ATTR_TENANT)))
-                .map(realm -> toTenant(new TenantId(realm.realm()), realm))
+                .flatMap(realm -> toTenantOrSkip(realm).stream())
                 .toList();
     }
 
@@ -74,14 +78,8 @@ class KeycloakTenantStore implements TenantStore {
     @Override
     public ManagementCredential configure(TenantId id) {
         Objects.requireNonNull(id, "id must not be null");
-
         adminApi.updateRealmPolicies(id.value(), true, ACCESS_TOKEN_LIFESPAN_SECONDS);
-
-        String secret = generateSecret();
-        adminApi.ensureServiceAccountClient(id.value(), MANAGEMENT_CLIENT_ID, secret);
-        adminApi.ensureAudienceMapper(id.value(), MANAGEMENT_CLIENT_ID, AUDIENCE_MAPPER_NAME, TENANT_API_AUDIENCE);
-
-        return new ManagementCredential(MANAGEMENT_CLIENT_ID, secret);
+        return ensureManagementClient(id, generateSecret());
     }
 
     @Override
@@ -103,9 +101,22 @@ class KeycloakTenantStore implements TenantStore {
     @Override
     public ManagementCredential rotateManagementSecret(TenantId id) {
         Objects.requireNonNull(id, "id must not be null");
-        String secret = generateSecret();
+        return ensureManagementClient(id, generateSecret());
+    }
+
+    private ManagementCredential ensureManagementClient(TenantId id, String secret) {
         adminApi.ensureServiceAccountClient(id.value(), MANAGEMENT_CLIENT_ID, secret);
+        adminApi.ensureAudienceMapper(id.value(), MANAGEMENT_CLIENT_ID, AUDIENCE_MAPPER_NAME, TENANT_API_AUDIENCE);
         return new ManagementCredential(MANAGEMENT_CLIENT_ID, secret);
+    }
+
+    private Optional<Tenant> toTenantOrSkip(RealmRepresentation realm) {
+        try {
+            return Optional.of(toTenant(new TenantId(realm.realm()), realm));
+        } catch (InvalidTenantIdException | KeycloakAdminException ex) {
+            log.warn("Skipping malformed tenant realm '{}': {}", realm.realm(), ex.getMessage());
+            return Optional.empty();
+        }
     }
 
     private Tenant toTenant(TenantId id, RealmRepresentation realm) {

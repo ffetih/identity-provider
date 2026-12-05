@@ -124,7 +124,7 @@ class KeycloakBootstrapIT {
 
     @Test
     @DisplayName("BootstrapCredentials.toString() never contains secrets (I10)")
-    void configToStringDoesNotLeakSecrets() {
+    void credentialsToStringDoesNotLeakSecrets() {
         BootstrapCredentials credentials = new BootstrapCredentials(
                 "bootstrap-admin",
                 "super-secret-bootstrap-pass",
