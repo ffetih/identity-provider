@@ -11,8 +11,14 @@ record UserRepresentation(
         String firstName,
         String lastName,
         boolean enabled,
-        List<String> requiredActions) {
+        List<String> requiredActions,
+        String serviceAccountClientId) {
     UserRepresentation {
         requiredActions = requiredActions == null ? List.of() : List.copyOf(requiredActions);
+    }
+
+    /** True for the user Keycloak creates behind a client with service accounts enabled. */
+    boolean isServiceAccount() {
+        return serviceAccountClientId != null;
     }
 }

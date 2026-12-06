@@ -731,7 +731,14 @@ class KeycloakAdminApi {
 
     private record CreateUserPayload(String username, boolean enabled, List<CredentialPayload> credentials) {}
 
-    private record CredentialPayload(String type, String value, boolean temporary) {}
+    // Package-private only so the I10 toString test can construct it.
+    record CredentialPayload(String type, String value, boolean temporary) {
+
+        @Override
+        public String toString() {
+            return "CredentialPayload[type=" + type + ", value=***, temporary=" + temporary + "]";
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record KeycloakClientScope(String id, String name) {}

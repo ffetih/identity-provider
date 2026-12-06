@@ -14,7 +14,14 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** {@link TenantUserStore} backed by Keycloak realm users. */
+/**
+ * {@link TenantUserStore} backed by Keycloak realm users.
+ *
+ * <p>Service-account users (the one behind {@code tenant-management} and those behind
+ * {@code SERVICE_M2M} clients) are not tenant users: {@link #find} and {@link #list} never return
+ * them, so get, update, password reset and delete can't reach them either (I7). A tenant knows the
+ * {@code tenant-management} service account's ID, because it is the {@code sub} of its own token.
+ */
 class KeycloakTenantUserStore implements TenantUserStore {
 
     static final String REQUIRED_ACTION_UPDATE_PASSWORD = "UPDATE_PASSWORD";
@@ -31,13 +38,16 @@ class KeycloakTenantUserStore implements TenantUserStore {
     public Optional<TenantUser> find(TenantId tenantId, UserId userId) {
         Objects.requireNonNull(tenantId, "tenantId must not be null");
         Objects.requireNonNull(userId, "userId must not be null");
-        return adminApi.findUserById(tenantId.value(), userId.value()).map(KeycloakTenantUserStore::toTenantUser);
+        return adminApi.findUserById(tenantId.value(), userId.value())
+                .filter(user -> !user.isServiceAccount())
+                .map(KeycloakTenantUserStore::toTenantUser);
     }
 
     @Override
     public List<TenantUser> list(TenantId tenantId, String search) {
         Objects.requireNonNull(tenantId, "tenantId must not be null");
         return adminApi.listUsers(tenantId.value(), search).stream()
+                .filter(user -> !user.isServiceAccount())
                 .flatMap(user -> toTenantUserOrSkip(tenantId, user).stream())
                 .toList();
     }
@@ -62,8 +72,7 @@ class KeycloakTenantUserStore implements TenantUserStore {
     @Override
     public TenantUser update(
             TenantId tenantId, UserId userId, String email, String firstName, String lastName, boolean enabled) {
-        adminApi.findUserById(tenantId.value(), userId.value())
-                .orElseThrow(() -> new UserNotFoundException(userId.value()));
+        find(tenantId, userId).orElseThrow(() -> new UserNotFoundException(userId.value()));
         UserRepresentation updated =
                 adminApi.updateUser(tenantId.value(), userId.value(), email, firstName, lastName, enabled);
         return toTenantUser(updated);

@@ -22,8 +22,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration tests of {@link KeycloakTenantUserStore} and {@link TenantUserService} against real
- * Keycloak 26.8.2, proving user CRUD, search, service-account exclusion, duplicate 409 handling,
- * and temporary password enforcement ({@code UPDATE_PASSWORD} on both create and reset, plan §4.4).
+ * Keycloak 26.8.2, proving user CRUD, search, that service-account users are invisible to every
+ * operation (I7), duplicate 409 handling, and temporary password enforcement
+ * ({@code UPDATE_PASSWORD} on both create and reset, plan §4.4).
  */
 @Testcontainers
 @DisplayName("KeycloakTenantUserStore CRUD and temporary password enforcement against real Keycloak (plan §4.4)")
@@ -36,6 +37,7 @@ class KeycloakTenantUserStoreIT {
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
+    private static KeycloakAdminApi adminApi;
     private static TenantUserService userService;
 
     @BeforeAll
@@ -62,6 +64,7 @@ class KeycloakTenantUserStoreIT {
         KeycloakTenantStore tenantStore = new KeycloakTenantStore(serviceAccountAdmin);
         new TenantOnboardingService(tenantStore, baseUrl).onboard(TENANT, "Acme Corp");
 
+        adminApi = serviceAccountAdmin;
         userService = new TenantUserService(new KeycloakTenantUserStore(serviceAccountAdmin));
     }
 
@@ -98,6 +101,8 @@ class KeycloakTenantUserStoreIT {
         assertThat(updated.email()).isEqualTo("alice2@acme.com");
         assertThat(updated.firstName()).isEqualTo("Alicia");
         assertThat(updated.enabled()).isFalse();
+        // The update PUT carries no requiredActions, so Keycloak keeps UPDATE_PASSWORD
+        assertThat(updated.passwordChangeRequired()).isTrue();
 
         // Resetting password marks UPDATE_PASSWORD required (plan §4.4)
         userService.setTemporaryPassword(TENANT, created.id(), "NewTempPass2!");
@@ -117,6 +122,36 @@ class KeycloakTenantUserStoreIT {
         assertThatThrownBy(() -> userService.create(
                         TENANT, new Username("carol"), "other@acme.com", "Carol", "Lee", "TempPass2!"))
                 .isInstanceOf(UserAlreadyExistsException.class);
+
+        // Realms keep Keycloak's default duplicateEmailsAllowed=false, so a reused email is a 409 too
+        assertThatThrownBy(() ->
+                        userService.create(TENANT, new Username("dave"), "carol@acme.com", "Dave", "Lee", "TempPass3!"))
+                .isInstanceOf(UserAlreadyExistsException.class);
+    }
+
+    @Test
+    @DisplayName("Service-account users are invisible to get, update, password reset, delete and search (I7)")
+    void serviceAccountUsersAreInvisibleToEveryOperation() {
+        // The tenant knows this ID: it is the sub claim of its own tenant-management token
+        UserRepresentation serviceAccount = adminApi.findUserByUsername(
+                        TENANT.value(), "service-account-tenant-management")
+                .orElseThrow();
+        assertThat(serviceAccount.isServiceAccount()).isTrue();
+        UserId serviceAccountId = new UserId(serviceAccount.id());
+
+        assertThatThrownBy(() -> userService.get(TENANT, serviceAccountId)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.update(TENANT, serviceAccountId, null, null, null, false))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.setTemporaryPassword(TENANT, serviceAccountId, "TempPass1!"))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.delete(TENANT, serviceAccountId))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThat(userService.list(TENANT, "service")).isEmpty();
+
+        // Nothing above reached Keycloak: the service account is still there and still enabled
+        UserRepresentation after =
+                adminApi.findUserById(TENANT.value(), serviceAccount.id()).orElseThrow();
+        assertThat(after.enabled()).isTrue();
     }
 
     @Test
