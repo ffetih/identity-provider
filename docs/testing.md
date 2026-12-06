@@ -154,9 +154,11 @@ Wiring is proven only by integration tests with real tokens.
 | Plan §5.2 (clients) | `TenantClientServiceTest#fullCrudAndSorting` | Creates, lists (sorted), updates, rotates, and deletes managed clients | (expected) removing `.sorted(...)` in `TenantClientService#list` |
 | I7 | `TenantClientServiceTest#protectsTenantManagementClientOnEveryOperation` | Protects `tenant-management` against read, create, update, rotate, delete, and list | (expected) removing `guardNotProtected` in `TenantClientService` |
 | Plan §4.4, §5.2 | `TenantClientServiceTest#enforcesRedirectUriRulesAndPublicClientRotation` | Enforces `redirectUri` rules per client type and rejects secret rotation for `PUBLIC_PKCE` | (expected) allowing secret rotation on `PUBLIC_PKCE` |
+| Input guard | `TenantClientServiceTest#rejectsBlankDisplayNameWithInvalidClientException` | Rejects blank `displayName` with `InvalidClientException` | (expected) throwing generic `IllegalArgumentException` instead of `InvalidClientException` |
 | Plan §5.2, I10 | `KeycloakTenantClientStoreIT#m2mClientLifecyclePreservesSecretOnUpdateAndRotatesCleanly` | `SERVICE_M2M` CRUD: update preserves secret, rotate invalidates old secret (`401 unauthorized_client`) | (expected) sending `secret=""` on `update` in `KeycloakTenantClientStore` |
 | I7, I11 | `KeycloakTenantClientStoreIT#hidesBuiltInsAndProtectsTenantManagementClient` | Hides `tenant-management` and Keycloak built-ins (`realm-management`, `admin-cli`, `account`) and refuses all writes/reads to `tenant-management` | (expected) removing `ATTR_MANAGED` filter in `KeycloakTenantClientStore` |
 | I8 | `KeycloakTenantClientStoreIT#allClientTypesEnforceI8AndPublicPkceEnforcesS256` | All 3 client types forbid password grant (`unauthorized_client`) and implicit flow; `PUBLIC_PKCE` enforces `S256` | (expected) setting `directAccessGrantsEnabled=true` in `KeycloakTenantClientStore#buildPayload` |
+| Plan §5.2 (409) | `KeycloakTenantClientStoreIT#builtInClientIdCollisionReturns409Not502` | Creating a client colliding with a Keycloak built-in ID maps 409 to `ClientAlreadyExistsException` instead of 502 | (expected) letting `POST /clients` 409 fall through to `KeycloakAdminException` |
 
 ## Not yet covered
 

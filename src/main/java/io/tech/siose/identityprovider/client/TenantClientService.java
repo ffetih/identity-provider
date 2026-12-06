@@ -101,7 +101,7 @@ public class TenantClientService {
 
     private static void requireNotBlank(String value, String field) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " must not be blank");
+            throw new InvalidClientException(field + " must not be blank");
         }
     }
 }

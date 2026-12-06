@@ -7,7 +7,7 @@ public record ClientSecret(ClientId clientId, String clientSecret) {
     public ClientSecret {
         Objects.requireNonNull(clientId, "clientId must not be null");
         if (clientSecret == null || clientSecret.isBlank()) {
-            throw new IllegalArgumentException("clientSecret must not be blank");
+            throw new InvalidClientException("clientSecret must not be blank");
         }
     }
 

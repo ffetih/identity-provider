@@ -2,6 +2,7 @@ package io.tech.siose.identityprovider.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.tech.siose.identityprovider.client.ClientAlreadyExistsException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -537,8 +538,15 @@ class KeycloakAdminApi {
                 .uri("/admin/realms/{realm}/clients", realm)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
-                .retrieve()
-                .toBodilessEntity();
+                .exchange((req, res) -> {
+                    if (res.getStatusCode().value() == 409) {
+                        throw new ClientAlreadyExistsException(payload.clientId());
+                    }
+                    if (res.getStatusCode().isError()) {
+                        throwAdminError("POST /admin/realms/" + realm + "/clients", res);
+                    }
+                    return null;
+                });
 
         return findClient(realm, payload.clientId())
                 .orElseThrow(() -> new KeycloakAdminException(

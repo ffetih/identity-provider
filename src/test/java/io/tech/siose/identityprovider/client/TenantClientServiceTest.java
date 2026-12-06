@@ -107,6 +107,18 @@ class TenantClientServiceTest {
                 .isInstanceOf(PublicClientSecretException.class);
     }
 
+    @Test
+    @DisplayName("Rejects blank displayName with InvalidClientException")
+    void rejectsBlankDisplayNameWithInvalidClientException() {
+        FakeClientStore store = new FakeClientStore();
+        TenantClientService service = new TenantClientService(store);
+
+        assertThatThrownBy(() -> service.create(
+                        ACME, new ClientId("blank-name"), "   ", TenantClientType.SERVICE_M2M, List.of()))
+                .isInstanceOf(InvalidClientException.class)
+                .hasMessageContaining("displayName");
+    }
+
     private static final class FakeClientStore implements TenantClientStore {
 
         private final Map<ClientId, TenantClient> clients = new LinkedHashMap<>();

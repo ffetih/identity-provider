@@ -3,6 +3,7 @@ package io.tech.siose.identityprovider.keycloak;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.tech.siose.identityprovider.client.ClientAlreadyExistsException;
 import io.tech.siose.identityprovider.client.ClientId;
 import io.tech.siose.identityprovider.client.ClientNotFoundException;
 import io.tech.siose.identityprovider.client.ClientSecret;
@@ -187,6 +188,16 @@ class KeycloakTenantClientStoreIT {
         assertPasswordGrantRefused("i8-web", web.clientSecret());
         assertPasswordGrantRefused("i8-spa", null);
         assertPasswordGrantRefused("i8-m2m", m2m.clientSecret());
+    }
+
+    @Test
+    @DisplayName(
+            "Creating a client colliding with a Keycloak built-in ID maps 409 to ClientAlreadyExistsException instead of 502")
+    void builtInClientIdCollisionReturns409Not502() {
+        assertThatThrownBy(() -> clientService.create(
+                        TENANT, new ClientId("account"), "Account Spoof", TenantClientType.SERVICE_M2M, List.of()))
+                .isInstanceOf(ClientAlreadyExistsException.class)
+                .hasMessageContaining("account");
     }
 
     private static void assertPasswordGrantRefused(String clientId, String clientSecret) {
