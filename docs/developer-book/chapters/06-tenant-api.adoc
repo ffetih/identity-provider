@@ -81,16 +81,17 @@ with string compares in every method.
 | Done
 | CRUD + secret rotate
 
-| Users
-| Not yet
-| Phase 3 remaining
+| `.../users/**`
+| Done
+| CRUD + search + temporary password reset (ADR-0007)
 
-| Roles
-| Not yet
-| Phase 3 remaining (I7 role grants)
+| `.../roles/**`
+| Done
+| CRUD + user role assignment + I7 admin role protection (ADR-0008)
 |===
 
-Contract: `docs/api/tenant-api.yaml`.
+Contract: `docs/api/tenant-api.yaml` (including RFC 9457 `ProblemDetail` error
+responses and ADR-0009 backend outage mapping).
 
 [sidebar]
 .Sharpen your pencil
@@ -110,4 +111,4 @@ The point: path drives trust, not the token's self-description._
 * Unknown / provisioning / cross-tenant → **401** (I5 shape).
 * Suspended + still-valid JWT → **403** on Tenant API (I9).
 * Use `@AuthenticatedTenant`; don't freestyle path binding.
-* Clients + configuration ship today; Users/Roles are next.
+* Configuration, Clients, Users, and Roles all ship in `v0.3.0` (Phase 3 complete).

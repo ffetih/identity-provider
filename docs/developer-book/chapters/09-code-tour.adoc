@@ -10,10 +10,12 @@ bootstrap/    @Profile("bootstrap") one-shot wiring
 client/       Tenant OIDC client domain (types, service, store port)
 keycloak/     Adapters + Admin REST DTOs + bootstrap + MasterTokenClient
 operator/     Operator HTTP controllers
+role/         Tenant RBAC role domain (types, service, store port, I7 guard)
 security/     Filter chains, tenant resolver, converters, handlers
 shared/       Transport-neutral error categories (depends on nothing)
 tenant/       Tenant domain (id, status, onboarding, lifecycle, store port)
-tenantapi/    Tenant HTTP controllers (configuration, clients, …)
+tenantapi/    Tenant HTTP controllers (configuration, clients, users, roles)
+user/         Tenant user domain (types, service, store port, temporary passwords)
 ----
 
 == Dependency direction (draw this on a whiteboard)
@@ -21,7 +23,7 @@ tenantapi/    Tenant HTTP controllers (configuration, clients, …)
 [source,text]
 ----
 operator, tenantapi, security, api  ──┐   (HTTP, auth, error mapping)
-                                      ├──>  tenant, client  ──>  shared
+                                      ├──>  tenant, client, user, role  ──>  shared
 keycloak                            ──┘   (adapter: implements the store ports)
 bootstrap ──> keycloak                     (one-shot startup wiring)
 ----
@@ -30,9 +32,10 @@ Every arrow points *inward*, towards the domain:
 
 * Controllers and security depend on domain services, never the other way round.
 * `keycloak/*` depends on the domain because it *implements* its ports
-  (`TenantStore`, `TenantClientStore`); the domain never imports it.
-* Domain packages (`tenant`, `client`) must *not* depend on Spring Web, HTTP
-  concepts, or Keycloak JSON types.
+  (`TenantStore`, `TenantClientStore`, `TenantUserStore`, `TenantRoleStore`);
+  the domain never imports it.
+* Domain packages (`tenant`, `client`, `user`, `role`) must *not* depend on
+  Spring Web, HTTP concepts, or Keycloak JSON types.
 * `shared` depends on no other package of ours.
 * Only `keycloak/*` speaks Admin REST.
 
@@ -45,9 +48,9 @@ that type belongs to the adapter, and the controller should only see domain type
 == Patterns you'll see on repeat
 
 * **Value objects** with validation in constructors (`TenantId`, `ClientId`,
-  `RedirectUri`) — fail fast, fail loud.
-* **Store ports** (`TenantStore`, `TenantClientStore`) implemented by Keycloak
-  adapters.
+  `RedirectUri`, `UserId`, `Username`, `RoleName`) — fail fast, fail loud.
+* **Store ports** (`TenantStore`, `TenantClientStore`, `TenantUserStore`,
+  `TenantRoleStore`) implemented by Keycloak adapters.
 * **Plain Java services** constructed in `@Configuration` `@Bean` methods
   (easy to unit test without Spring).
 * **`toString()` overrides** that redact secrets (I10).
