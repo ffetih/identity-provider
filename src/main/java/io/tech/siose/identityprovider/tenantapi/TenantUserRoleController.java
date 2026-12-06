@@ -53,7 +53,9 @@ class TenantUserRoleController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    RoleListResponse list(@AuthenticatedTenant Tenant tenant, @PathVariable String userId) {
+    RoleListResponse list(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "User identifier") @PathVariable String userId) {
         return TenantRoleController.toRoleListResponse(roleService.userRoles(tenant.id(), new UserId(userId)));
     }
 
@@ -69,7 +71,11 @@ class TenantUserRoleController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    void assign(@AuthenticatedTenant Tenant tenant, @PathVariable String userId, @PathVariable String roleName) {
+    void assign(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "User identifier") @PathVariable String userId,
+            @Parameter(description = "Role name", schema = @Schema(pattern = RoleName.PATTERN_REGEX)) @PathVariable
+                    String roleName) {
         UserId user = new UserId(userId);
         RoleName role = new RoleName(roleName);
         roleService.assign(tenant.id(), user, role);
@@ -92,7 +98,11 @@ class TenantUserRoleController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    void unassign(@AuthenticatedTenant Tenant tenant, @PathVariable String userId, @PathVariable String roleName) {
+    void unassign(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "User identifier") @PathVariable String userId,
+            @Parameter(description = "Role name", schema = @Schema(pattern = RoleName.PATTERN_REGEX)) @PathVariable
+                    String roleName) {
         UserId user = new UserId(userId);
         RoleName role = new RoleName(roleName);
         roleService.unassign(tenant.id(), user, role);

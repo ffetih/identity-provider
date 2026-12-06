@@ -107,6 +107,5 @@ response says nothing about whether the ID exists elsewhere.
   Keycloak would need an ID mapping.
 - A profile field can't be cleared in v1.
 - Keycloak's own validation (user-profile rules such as prohibited characters
-  in names, or a future password policy) answers `400`. The facade still turns
-  that into `502`. Follow-up: map a Keycloak `400` on user writes to `400
-  validation-failed`.
+  in names, or a future password policy) answers `400`. ADR-0009 maps it to
+  `400 validation-failed` on the field Keycloak names.

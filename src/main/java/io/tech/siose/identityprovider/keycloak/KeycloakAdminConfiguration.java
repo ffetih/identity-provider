@@ -4,7 +4,9 @@ import io.tech.siose.identityprovider.client.TenantClientStore;
 import io.tech.siose.identityprovider.role.TenantRoleStore;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import io.tech.siose.identityprovider.user.TenantUserStore;
+import java.io.IOException;
 import java.time.Duration;
+import java.util.function.Supplier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +18,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -51,13 +54,43 @@ class KeycloakAdminConfiguration {
                 .principal(PRINCIPAL_NAME)
                 .build();
 
-        return new KeycloakAdminApi(RestClient.create(properties.baseUrl()), () -> {
-            OAuth2AuthorizedClient client = keycloakAuthorizedClientManager.authorize(authorizeRequest);
+        return new KeycloakAdminApi(
+                RestClient.create(properties.baseUrl()),
+                accessTokenSupplier(keycloakAuthorizedClientManager, authorizeRequest));
+    }
+
+    /**
+     * Supplies the facade's Admin API token. A token endpoint that can't be reached becomes
+     * {@link KeycloakUnavailableException} (503); any other failure stays {@link KeycloakTokenException}
+     * (502). See ADR-0009.
+     */
+    static Supplier<String> accessTokenSupplier(
+            OAuth2AuthorizedClientManager manager, OAuth2AuthorizeRequest authorizeRequest) {
+        return () -> {
+            OAuth2AuthorizedClient client;
+            try {
+                client = manager.authorize(authorizeRequest);
+            } catch (OAuth2AuthorizationException ex) {
+                if (causedByIo(ex)) {
+                    throw new KeycloakUnavailableException("Keycloak token endpoint unreachable", ex);
+                }
+                throw new KeycloakTokenException(
+                        "Failed to authorize OAuth2 client '" + CLIENT_REGISTRATION_ID + "'", ex);
+            }
             if (client == null || client.getAccessToken() == null) {
                 throw new KeycloakTokenException("Failed to authorize OAuth2 client '" + CLIENT_REGISTRATION_ID + "'");
             }
             return client.getAccessToken().getTokenValue();
-        });
+        };
+    }
+
+    private static boolean causedByIo(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof IOException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Bean

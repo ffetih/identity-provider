@@ -92,7 +92,10 @@ class TenantRoleController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    RoleResponse get(@AuthenticatedTenant Tenant tenant, @PathVariable String roleName) {
+    RoleResponse get(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "Role name", schema = @Schema(pattern = RoleName.PATTERN_REGEX)) @PathVariable
+                    String roleName) {
         return toRoleResponse(roleService.get(tenant.id(), new RoleName(roleName)));
     }
 
@@ -100,7 +103,7 @@ class TenantRoleController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
             operationId = "deleteTenantRole",
-            description = "Deletes the role and removes it from every user that has it (ADR-0008).",
+            description = "Deletes the role and removes it from every user that has it.",
             parameters =
                     @Parameter(
                             name = "tenantId",
@@ -108,7 +111,10 @@ class TenantRoleController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    void delete(@AuthenticatedTenant Tenant tenant, @PathVariable String roleName) {
+    void delete(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "Role name", schema = @Schema(pattern = RoleName.PATTERN_REGEX)) @PathVariable
+                    String roleName) {
         RoleName name = new RoleName(roleName);
         roleService.delete(tenant.id(), name);
         log.info("Deleted role '{}' in tenant '{}'", name.value(), tenant.id().value());

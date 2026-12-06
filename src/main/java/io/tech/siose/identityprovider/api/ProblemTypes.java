@@ -17,6 +17,7 @@ public final class ProblemTypes {
     public static final URI TENANT_NOT_FOUND = of("tenant-not-found");
     public static final URI TENANT_ALREADY_EXISTS = of("tenant-already-exists");
     public static final URI IDENTITY_BACKEND_ERROR = of("identity-backend-error");
+    public static final URI IDENTITY_BACKEND_UNAVAILABLE = of("identity-backend-unavailable");
     public static final URI INTERNAL_ERROR = of("internal-error");
     public static final URI TENANT_NOT_READY = of("tenant-not-ready");
     public static final URI TENANT_SUSPENDED = of("tenant-suspended");
@@ -28,6 +29,9 @@ public final class ProblemTypes {
     public static final URI USER_ALREADY_EXISTS = of("user-already-exists");
     public static final URI ROLE_NOT_FOUND = of("role-not-found");
     public static final URI ROLE_ALREADY_EXISTS = of("role-already-exists");
+
+    /** Seconds a client should wait before retrying after a {@code 503} (ADR-0009). */
+    public static final String RETRY_AFTER_SECONDS = "5";
 
     private ProblemTypes() {}
 

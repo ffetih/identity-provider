@@ -107,7 +107,7 @@ class SecurityConfiguration implements WebMvcConfigurer {
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build();
         decoder.setJwtValidator(operatorJwtValidator(properties.issuer(), properties.audience()));
-        return decoder;
+        return new BackendAwareJwtDecoder(decoder);
     }
 
     static OAuth2TokenValidator<Jwt> operatorJwtValidator(String issuer, String audience) {

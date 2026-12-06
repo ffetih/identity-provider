@@ -117,7 +117,9 @@ class TenantUserController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    UserResponse get(@AuthenticatedTenant Tenant tenant, @PathVariable String userId) {
+    UserResponse get(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "User identifier") @PathVariable String userId) {
         return toUserResponse(userService.get(tenant.id(), new UserId(userId)));
     }
 
@@ -125,7 +127,7 @@ class TenantUserController {
     @Operation(
             operationId = "updateTenantUser",
             description = "Updates the profile and the enabled flag. Omitted or blank profile fields keep their "
-                    + "current value (ADR-0007).",
+                    + "current value.",
             parameters =
                     @Parameter(
                             name = "tenantId",
@@ -135,7 +137,7 @@ class TenantUserController {
                             schema = @Schema(type = "string")))
     UserResponse update(
             @AuthenticatedTenant Tenant tenant,
-            @PathVariable String userId,
+            @Parameter(description = "User identifier") @PathVariable String userId,
             @Valid @RequestBody UpdateUserRequest request) {
         TenantUser updated = userService.update(
                 tenant.id(),
@@ -157,7 +159,7 @@ class TenantUserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
             operationId = "setTenantUserTemporaryPassword",
-            description = "Sets a temporary password; the user must change it at the next sign-in (plan §4.4).",
+            description = "Sets a temporary password; the user must change it at the next sign-in.",
             parameters =
                     @Parameter(
                             name = "tenantId",
@@ -167,7 +169,7 @@ class TenantUserController {
                             schema = @Schema(type = "string")))
     void setTemporaryPassword(
             @AuthenticatedTenant Tenant tenant,
-            @PathVariable String userId,
+            @Parameter(description = "User identifier") @PathVariable String userId,
             @Valid @RequestBody SetTemporaryPasswordRequest request) {
         UserId id = new UserId(userId);
         userService.setTemporaryPassword(tenant.id(), id, request.temporaryPassword());
@@ -188,7 +190,9 @@ class TenantUserController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    void delete(@AuthenticatedTenant Tenant tenant, @PathVariable String userId) {
+    void delete(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "User identifier") @PathVariable String userId) {
         UserId id = new UserId(userId);
         userService.delete(tenant.id(), id);
         log.info("Deleted user {} in tenant '{}'", id.value(), tenant.id().value());

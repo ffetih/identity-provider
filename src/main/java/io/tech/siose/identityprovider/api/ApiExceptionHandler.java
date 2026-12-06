@@ -5,6 +5,7 @@ import io.tech.siose.identityprovider.shared.ForbiddenOperationException;
 import io.tech.siose.identityprovider.shared.ResourceConflictException;
 import io.tech.siose.identityprovider.shared.ResourceNotFoundException;
 import io.tech.siose.identityprovider.tenant.IdentityBackendException;
+import io.tech.siose.identityprovider.tenant.IdentityBackendUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -103,6 +104,25 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     // Never expose underlying identity engine URLs, paths, or error bodies to clients (invariant I11).
+    @ExceptionHandler(IdentityBackendUnavailableException.class)
+    ResponseEntity<ProblemDetail> handleIdentityBackendUnavailable(
+            IdentityBackendUnavailableException ex, HttpServletRequest request) {
+        String correlationId = UUID.randomUUID().toString();
+        log.error("Identity backend unavailable (correlationId={}): {}", correlationId, ex.getMessage(), ex);
+
+        ProblemDetail problem = problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ProblemTypes.IDENTITY_BACKEND_UNAVAILABLE,
+                "Identity Engine Unavailable",
+                "The identity engine is temporarily unavailable. Retry later.",
+                request);
+        problem.setProperty("correlationId", correlationId);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, ProblemTypes.RETRY_AFTER_SECONDS)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
     @ExceptionHandler(IdentityBackendException.class)
     ProblemDetail handleIdentityBackendError(IdentityBackendException ex, HttpServletRequest request) {
         String correlationId = UUID.randomUUID().toString();
