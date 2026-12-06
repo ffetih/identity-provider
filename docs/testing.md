@@ -129,6 +129,8 @@ Wiring is proven only by integration tests with real tokens.
 | Plan §5.1 (409, 404, 400) | `OperatorTenantControllerTest#rotateReturns409And404And400` | `POST .../credentials/rotate` returns 409 for `PROVISIONING`, 404 for missing, and 400 for invalid ID | (expected) omitting `new TenantId(...)` on the path variable |
 | ADR-0003 (security) | `OperatorTenantControllerTest#rotateRequiresAuthenticationAndOperatorRole` | `POST .../credentials/rotate` requires authentication (401) and `operator` role (403) | (expected) permitting `/v1/operator/tenants/**` without `ROLE_operator` |
 | ADR-0004 (resilience) | `KeycloakTenantStoreIT#findAllSkipsMalformedTenantRealm` | `findAll()` skips a malformed tenant realm with a warning instead of failing healthy tenants | (expected) removing the `try/catch` in `KeycloakTenantStore#toTenantOrSkip` |
+| I11 (schemas) | `OpenApiSnapshotTest#operatorApiSpecMatchesSnapshotAndEnforcesI11` | Generated Operator API OpenAPI spec matches `docs/api/operator-api.yaml` and contains no `realm` or `keycloak` terms | (expected) renaming `tenantId` to `realmId` in a DTO or drifting from snapshot |
+| OpenAPI off by default | `OpenApiDisabledByDefaultTest#apiDocsEndpointsReturn404ByDefault` | `GET /v3/api-docs` and `/v3/api-docs.yaml/operator` return 404 with default configuration | (expected) setting `springdoc.api-docs.enabled: true` in `application.yaml` |
 
 ## Not yet covered
 

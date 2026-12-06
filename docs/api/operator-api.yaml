@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  description: Multi-tenant B2B identity provider facade — Operator Plane.
+  title: identity-provider Operator API
+  version: 0.2.0
+servers:
+- url: /
+security:
+- operatorBearer: []
+paths:
+  /v1/operator/tenants:
+    get:
+      operationId: list
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TenantListResponse"
+          description: OK
+      tags:
+      - operator-tenant-controller
+    post:
+      operationId: onboard
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardTenantRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OnboardTenantResponse"
+          description: OK
+      tags:
+      - operator-tenant-controller
+  /v1/operator/tenants/{tenantId}:
+    get:
+      operationId: get
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TenantResponse"
+          description: OK
+      tags:
+      - operator-tenant-controller
+  /v1/operator/tenants/{tenantId}/activate:
+    post:
+      operationId: activate
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TenantResponse"
+          description: OK
+      tags:
+      - operator-tenant-controller
+  /v1/operator/tenants/{tenantId}/credentials/rotate:
+    post:
+      operationId: rotateCredentials
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ManagementClientDto"
+          description: OK
+      tags:
+      - operator-tenant-controller
+  /v1/operator/tenants/{tenantId}/suspend:
+    post:
+      operationId: suspend
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TenantResponse"
+          description: OK
+      tags:
+      - operator-tenant-controller
+  /v1/operator/whoami:
+    get:
+      operationId: whoAmI
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/WhoAmIResponse"
+          description: OK
+      tags:
+      - operator-who-am-i-controller
+components:
+  schemas:
+    ManagementClientDto:
+      type: object
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+    OnboardTenantRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+        tenantId:
+          type: string
+          minLength: 1
+      required:
+      - displayName
+      - tenantId
+    OnboardTenantResponse:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        displayName:
+          type: string
+        issuer:
+          type: string
+        managementClient:
+          $ref: "#/components/schemas/ManagementClientDto"
+        status:
+          type: string
+        tenantId:
+          type: string
+    TenantListResponse:
+      type: object
+      properties:
+        tenants:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantResponse"
+    TenantResponse:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        displayName:
+          type: string
+        issuer:
+          type: string
+        status:
+          type: string
+        tenantId:
+          type: string
+    WhoAmIResponse:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+  securitySchemes:
+    operatorBearer:
+      bearerFormat: JWT
+      description: Operator JWT issued by the platform identity space.
+      scheme: bearer
+      type: http
