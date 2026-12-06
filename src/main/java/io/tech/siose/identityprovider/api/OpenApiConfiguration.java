@@ -23,7 +23,7 @@ class OpenApiConfiguration {
         return new OpenAPI()
                 .info(new Info()
                         .title("identity-provider Operator API")
-                        .version("0.2.0")
+                        .version("v1")
                         .description("Multi-tenant B2B identity provider facade — Operator Plane."))
                 .servers(List.of(new Server().url("/")))
                 .components(new Components()

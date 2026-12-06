@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   description: Multi-tenant B2B identity provider facade — Operator Plane.
   title: identity-provider Operator API
-  version: 0.2.0
+  version: v1
 servers:
 - url: /
 security:
@@ -10,18 +10,18 @@ security:
 paths:
   /v1/operator/tenants:
     get:
-      operationId: list
+      operationId: listTenants
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TenantListResponse"
           description: OK
       tags:
-      - operator-tenant-controller
+      - Tenants
     post:
-      operationId: onboard
+      operationId: onboardTenant
       requestBody:
         content:
           application/json:
@@ -29,17 +29,17 @@ paths:
               $ref: "#/components/schemas/OnboardTenantRequest"
         required: true
       responses:
-        "200":
+        "201":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OnboardTenantResponse"
-          description: OK
+          description: Created
       tags:
-      - operator-tenant-controller
+      - Tenants
   /v1/operator/tenants/{tenantId}:
     get:
-      operationId: get
+      operationId: getTenant
       parameters:
       - in: path
         name: tenantId
@@ -49,15 +49,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
       tags:
-      - operator-tenant-controller
+      - Tenants
   /v1/operator/tenants/{tenantId}/activate:
     post:
-      operationId: activate
+      operationId: activateTenant
       parameters:
       - in: path
         name: tenantId
@@ -67,15 +67,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
       tags:
-      - operator-tenant-controller
+      - Tenants
   /v1/operator/tenants/{tenantId}/credentials/rotate:
     post:
-      operationId: rotateCredentials
+      operationId: rotateTenantCredentials
       parameters:
       - in: path
         name: tenantId
@@ -85,15 +85,15 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ManagementClientDto"
           description: OK
       tags:
-      - operator-tenant-controller
+      - Tenants
   /v1/operator/tenants/{tenantId}/suspend:
     post:
-      operationId: suspend
+      operationId: suspendTenant
       parameters:
       - in: path
         name: tenantId
@@ -103,24 +103,24 @@ paths:
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
       tags:
-      - operator-tenant-controller
+      - Tenants
   /v1/operator/whoami:
     get:
       operationId: whoAmI
       responses:
         "200":
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/WhoAmIResponse"
           description: OK
       tags:
-      - operator-who-am-i-controller
+      - Operator
 components:
   schemas:
     ManagementClientDto:
