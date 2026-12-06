@@ -180,5 +180,4 @@ Each invariant is checked by an automated test.
 
 ## 7. Open Questions
 
-- For a tenant that does not exist, should the Tenant API answer `404` rather than `403`, to avoid revealing tenant names?
 - Do tenants need rate limits or quotas on the Tenant API in v1?
