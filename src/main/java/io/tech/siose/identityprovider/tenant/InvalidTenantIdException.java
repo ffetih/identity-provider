@@ -1,6 +1,6 @@
 package io.tech.siose.identityprovider.tenant;
 
-import io.tech.siose.identityprovider.api.DomainValidationException;
+import io.tech.siose.identityprovider.shared.DomainValidationException;
 
 public class InvalidTenantIdException extends DomainValidationException {
 

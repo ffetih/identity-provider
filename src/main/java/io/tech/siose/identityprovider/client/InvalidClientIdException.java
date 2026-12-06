@@ -1,6 +1,6 @@
 package io.tech.siose.identityprovider.client;
 
-import io.tech.siose.identityprovider.api.DomainValidationException;
+import io.tech.siose.identityprovider.shared.DomainValidationException;
 
 public class InvalidClientIdException extends DomainValidationException {
 

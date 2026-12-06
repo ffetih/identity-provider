@@ -1,8 +1,8 @@
-package io.tech.siose.identityprovider.api;
+package io.tech.siose.identityprovider.shared;
 
 import java.util.Objects;
 
-/** Base exception for domain validation errors mapped to HTTP 400 {@code validation-failed}. */
+/** Base exception for domain validation errors (the web layer maps it to 400 {@code validation-failed}). */
 public abstract class DomainValidationException extends IllegalArgumentException {
 
     private final String field;

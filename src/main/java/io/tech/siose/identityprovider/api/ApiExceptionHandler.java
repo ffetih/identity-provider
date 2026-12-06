@@ -1,5 +1,9 @@
 package io.tech.siose.identityprovider.api;
 
+import io.tech.siose.identityprovider.shared.DomainValidationException;
+import io.tech.siose.identityprovider.shared.ForbiddenOperationException;
+import io.tech.siose.identityprovider.shared.ResourceConflictException;
+import io.tech.siose.identityprovider.shared.ResourceNotFoundException;
 import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -85,17 +89,17 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
-        return problem(HttpStatus.NOT_FOUND, ex.problemType(), ex.title(), ex.getMessage(), request);
+        return problem(HttpStatus.NOT_FOUND, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(ResourceConflictException.class)
     ProblemDetail handleResourceConflict(ResourceConflictException ex, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, ex.problemType(), ex.title(), ex.getMessage(), request);
+        return problem(HttpStatus.CONFLICT, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(ForbiddenOperationException.class)
     ProblemDetail handleForbiddenOperation(ForbiddenOperationException ex, HttpServletRequest request) {
-        return problem(HttpStatus.FORBIDDEN, ex.problemType(), ex.title(), ex.getMessage(), request);
+        return problem(HttpStatus.FORBIDDEN, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
     // Never expose underlying identity engine URLs, paths, or error bodies to clients (invariant I11).

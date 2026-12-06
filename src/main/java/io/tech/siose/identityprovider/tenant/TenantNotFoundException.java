@@ -1,11 +1,10 @@
 package io.tech.siose.identityprovider.tenant;
 
-import io.tech.siose.identityprovider.api.ProblemTypes;
-import io.tech.siose.identityprovider.api.ResourceNotFoundException;
+import io.tech.siose.identityprovider.shared.ResourceNotFoundException;
 
 public class TenantNotFoundException extends ResourceNotFoundException {
 
     public TenantNotFoundException(String tenantId) {
-        super(ProblemTypes.TENANT_NOT_FOUND, "Tenant Not Found", "Tenant '" + tenantId + "' was not found.");
+        super("tenant-not-found", "Tenant Not Found", "Tenant '" + tenantId + "' was not found.");
     }
 }

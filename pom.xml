@@ -20,6 +20,7 @@
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
         <jacoco-plugin.version>0.8.16</jacoco-plugin.version>
         <springdoc.version>3.2.1</springdoc.version>
+        <archunit.version>1.5.1</archunit.version>
     </properties>
 
     <dependencyManagement>
@@ -88,6 +89,13 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Architecture rules (core library only; tests run on the regular JUnit engine) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
