@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -515,6 +516,64 @@ class KeycloakAdminApi {
                 .toBodilessEntity();
     }
 
+    List<ClientRepresentation> listClients(String realm) {
+        requireNotBlank(realm, "realm");
+
+        ClientRepresentation[] clients = restClient
+                .get()
+                .uri("/admin/realms/{realm}/clients", realm)
+                .retrieve()
+                .body(ClientRepresentation[].class);
+
+        return clients == null ? List.of() : List.of(clients);
+    }
+
+    ClientRepresentation createTenantClient(String realm, TenantClientPayload payload) {
+        requireNotBlank(realm, "realm");
+        Objects.requireNonNull(payload, "payload must not be null");
+
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/clients", realm)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toBodilessEntity();
+
+        return findClient(realm, payload.clientId())
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Client '" + payload.clientId() + "' not found after create in realm '" + realm + "'"));
+    }
+
+    ClientRepresentation updateTenantClient(String realm, String internalId, TenantClientPayload payload) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(internalId, "internalId");
+        Objects.requireNonNull(payload, "payload must not be null");
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}/clients/{id}", realm, internalId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toBodilessEntity();
+
+        return findClient(realm, payload.clientId())
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Client '" + payload.clientId() + "' not found after update in realm '" + realm + "'"));
+    }
+
+    void deleteClient(String realm, String internalId) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(internalId, "internalId");
+
+        restClient
+                .delete()
+                .uri("/admin/realms/{realm}/clients/{id}", realm, internalId)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     private UserRepresentation serviceAccountUser(String realm, String clientId) {
         ClientRepresentation client = findClient(realm, clientId)
                 .orElseThrow(() ->
@@ -596,4 +655,20 @@ class KeycloakAdminApi {
     private record UpdateRealmPayload(boolean enabled, Map<String, String> attributes) {}
 
     private record UpdateRealmEnabledPayload(boolean enabled) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TenantClientPayload(
+            String clientId,
+            String name,
+            String protocol,
+            boolean enabled,
+            boolean publicClient,
+            String clientAuthenticatorType,
+            String secret,
+            boolean serviceAccountsEnabled,
+            boolean standardFlowEnabled,
+            boolean directAccessGrantsEnabled,
+            boolean implicitFlowEnabled,
+            List<String> redirectUris,
+            Map<String, String> attributes) {}
 }

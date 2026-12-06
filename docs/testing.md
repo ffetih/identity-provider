@@ -146,6 +146,17 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0006 (401) | `TenantSecurityIT#unknownProvisioningAndReservedTenantPathsReturn401` | Unknown, `PROVISIONING`, and reserved platform tenant paths all return 401 | (expected) returning `404` for unknown tenants or allowing `PROVISIONING` |
 | ADR-0006 (plane/client) | `TenantSecurityIT#nonManagementTokensReturn401` | Operator, `master`, wrong-audience, and wrong-`azp` tokens are rejected with 401 | (expected) removing `withAudience` or `withAzp` from `tenantJwtValidator` |
 | I9 (Tenant API) | `TenantSecurityIT#suspendedTenantRefusesStillValidTokenImmediatelyAndActivateRestoresAccess` | Suspended tenant refuses a still-valid management token immediately with 403 `tenant-suspended`; activate restores 200 | (expected) granting `ROLE_tenant_management` without checking `tenant.status() == ACTIVE` |
+| Plan §4.4 (clientId) | `TenantClientDomainTest#acceptsValidClientIds` | Accepts valid lowercase client ID slugs | (expected) tightening regex to reject hyphens |
+| Plan §4.4 (clientId) | `TenantClientDomainTest#rejectsInvalidClientIds` | Rejects invalid client IDs with `InvalidClientIdException` | (expected) removing regex check in `ClientId` |
+| Plan §4.4 (redirectUri) | `TenantClientDomainTest#acceptsValidRedirectUris` | Accepts absolute HTTPS redirect URIs and `localhost`/`127.0.0.1` HTTP URIs | (expected) rejecting `http://localhost` in `RedirectUri` |
+| Plan §4.4 (redirectUri) | `TenantClientDomainTest#rejectsInvalidRedirectUris` | Rejects non-HTTPS, relative, fragment, and wildcard redirect URIs | (expected) allowing `http://` for non-localhost hosts |
+| I10 | `TenantClientDomainTest#toStringHidesClientSecret` | `ClientSecret` and `CreatedTenantClient` `toString()` never expose the secret | (expected) removing `toString()` override in `ClientSecret` |
+| Plan §5.2 (clients) | `TenantClientServiceTest#fullCrudAndSorting` | Creates, lists (sorted), updates, rotates, and deletes managed clients | (expected) removing `.sorted(...)` in `TenantClientService#list` |
+| I7 | `TenantClientServiceTest#protectsTenantManagementClientOnEveryOperation` | Protects `tenant-management` against read, create, update, rotate, delete, and list | (expected) removing `guardNotProtected` in `TenantClientService` |
+| Plan §4.4, §5.2 | `TenantClientServiceTest#enforcesRedirectUriRulesAndPublicClientRotation` | Enforces `redirectUri` rules per client type and rejects secret rotation for `PUBLIC_PKCE` | (expected) allowing secret rotation on `PUBLIC_PKCE` |
+| Plan §5.2, I10 | `KeycloakTenantClientStoreIT#m2mClientLifecyclePreservesSecretOnUpdateAndRotatesCleanly` | `SERVICE_M2M` CRUD: update preserves secret, rotate invalidates old secret (`401 unauthorized_client`) | (expected) sending `secret=""` on `update` in `KeycloakTenantClientStore` |
+| I7, I11 | `KeycloakTenantClientStoreIT#hidesBuiltInsAndProtectsTenantManagementClient` | Hides `tenant-management` and Keycloak built-ins (`realm-management`, `admin-cli`, `account`) and refuses all writes/reads to `tenant-management` | (expected) removing `ATTR_MANAGED` filter in `KeycloakTenantClientStore` |
+| I8 | `KeycloakTenantClientStoreIT#allClientTypesEnforceI8AndPublicPkceEnforcesS256` | All 3 client types forbid password grant (`unauthorized_client`) and implicit flow; `PUBLIC_PKCE` enforces `S256` | (expected) setting `directAccessGrantsEnabled=true` in `KeycloakTenantClientStore#buildPayload` |
 
 ## Not yet covered
 
@@ -153,4 +164,4 @@ Wiring is proven only by integration tests with real tokens.
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
 | I6 (tenant A's token rejected by tenant B's resource server) | Phase 4 |
-| I7, I8 for tenant clients (management client protection, no password/implicit flow) | Phase 3 |
+| I7 (preventing admin role grants via Tenant Roles API; management client protection covered) | Phase 3, roles issue |

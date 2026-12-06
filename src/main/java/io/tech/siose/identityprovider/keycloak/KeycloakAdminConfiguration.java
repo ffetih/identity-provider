@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import io.tech.siose.identityprovider.client.TenantClientStore;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -60,5 +61,10 @@ class KeycloakAdminConfiguration {
     @Bean
     TenantStore tenantStore(KeycloakAdminApi keycloakAdminApi) {
         return new KeycloakTenantStore(keycloakAdminApi);
+    }
+
+    @Bean
+    TenantClientStore tenantClientStore(KeycloakAdminApi keycloakAdminApi) {
+        return new KeycloakTenantClientStore(keycloakAdminApi);
     }
 }
