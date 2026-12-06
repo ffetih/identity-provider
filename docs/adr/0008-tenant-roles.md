@@ -60,7 +60,7 @@ doesn't exist. A user's role list only shows managed roles; the
 Keycloak drops a role's mappings when the role is deleted. The Tenant API does
 not refuse to delete a role that is still assigned.
 
-### 6. Planned HTTP surface (part 2)
+### 6. HTTP surface
 
 | Method | Path | Answer |
 |---|---|---|

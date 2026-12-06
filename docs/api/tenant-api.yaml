@@ -166,6 +166,93 @@ paths:
           description: OK
       tags:
       - Configuration
+  /v1/tenants/{tenantId}/roles:
+    get:
+      operationId: listTenantRoles
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleListResponse"
+          description: OK
+      tags:
+      - Roles
+    post:
+      operationId: createTenantRole
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleResponse"
+          description: Created
+      tags:
+      - Roles
+  /v1/tenants/{tenantId}/roles/{roleName}:
+    delete:
+      description: Deletes the role and removes it from every user that has it (ADR-0008).
+      operationId: deleteTenantRole
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: roleName
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Roles
+    get:
+      operationId: getTenantRole
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: roleName
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleResponse"
+          description: OK
+      tags:
+      - Roles
   /v1/tenants/{tenantId}/users:
     get:
       operationId: listTenantUsers
@@ -317,6 +404,83 @@ paths:
           description: No Content
       tags:
       - Users
+  /v1/tenants/{tenantId}/users/{userId}/roles:
+    get:
+      operationId: listTenantUserRoles
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleListResponse"
+          description: OK
+      tags:
+      - Roles
+  /v1/tenants/{tenantId}/users/{userId}/roles/{roleName}:
+    delete:
+      description: Removes the role from the user; removing a role the user doesn't
+        have changes nothing.
+      operationId: unassignTenantUserRole
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: roleName
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Roles
+    put:
+      description: Assigns the role to the user; assigning a role the user already
+        has changes nothing.
+      operationId: assignTenantUserRole
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: roleName
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Roles
 components:
   schemas:
     ClientListResponse:
@@ -375,6 +539,18 @@ components:
       - clientId
       - displayName
       - type
+    CreateRoleRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 255
+          minLength: 0
+        name:
+          type: string
+          minLength: 1
+      required:
+      - name
     CreateUserRequest:
       type: object
       properties:
@@ -421,6 +597,20 @@ components:
           - WEB_CONFIDENTIAL
           - PUBLIC_PKCE
           - SERVICE_M2M
+    RoleListResponse:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleResponse"
+    RoleResponse:
+      type: object
+      properties:
+        description:
+          type: string
+        name:
+          type: string
     SetTemporaryPasswordRequest:
       type: object
       properties:
