@@ -332,15 +332,110 @@ class KeycloakAdminApi {
 
     // Without query parameters, Keycloak returns only human users (excluding service-account users).
     List<UserRepresentation> listUsers(String realm) {
+        return listUsers(realm, null);
+    }
+
+    List<UserRepresentation> listUsers(String realm, String search) {
         requireNotBlank(realm, "realm");
 
-        UserRepresentation[] users = restClient
-                .get()
-                .uri("/admin/realms/{realm}/users", realm)
-                .retrieve()
-                .body(UserRepresentation[].class);
+        UserRepresentation[] users = (search == null || search.isBlank())
+                ? restClient
+                        .get()
+                        .uri("/admin/realms/{realm}/users", realm)
+                        .retrieve()
+                        .body(UserRepresentation[].class)
+                : restClient
+                        .get()
+                        .uri("/admin/realms/{realm}/users?search={search}", realm, search)
+                        .retrieve()
+                        .body(UserRepresentation[].class);
 
         return users == null ? List.of() : List.of(users);
+    }
+
+    Optional<UserRepresentation> findUserById(String realm, String userId) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+
+        return restClient
+                .get()
+                .uri("/admin/realms/{realm}/users/{userId}", realm, userId)
+                .exchange((req, res) -> {
+                    if (res.getStatusCode().value() == 404) {
+                        return Optional.<UserRepresentation>empty();
+                    }
+                    if (res.getStatusCode().isError()) {
+                        throwAdminError("Find user by id", res);
+                    }
+                    return Optional.ofNullable(res.bodyTo(UserRepresentation.class));
+                });
+    }
+
+    UserRepresentation createUser(
+            String realm, String username, String email, String firstName, String lastName, String temporaryPassword) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(username, "username");
+        requireNotBlank(temporaryPassword, "temporaryPassword");
+
+        CreateTenantUserPayload payload = new CreateTenantUserPayload(
+                username,
+                email,
+                firstName,
+                lastName,
+                true,
+                List.of(new CredentialPayload("password", temporaryPassword, true)));
+
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/users", realm)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .exchange((req, res) -> {
+                    if (res.getStatusCode().value() == 409) {
+                        throw new KeycloakConflictException(
+                                "User '" + username + "' already exists in realm '" + realm + "'");
+                    }
+                    if (res.getStatusCode().isError()) {
+                        throwAdminError("POST /admin/realms/" + realm + "/users", res);
+                    }
+                    return null;
+                });
+
+        return findUserByUsername(realm, username)
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "User '" + username + "' not found after create in realm '" + realm + "'"));
+    }
+
+    UserRepresentation updateUser(
+            String realm, String userId, String email, String firstName, String lastName, boolean enabled) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}/users/{userId}", realm, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new UpdateTenantUserPayload(email, firstName, lastName, enabled))
+                .retrieve()
+                .toBodilessEntity();
+
+        return findUserById(realm, userId)
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "User '" + userId + "' not found after update in realm '" + realm + "'"));
+    }
+
+    void resetUserPassword(String realm, String userId, String temporaryPassword) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+        requireNotBlank(temporaryPassword, "temporaryPassword");
+
+        restClient
+                .put()
+                .uri("/admin/realms/{realm}/users/{userId}/reset-password", realm, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CredentialPayload("password", temporaryPassword, true))
+                .retrieve()
+                .toBodilessEntity();
     }
 
     // Keycloak's RealmsAdminResource.getRealms() calls throwIfEmpty(realms, new ForbiddenException()),
@@ -636,7 +731,14 @@ class KeycloakAdminApi {
 
     private record CreateUserPayload(String username, boolean enabled, List<CredentialPayload> credentials) {}
 
-    private record CredentialPayload(String type, String value, boolean temporary) {}
+    // Package-private only so the I10 toString test can construct it.
+    record CredentialPayload(String type, String value, boolean temporary) {
+
+        @Override
+        public String toString() {
+            return "CredentialPayload[type=" + type + ", value=***, temporary=" + temporary + "]";
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record KeycloakClientScope(String id, String name) {}
@@ -663,6 +765,17 @@ class KeycloakAdminApi {
     private record UpdateRealmPayload(boolean enabled, Map<String, String> attributes) {}
 
     private record UpdateRealmEnabledPayload(boolean enabled) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record CreateTenantUserPayload(
+            String username,
+            String email,
+            String firstName,
+            String lastName,
+            boolean enabled,
+            List<CredentialPayload> credentials) {}
+
+    private record UpdateTenantUserPayload(String email, String firstName, String lastName, boolean enabled) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record TenantClientPayload(
