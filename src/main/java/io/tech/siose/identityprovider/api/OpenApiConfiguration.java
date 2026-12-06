@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import java.util.LinkedHashMap;
 import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -35,7 +36,8 @@ class OpenApiConfiguration {
                         "identity-provider Operator API",
                         "Multi-tenant B2B identity provider facade — Operator Plane.",
                         OPERATOR_BEARER_SCHEME,
-                        "Operator JWT issued by the platform identity space."))
+                        "Operator JWT issued by the platform identity space.",
+                        "The caller is not an operator"))
                 .build();
     }
 
@@ -49,18 +51,26 @@ class OpenApiConfiguration {
                         "identity-provider Tenant API",
                         "Multi-tenant B2B identity provider facade — Tenant Management Plane.",
                         TENANT_BEARER_SCHEME,
-                        "Tenant management client JWT."))
+                        "Tenant management client JWT.",
+                        "Forbidden: the tenant is suspended (`tenant-suspended`) or the resource is protected"
+                                + " (`protected-client`)"))
                 .build();
     }
 
     private static void configureGroup(
-            OpenAPI openApi, String title, String description, String schemeName, String schemeDescription) {
+            OpenAPI openApi,
+            String title,
+            String description,
+            String schemeName,
+            String schemeDescription,
+            String forbiddenDescription) {
         // Assign new Info and Components instances rather than mutating shared objects from the global OpenAPI bean.
         openApi.info(new Info().title(title).version(API_VERSION).description(description));
         Components existing = openApi.getComponents();
         Components components = new Components();
         if (existing != null && existing.getSchemas() != null) {
-            components.schemas(existing.getSchemas());
+            // Copy the map: error responses add a schema, and the original may be shared between groups.
+            components.schemas(new LinkedHashMap<>(existing.getSchemas()));
         }
         components.addSecuritySchemes(
                 schemeName,
@@ -69,6 +79,7 @@ class OpenApiConfiguration {
                         .scheme("bearer")
                         .bearerFormat("JWT")
                         .description(schemeDescription));
+        OpenApiErrorResponses.apply(openApi, components, forbiddenDescription);
         openApi.components(components);
         openApi.security(List.of(new SecurityRequirement().addList(schemeName)));
     }

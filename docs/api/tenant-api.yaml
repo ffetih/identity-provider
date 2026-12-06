@@ -25,6 +25,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientListResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
     post:
@@ -49,6 +57,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreatedClientResponse"
           description: Created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
   /v1/tenants/{tenantId}/clients/{clientId}:
@@ -71,6 +91,18 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
     get:
@@ -96,6 +128,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
     put:
@@ -127,6 +171,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
   /v1/tenants/{tenantId}/clients/{clientId}/credentials/rotate:
@@ -153,6 +209,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientSecretResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Clients
   /v1/tenants/{tenantId}/configuration:
@@ -172,6 +242,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/TenantConfigurationResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Configuration
   /v1/tenants/{tenantId}/roles:
@@ -191,6 +267,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/RoleListResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
     post:
@@ -215,6 +299,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/RoleResponse"
           description: Created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
   /v1/tenants/{tenantId}/roles/{roleName}:
@@ -238,6 +334,18 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
     get:
@@ -263,6 +371,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/RoleResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
   /v1/tenants/{tenantId}/users:
@@ -288,6 +408,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserListResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
     post:
@@ -312,6 +440,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserResponse"
           description: Created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
   /v1/tenants/{tenantId}/users/{userId}:
@@ -333,6 +473,16 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
     get:
@@ -357,6 +507,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
     put:
@@ -389,6 +549,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
   /v1/tenants/{tenantId}/users/{userId}/password:
@@ -418,6 +592,18 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Users
   /v1/tenants/{tenantId}/users/{userId}/roles:
@@ -443,6 +629,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/RoleListResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
   /v1/tenants/{tenantId}/users/{userId}/roles/{roleName}:
@@ -473,6 +669,18 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
     put:
@@ -502,9 +710,71 @@ paths:
       responses:
         "204":
           description: No Content
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Roles
 components:
+  responses:
+    BadGateway:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The identity engine answered with an error (`identity-backend-error`)
+    BadRequest:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "Invalid request (`validation-failed`), with the failing fields"
+    Conflict:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "Conflicts with the current state, for example it already exists"
+    Forbidden:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "Forbidden: the tenant is suspended (`tenant-suspended`) or the\
+        \ resource is protected (`protected-client`)"
+    NotFound:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The resource does not exist
+    ServiceUnavailable:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The identity engine is unreachable (`identity-backend-unavailable`);
+        retry later
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+    Unauthorized:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: Missing or invalid bearer token
   schemas:
     ClientListResponse:
       type: object
@@ -620,6 +890,37 @@ components:
           - WEB_CONFIDENTIAL
           - PUBLIC_PKCE
           - SERVICE_M2M
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      properties:
+        correlationId:
+          type: string
+          description: Present on 5xx; quote it in support requests
+        detail:
+          type: string
+        errors:
+          type: array
+          description: Present on 400
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        instance:
+          type: string
+          format: uri
+        status:
+          type: integer
+          format: int32
+        title:
+          type: string
+        type:
+          type: string
+          format: uri
+          description: urn:problem:identity-provider:<code>
     RoleListResponse:
       type: object
       properties:
