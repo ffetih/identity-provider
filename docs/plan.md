@@ -114,7 +114,7 @@ Each invariant is checked by an automated test.
 2. **I2** The `master` and `platform` realms are unreachable through Ingress.
 3. **I3** The Operator API has no Ingress route.
 4. **I4** After bootstrap, no human account exists in `master`.
-5. **I5** A credential of tenant A receives `403` on every `/v1/tenants/{B}/...` endpoint.
+5. **I5** A credential of tenant A receives `401` on every `/v1/tenants/{B}/...` endpoint (consistent with unknown tenants, avoiding an extra existence oracle on the Tenant API).
 6. **I6** A token issued by tenant A is rejected by tenant B's resource server (different issuer and signing keys).
 7. **I7** A tenant cannot read, change, or delete its management client, or grant administrative roles.
 8. **I8** No tenant client can use the password grant or the implicit flow.
@@ -180,5 +180,4 @@ Each invariant is checked by an automated test.
 
 ## 7. Open Questions
 
-- For a tenant that does not exist, should the Tenant API answer `404` rather than `403`, to avoid revealing tenant names?
 - Do tenants need rate limits or quotas on the Tenant API in v1?
