@@ -42,6 +42,7 @@ class KeycloakTenantClientStoreIT {
     private static final String SERVICE_ACCOUNT_CLIENT_ID = "identity-provider-admin";
     private static final String SERVICE_ACCOUNT_SECRET = "client-store-it-service-account-secret";
     private static final TenantId TENANT = new TenantId("acme");
+    private static final TenantId OTHER_TENANT = new TenantId("globex");
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
@@ -76,6 +77,7 @@ class KeycloakTenantClientStoreIT {
         TenantOnboardingService onboardingService = new TenantOnboardingService(tenantStore, baseUrl);
         OnboardingResult onboarded = onboardingService.onboard(TENANT, "Acme Corp");
         managementSecret = onboarded.credential().clientSecret();
+        onboardingService.onboard(OTHER_TENANT, "Globex Inc");
 
         // Create a human user in the tenant realm so I8 password-grant tests hit real client checks
         serviceAccountAdmin.ensureUserWithTemporaryPassword(TENANT.value(), "alice", "TempPass1!");
@@ -219,6 +221,38 @@ class KeycloakTenantClientStoreIT {
                         .toBodilessEntity())
                 .isInstanceOf(HttpClientErrorException.class)
                 .hasMessageContaining("unauthorized_client");
+    }
+
+    @Test
+    @DisplayName(
+            "Another tenant's client is not found there, its secret gets no token there, and the client ID is free there (I5)")
+    void clientsAndTheirSecretsAreIsolatedPerTenant() {
+        ClientId id = new ClientId("shared-app");
+        String acmeSecret = clientService
+                .create(TENANT, id, "Acme app", TenantClientType.SERVICE_M2M, List.of())
+                .clientSecret();
+
+        assertThatThrownBy(() -> clientService.get(OTHER_TENANT, id)).isInstanceOf(ClientNotFoundException.class);
+        assertThatThrownBy(() -> clientService.update(OTHER_TENANT, id, "Hijacked", false, List.of()))
+                .isInstanceOf(ClientNotFoundException.class);
+        assertThatThrownBy(() -> clientService.rotateSecret(OTHER_TENANT, id))
+                .isInstanceOf(ClientNotFoundException.class);
+        assertThatThrownBy(() -> clientService.delete(OTHER_TENANT, id)).isInstanceOf(ClientNotFoundException.class);
+
+        // The same client ID is free in globex, with its own secret
+        String globexSecret = clientService
+                .create(OTHER_TENANT, id, "Globex app", TenantClientType.SERVICE_M2M, List.of())
+                .clientSecret();
+        assertThat(globexSecret).isNotEqualTo(acmeSecret);
+
+        // Acme's secret gets no token from globex's realm
+        assertThatThrownBy(() -> requestClientCredentialsToken(OTHER_TENANT.value(), id.value(), acmeSecret))
+                .isInstanceOf(HttpClientErrorException.class);
+
+        clientService.delete(OTHER_TENANT, id);
+        assertThat(clientService.get(TENANT, id).displayName()).isEqualTo("Acme app");
+        assertThat(requestClientCredentialsToken(TENANT.value(), id.value(), acmeSecret))
+                .isNotBlank();
     }
 
     private static String requestClientCredentialsToken(String realm, String clientId, String clientSecret) {

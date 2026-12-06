@@ -199,6 +199,11 @@ Wiring is proven only by integration tests with real tokens.
 | I7 (roles) | `KeycloakTenantRoleStoreIT#unmanagedRolesAreOutOfReach` | Hand-made and `realm-management` roles can't be read, assigned, deleted or taken over | (expected) removing the `isManaged` filter in `KeycloakTenantRoleStore#findManaged` |
 | I7 (roles) | `KeycloakTenantRoleStoreIT#serviceAccountCannotReceiveRoles` | The `tenant-management` service account can't be given a role or have its roles listed | (expected) looking users up with `adminApi.findUserById` instead of `TenantUserStore` in `TenantRoleService` |
 | I5 (roles) | `KeycloakTenantRoleStoreIT#rolesAreIsolatedPerTenant` | Another tenant's roles and user IDs are not found; the same role name is free there | (expected) resolving roles across realms in `KeycloakTenantRoleStore#find` |
+| I5 (clients) | `KeycloakTenantClientStoreIT#clientsAndTheirSecretsAreIsolatedPerTenant` | Another tenant's client is not found by get, update, rotate or delete; its secret gets no token from the other tenant; the client ID is free there | (expected) resolving clients across realms in `KeycloakTenantClientStore#find` |
+| Plan §5.2, ADR-0008, I11 | `TenantRoleControllerTest#fullRoleCrudAndIdempotentAssignment` | Full `/roles` CRUD and idempotent `PUT`/`DELETE` on `/users/{id}/roles/{name}`, with no engine terms | (expected) removing the `assigned` check in `TenantRoleService#unassign` |
+| Plan §5.2 (errors), I7 | `TenantRoleControllerTest#maps400And404And409ProblemDetails` | Malformed or reserved role names (body and path) and long descriptions are 400; missing role or user is 404; duplicate role is 409 | (expected) removing the reserved-name check in `RoleName` |
+| I5 (roles, HTTP) | `TenantRoleControllerTest#rolesAndUsersOfAnotherTenantAreNotFound` | Another tenant's role and user are 404 on every role endpoint; the same role name is free in each tenant | (expected) looking roles up without the path tenant in `TenantRoleService` |
+| ADR-0006, I5 | `TenantRoleControllerTest#enforcesAuthenticationAndTenantPathBinding` | `/roles` and `/users/{id}/roles` require auth (401) and reject a mismatched tenant path (403) | (expected) removing `@AuthenticatedTenant` from `TenantUserRoleController#assign` |
 
 ## Not yet covered
 
@@ -206,4 +211,3 @@ Wiring is proven only by integration tests with real tokens.
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
 | I6 (tenant A's token rejected by tenant B's resource server) | Phase 4 |
-| I7 (preventing admin role grants via Tenant Roles API; management client protection covered) | Phase 3, roles issue |
