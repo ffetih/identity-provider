@@ -2,6 +2,8 @@ package io.tech.siose.identityprovider.security;
 
 import io.tech.siose.identityprovider.tenant.Tenant;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -19,6 +21,8 @@ import org.springframework.web.servlet.HandlerMapping;
  * (ADR-0006, I5).
  */
 class AuthenticatedTenantArgumentResolver implements HandlerMethodArgumentResolver {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthenticatedTenantArgumentResolver.class);
 
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
@@ -41,6 +45,10 @@ class AuthenticatedTenantArgumentResolver implements HandlerMethodArgumentResolv
         Tenant authenticatedTenant = tenantAuthentication.tenant();
         if (pathTenantId == null
                 || !pathTenantId.equals(authenticatedTenant.id().value())) {
+            log.warn(
+                    "Tenant mismatch between authentication ('{}') and request path ('{}')",
+                    authenticatedTenant.id().value(),
+                    pathTenantId);
             throw new AccessDeniedException("Authenticated tenant does not match request path");
         }
 

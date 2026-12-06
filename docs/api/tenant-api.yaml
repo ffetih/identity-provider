@@ -16,6 +16,8 @@ paths:
         in: path
         name: tenantId
         required: true
+        schema:
+          type: string
       responses:
         "200":
           content:

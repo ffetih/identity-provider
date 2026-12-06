@@ -42,6 +42,27 @@ class OpenApiSnapshotTest {
         assertSpecMatchesSnapshot("/v3/api-docs.yaml/tenant", TENANT_SNAPSHOT);
     }
 
+    @Test
+    @DisplayName("Requesting tenant spec before operator spec does not corrupt operator title or security scheme")
+    void groupCustomizersDoNotShareMutableState() throws Exception {
+        String tenantSpec = mockMvc.perform(get("/v3/api-docs.yaml/tenant"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        String operatorSpec = mockMvc.perform(get("/v3/api-docs.yaml/operator"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(tenantSpec).contains("identity-provider Tenant API").contains("tenantBearer");
+        assertThat(operatorSpec)
+                .contains("identity-provider Operator API")
+                .contains("operatorBearer")
+                .doesNotContain("tenantBearer");
+    }
+
     private void assertSpecMatchesSnapshot(String endpoint, Path snapshotPath) throws Exception {
         String generated = mockMvc.perform(get(endpoint))
                 .andExpect(status().isOk())

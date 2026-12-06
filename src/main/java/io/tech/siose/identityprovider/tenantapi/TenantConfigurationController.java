@@ -3,6 +3,7 @@ package io.tech.siose.identityprovider.tenantapi;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.tech.siose.identityprovider.security.AuthenticatedTenant;
 import io.tech.siose.identityprovider.tenant.Tenant;
@@ -33,7 +34,8 @@ class TenantConfigurationController {
                             name = "tenantId",
                             in = ParameterIn.PATH,
                             required = true,
-                            description = "Tenant identifier"))
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
     TenantConfigurationResponse configuration(@AuthenticatedTenant Tenant tenant) {
         String issuer = queryService.issuerFor(tenant.id());
         return new TenantConfigurationResponse(
