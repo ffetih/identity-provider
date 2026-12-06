@@ -258,6 +258,20 @@ class TenantClientControllerTest {
                         .content(createBody))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value(ProblemTypes.CLIENT_ALREADY_EXISTS.toString()));
+
+        // PUT without enabled -> 400 validation error and client stays enabled (never silently disabled)
+        mockMvc.perform(put("/v1/tenants/acme/clients/dup-svc")
+                        .with(tenantAuth(ACME))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName": "Dup Renamed"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
+                .andExpect(jsonPath("$.errors[0].field").value("enabled"));
+        mockMvc.perform(get("/v1/tenants/acme/clients/dup-svc").with(tenantAuth(ACME)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
     }
 
     @Test

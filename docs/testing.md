@@ -162,7 +162,7 @@ Wiring is proven only by integration tests with real tokens.
 | Plan §5.2, I10, I11 | `TenantClientControllerTest#fullCrudWithNoStoreAndSecretProtection` | Full `/clients` CRUD with `Cache-Control: no-store`, one-time secrets never logged, and no engine terms | (expected) logging `created.clientSecret()` in `TenantClientController#create` |
 | Plan §5.2 (PKCE) | `TenantClientControllerTest#publicPkceHasNoSecretAndRefusesRotation` | `PUBLIC_PKCE` omits `clientSecret` and returns 409 `public-client-secret` on rotate | (expected) removing `handlePublicClientSecret` in `ApiExceptionHandler` |
 | I7 (HTTP 403) | `TenantClientControllerTest#refusesEveryOperationOnTenantManagementWith403` | Every operation on `tenant-management` returns 403 `protected-client` | (expected) removing `handleProtectedClient` in `ApiExceptionHandler` |
-| Plan §4.4, §5.2 (errors) | `TenantClientControllerTest#maps400And404And409ProblemDetails` | Maps invalid redirect URI/client ID to 400, missing client to 404, and duplicate client to 409 | (expected) removing `handleInvalidRedirectUri` in `ApiExceptionHandler` |
+| Plan §4.4, §5.2 (errors) | `TenantClientControllerTest#maps400And404And409ProblemDetails` | Maps invalid redirect URI/client ID and missing `enabled` on PUT to 400 (leaving client enabled), missing client to 404, and duplicate client to 409 | (expected) using primitive `boolean enabled` in `UpdateClientRequest` |
 | ADR-0006, I5 | `TenantClientControllerTest#enforcesAuthenticationAndTenantPathBinding` | `/v1/tenants/{id}/clients` requires auth (401) and rejects mismatched tenant path (403) | (expected) removing `@AuthenticatedTenant` from `TenantClientController#list` |
 
 ## Not yet covered

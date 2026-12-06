@@ -204,7 +204,9 @@ class TenantClientController {
             List<String> redirectUris) {}
 
     record UpdateClientRequest(
-            @NotBlank(message = "must not be blank") String displayName, boolean enabled, List<String> redirectUris) {}
+            @NotBlank(message = "must not be blank") String displayName,
+            @NotNull(message = "must not be null") Boolean enabled,
+            List<String> redirectUris) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CreatedClientResponse(
