@@ -24,6 +24,8 @@ public final class ProblemTypes {
     public static final URI CLIENT_ALREADY_EXISTS = of("client-already-exists");
     public static final URI PROTECTED_CLIENT = of("protected-client");
     public static final URI PUBLIC_CLIENT_SECRET = of("public-client-secret");
+    public static final URI USER_NOT_FOUND = of("user-not-found");
+    public static final URI USER_ALREADY_EXISTS = of("user-already-exists");
 
     private ProblemTypes() {}
 

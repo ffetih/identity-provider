@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | **Phase 1** | Foundation, Docker Compose, idempotent Java `bootstrap` profile | ✅ Done ([`v0.1.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.1.0)) |
 | **Phase 2** | Operator API (resumable onboard, list, inspect, suspend/activate, rotate), I9/I10/I11 tests, runbook | ✅ Done ([`v0.2.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.2.0)) |
-| **Phase 3** | Tenant Management API (`/v1/tenants/{id}/...`) & strict cross-tenant isolation | 🚧 In progress (security, configuration, clients done; users, roles next) |
+| **Phase 3** | Tenant Management API (`/v1/tenants/{id}/...`) & strict cross-tenant isolation | 🚧 In progress (security, configuration, clients, users done; roles next) |
 | **Phase 4** | End-user OIDC verification (PKCE login, JWKS validation, themed login) | Planned |
 | **Phase 5** | Kubernetes (k3d), GitOps (Argo CD), SOPS secrets, Ingress allowlist | Planned |
 | **Phase 6** | Observability (Micrometer/OTel) & documentation site | Planned |
@@ -38,7 +38,7 @@ flowchart LR
 ## Documentation
 
 - **Plan & Invariants:** [docs/plan.md](docs/plan.md)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md)
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
