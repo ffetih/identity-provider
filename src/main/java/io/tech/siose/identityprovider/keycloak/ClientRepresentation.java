@@ -1,12 +1,14 @@
 package io.tech.siose.identityprovider.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 record ClientRepresentation(
         String id,
         String clientId,
+        String name,
         String protocol,
         boolean enabled,
         boolean publicClient,
@@ -15,8 +17,10 @@ record ClientRepresentation(
         boolean standardFlowEnabled,
         boolean directAccessGrantsEnabled,
         boolean implicitFlowEnabled,
+        List<String> redirectUris,
         Map<String, String> attributes) {
     ClientRepresentation {
+        redirectUris = redirectUris == null ? List.of() : List.copyOf(redirectUris);
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
     }
 }

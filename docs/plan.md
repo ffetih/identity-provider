@@ -102,7 +102,7 @@ The Tenant API is not a pass-through to Keycloak. Before any change, the facade 
 
 - A tenant cannot read, modify, or delete its own management client, and cannot assign administrative or platform roles to anyone.
 - Every tenant client has the password grant and the implicit flow disabled; public clients must use PKCE.
-- Redirect URIs must be absolute `https` URLs (`http://localhost` is allowed for development clients).
+- Redirect URIs must be absolute `https` URLs (`http://localhost` and `http://127.0.0.1` are allowed for development clients).
 - Passwords set through the Tenant API are temporary: the user must change them at first sign-in.
 - Brute-force protection is enabled for every tenant at onboarding.
 
