@@ -1,12 +1,14 @@
 package io.tech.siose.identityprovider.client;
 
-public class InvalidRedirectUriException extends IllegalArgumentException {
+import io.tech.siose.identityprovider.shared.DomainValidationException;
+
+public class InvalidRedirectUriException extends DomainValidationException {
 
     public InvalidRedirectUriException(String message) {
-        super(message);
+        super("redirectUris", message);
     }
 
     public InvalidRedirectUriException(String message, Throwable cause) {
-        super(message, cause);
+        super("redirectUris", message, cause);
     }
 }

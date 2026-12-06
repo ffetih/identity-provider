@@ -1,8 +1,13 @@
 package io.tech.siose.identityprovider.tenant;
 
-public class TenantNotReadyException extends RuntimeException {
+import io.tech.siose.identityprovider.shared.ResourceConflictException;
+
+public class TenantNotReadyException extends ResourceConflictException {
 
     public TenantNotReadyException(String tenantId) {
-        super("Tenant '" + tenantId + "' is still provisioning and cannot be modified");
+        super(
+                "tenant-not-ready",
+                "Tenant Not Ready",
+                "Tenant '" + tenantId + "' is still provisioning and cannot be modified");
     }
 }

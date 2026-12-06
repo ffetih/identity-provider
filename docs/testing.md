@@ -164,6 +164,9 @@ Wiring is proven only by integration tests with real tokens.
 | I7 (HTTP 403) | `TenantClientControllerTest#refusesEveryOperationOnTenantManagementWith403` | Every operation on `tenant-management` returns 403 `protected-client` | (expected) removing `handleProtectedClient` in `ApiExceptionHandler` |
 | Plan §4.4, §5.2 (errors) | `TenantClientControllerTest#maps400And404And409ProblemDetails` | Maps invalid redirect URI/client ID and missing `enabled` on PUT to 400 (leaving client enabled), missing client to 404, and duplicate client to 409 | (expected) using primitive `boolean enabled` in `UpdateClientRequest` |
 | ADR-0006, I5 | `TenantClientControllerTest#enforcesAuthenticationAndTenantPathBinding` | `/v1/tenants/{id}/clients` requires auth (401) and rejects mismatched tenant path (403) | (expected) removing `@AuthenticatedTenant` from `TenantClientController#list` |
+| Architecture (package review) | `ArchitectureTest#topLevelPackagesAreFreeOfCycles` | Top-level packages are free of dependency cycles | (expected) importing `api.ProblemTypes` into a `tenant` class |
+| Architecture (package review) | `ArchitectureTest#domainPackagesDoNotDependOnOuterPackages` | Domain packages (tenant, client) do not depend on web, security, adapter, or bootstrap packages | (expected) moving an exception base class back into `api` |
+| Architecture (package review) | `ArchitectureTest#sharedPackageDependsOnNoOtherApplicationPackage` | The shared package depends on no other application package | (expected) importing `api.ProblemTypes` into a `shared` base class |
 
 ## Not yet covered
 

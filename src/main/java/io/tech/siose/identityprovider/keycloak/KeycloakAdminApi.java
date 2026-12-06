@@ -2,7 +2,6 @@ package io.tech.siose.identityprovider.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import io.tech.siose.identityprovider.client.ClientAlreadyExistsException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -540,7 +539,8 @@ class KeycloakAdminApi {
                 .body(payload)
                 .exchange((req, res) -> {
                     if (res.getStatusCode().value() == 409) {
-                        throw new ClientAlreadyExistsException(payload.clientId());
+                        throw new KeycloakConflictException(
+                                "Client '" + payload.clientId() + "' already exists in realm '" + realm + "'");
                     }
                     if (res.getStatusCode().isError()) {
                         throwAdminError("POST /admin/realms/" + realm + "/clients", res);

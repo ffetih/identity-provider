@@ -1,17 +1,10 @@
 package io.tech.siose.identityprovider.api;
 
-import io.tech.siose.identityprovider.client.ClientAlreadyExistsException;
-import io.tech.siose.identityprovider.client.ClientNotFoundException;
-import io.tech.siose.identityprovider.client.InvalidClientException;
-import io.tech.siose.identityprovider.client.InvalidClientIdException;
-import io.tech.siose.identityprovider.client.InvalidRedirectUriException;
-import io.tech.siose.identityprovider.client.ProtectedClientException;
-import io.tech.siose.identityprovider.client.PublicClientSecretException;
+import io.tech.siose.identityprovider.shared.DomainValidationException;
+import io.tech.siose.identityprovider.shared.ForbiddenOperationException;
+import io.tech.siose.identityprovider.shared.ResourceConflictException;
+import io.tech.siose.identityprovider.shared.ResourceNotFoundException;
 import io.tech.siose.identityprovider.tenant.IdentityBackendException;
-import io.tech.siose.identityprovider.tenant.InvalidTenantIdException;
-import io.tech.siose.identityprovider.tenant.TenantAlreadyExistsException;
-import io.tech.siose.identityprovider.tenant.TenantNotFoundException;
-import io.tech.siose.identityprovider.tenant.TenantNotReadyException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -82,72 +75,31 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(InvalidTenantIdException.class)
-    ProblemDetail handleInvalidTenantId(InvalidTenantIdException ex, HttpServletRequest request) {
-        return validationProblem("tenantId", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(InvalidClientIdException.class)
-    ProblemDetail handleInvalidClientId(InvalidClientIdException ex, HttpServletRequest request) {
-        return validationProblem("clientId", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(InvalidRedirectUriException.class)
-    ProblemDetail handleInvalidRedirectUri(InvalidRedirectUriException ex, HttpServletRequest request) {
-        return validationProblem("redirectUris", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(InvalidClientException.class)
-    ProblemDetail handleInvalidClient(InvalidClientException ex, HttpServletRequest request) {
-        return validationProblem("client", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(ClientNotFoundException.class)
-    ProblemDetail handleClientNotFound(ClientNotFoundException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.NOT_FOUND, ProblemTypes.CLIENT_NOT_FOUND, "Client Not Found", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(ClientAlreadyExistsException.class)
-    ProblemDetail handleClientAlreadyExists(ClientAlreadyExistsException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.CONFLICT,
-                ProblemTypes.CLIENT_ALREADY_EXISTS,
-                "Client Already Exists",
-                ex.getMessage(),
+    @ExceptionHandler(DomainValidationException.class)
+    ProblemDetail handleDomainValidation(DomainValidationException ex, HttpServletRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.BAD_REQUEST,
+                ProblemTypes.VALIDATION_FAILED,
+                "Validation Failed",
+                "Request validation failed.",
                 request);
+        problem.setProperty("errors", List.of(new FieldValidationError(ex.field(), ex.getMessage())));
+        return problem;
     }
 
-    @ExceptionHandler(ProtectedClientException.class)
-    ProblemDetail handleProtectedClient(ProtectedClientException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.FORBIDDEN, ProblemTypes.PROTECTED_CLIENT, "Protected Client", ex.getMessage(), request);
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ProblemDetail handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
-    @ExceptionHandler(PublicClientSecretException.class)
-    ProblemDetail handlePublicClientSecret(PublicClientSecretException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.CONFLICT,
-                ProblemTypes.PUBLIC_CLIENT_SECRET,
-                "Public Client Has No Secret",
-                ex.getMessage(),
-                request);
+    @ExceptionHandler(ResourceConflictException.class)
+    ProblemDetail handleResourceConflict(ResourceConflictException ex, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
-    @ExceptionHandler(TenantNotFoundException.class)
-    ProblemDetail handleTenantNotFound(TenantNotFoundException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.NOT_FOUND, ProblemTypes.TENANT_NOT_FOUND, "Tenant Not Found", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(TenantAlreadyExistsException.class)
-    ProblemDetail handleTenantAlreadyExists(TenantAlreadyExistsException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.CONFLICT,
-                ProblemTypes.TENANT_ALREADY_EXISTS,
-                "Tenant Already Exists",
-                ex.getMessage(),
-                request);
+    @ExceptionHandler(ForbiddenOperationException.class)
+    ProblemDetail handleForbiddenOperation(ForbiddenOperationException ex, HttpServletRequest request) {
+        return problem(HttpStatus.FORBIDDEN, ProblemTypes.of(ex.code()), ex.title(), ex.getMessage(), request);
     }
 
     // Never expose underlying identity engine URLs, paths, or error bodies to clients (invariant I11).
@@ -181,23 +133,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "An unexpected error occurred.",
                 request);
         problem.setProperty("correlationId", correlationId);
-        return problem;
-    }
-
-    @ExceptionHandler(TenantNotReadyException.class)
-    ProblemDetail handleTenantNotReady(TenantNotReadyException ex, HttpServletRequest request) {
-        return problem(
-                HttpStatus.CONFLICT, ProblemTypes.TENANT_NOT_READY, "Tenant Not Ready", ex.getMessage(), request);
-    }
-
-    private static ProblemDetail validationProblem(String field, String message, HttpServletRequest request) {
-        ProblemDetail problem = problem(
-                HttpStatus.BAD_REQUEST,
-                ProblemTypes.VALIDATION_FAILED,
-                "Validation Failed",
-                "Request validation failed.",
-                request);
-        problem.setProperty("errors", List.of(new FieldValidationError(field, message)));
         return problem;
     }
 

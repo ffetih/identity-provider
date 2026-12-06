@@ -1,8 +1,10 @@
 package io.tech.siose.identityprovider.client;
 
-public class ClientNotFoundException extends RuntimeException {
+import io.tech.siose.identityprovider.shared.ResourceNotFoundException;
+
+public class ClientNotFoundException extends ResourceNotFoundException {
 
     public ClientNotFoundException(String clientId) {
-        super("Client '" + clientId + "' was not found");
+        super("client-not-found", "Client Not Found", "Client '" + clientId + "' was not found");
     }
 }
