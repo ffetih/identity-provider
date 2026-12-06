@@ -33,7 +33,8 @@ class TenantUserServiceTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", "  ", "ab", "Alice", "-alice", "alice-", "alice smith", "alice/1"})
+    @ValueSource(
+            strings = {"", "  ", "ab", "Alice", "-alice", "alice-", "alice smith", "alice/1", "service-account-foo"})
     @DisplayName("Rejects invalid usernames with InvalidUserException")
     void rejectsInvalidUsernames(String badUsername) {
         assertThatThrownBy(() -> new Username(badUsername)).isInstanceOf(InvalidUserException.class);

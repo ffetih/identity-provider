@@ -20,6 +20,6 @@ Keycloak's behaviour changed.
 | Device authorization request against a disabled realm returns 400 Bad Request (HTML error page) | `KeycloakTenantStoreIT` (#56) |
 | `client_credentials` access tokens carry `typ: "Bearer"` and `azp: "<clientId>"` | `KeycloakTenantStoreIT` (#70) |
 | A disabled realm (`enabled=false`) still serves its JWKS endpoint (`/protocol/openid-connect/certs`) | `KeycloakTenantStoreIT` (#70) |
-| `GET /admin/realms/{realm}/users/{id}` returns service-account users too; they carry `serviceAccountClientId` | `KeycloakTenantUserStoreIT` (#79) |
+| User endpoints return service-account users (`service-account-<clientId>`) too, without `serviceAccountClientId` set; the username prefix is the only signal | `KeycloakTenantUserStoreIT` (#79) |
 | `POST /admin/realms/{realm}/users` returns 409 for a duplicate username and for a duplicate email (`duplicateEmailsAllowed=false` by default) | `KeycloakTenantUserStoreIT` (#79) |
 | `PUT /admin/realms/{realm}/users/{id}` without `requiredActions` keeps the existing required actions (`UPDATE_PASSWORD` survives a profile update) | `KeycloakTenantUserStoreIT` (#79) |
