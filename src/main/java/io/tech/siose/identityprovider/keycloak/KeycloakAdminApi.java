@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
@@ -143,6 +144,56 @@ class KeycloakAdminApi {
                         "Realm role '" + roleName + "' not found after create in realm '" + realm + "'"));
     }
 
+    // briefRepresentation=false is needed for attributes; without first/max Keycloak returns all roles.
+    List<RoleRepresentation> listRealmRoles(String realm) {
+        requireNotBlank(realm, "realm");
+
+        RoleRepresentation[] roles = restClient
+                .get()
+                .uri("/admin/realms/{realm}/roles?briefRepresentation=false", realm)
+                .retrieve()
+                .body(RoleRepresentation[].class);
+
+        return roles == null ? List.of() : List.of(roles);
+    }
+
+    RoleRepresentation createRealmRole(
+            String realm, String roleName, String description, Map<String, List<String>> attributes) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(roleName, "roleName");
+
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/roles", realm)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CreateTenantRolePayload(roleName, description, attributes))
+                .exchange((req, res) -> {
+                    if (res.getStatusCode().value() == 409) {
+                        throw new KeycloakConflictException(
+                                "Realm role '" + roleName + "' already exists in realm '" + realm + "'");
+                    }
+                    if (res.getStatusCode().isError()) {
+                        throwAdminError("POST /admin/realms/" + realm + "/roles", res);
+                    }
+                    return null;
+                });
+
+        return findRealmRole(realm, roleName)
+                .orElseThrow(() -> new KeycloakAdminException(
+                        "Realm role '" + roleName + "' not found after create in realm '" + realm + "'"));
+    }
+
+    void deleteRealmRole(String realm, String roleName) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(roleName, "roleName");
+
+        restClient
+                .delete()
+                .uri("/admin/realms/{realm}/roles/{roleName}", realm, roleName)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     Optional<UserRepresentation> findUserByUsername(String realm, String username) {
         requireNotBlank(realm, "realm");
         requireNotBlank(username, "username");
@@ -206,6 +257,34 @@ class KeycloakAdminApi {
                 .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(List.of(role))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    void addUserRealmRole(String realm, String userId, RoleRepresentation role) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+        Objects.requireNonNull(role, "role must not be null");
+
+        restClient
+                .post()
+                .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(List.of(new RoleMappingPayload(role.id(), role.name())))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    void removeUserRealmRole(String realm, String userId, RoleRepresentation role) {
+        requireNotBlank(realm, "realm");
+        requireNotBlank(userId, "userId");
+        Objects.requireNonNull(role, "role must not be null");
+
+        restClient
+                .method(HttpMethod.DELETE)
+                .uri("/admin/realms/{realm}/users/{userId}/role-mappings/realm", realm, userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(List.of(new RoleMappingPayload(role.id(), role.name())))
                 .retrieve()
                 .toBodilessEntity();
     }
@@ -728,6 +807,11 @@ class KeycloakAdminApi {
             String realm, String displayName, boolean enabled, Map<String, String> attributes) {}
 
     private record CreateRolePayload(String name) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record CreateTenantRolePayload(String name, String description, Map<String, List<String>> attributes) {}
+
+    private record RoleMappingPayload(String id, String name) {}
 
     private record CreateUserPayload(String username, boolean enabled, List<CredentialPayload> credentials) {}
 

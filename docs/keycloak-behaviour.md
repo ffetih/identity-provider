@@ -23,3 +23,5 @@ Keycloak's behaviour changed.
 | User endpoints return service-account users (`service-account-<clientId>`) too, without `serviceAccountClientId` set; the username prefix is the only signal | `KeycloakTenantUserStoreIT` (#79) |
 | `POST /admin/realms/{realm}/users` returns 409 for a duplicate username and for a duplicate email (`duplicateEmailsAllowed=false` by default) | `KeycloakTenantUserStoreIT` (#79) |
 | `PUT /admin/realms/{realm}/users/{id}` without `requiredActions` keeps the existing required actions (`UPDATE_PASSWORD` survives a profile update) | `KeycloakTenantUserStoreIT` (#79) |
+| `POST /admin/realms/{realm}/roles` stores the role's `attributes`; `GET /roles/{name}` and `GET /roles?briefRepresentation=false` return them | `KeycloakTenantRoleStoreIT` (ADR-0008) |
+| Deleting a realm role removes it from every user it was assigned to | `KeycloakTenantRoleStoreIT` (ADR-0008) |

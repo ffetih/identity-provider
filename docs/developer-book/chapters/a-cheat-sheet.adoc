@@ -64,7 +64,7 @@
 | `docs/plan.md`
 
 | Decision record
-| `docs/adr/0001` … `0007`
+| `docs/adr/0001` … `0008`
 
 | Test ↔ invariant matrix
 | `docs/testing.md`
