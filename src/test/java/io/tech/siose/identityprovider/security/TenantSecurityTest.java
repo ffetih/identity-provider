@@ -8,6 +8,7 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantId;
@@ -25,7 +26,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 
@@ -179,6 +182,49 @@ class TenantSecurityTest {
                 .isInstanceOf(InvalidBearerTokenException.class);
     }
 
+    @Test
+    @DisplayName("An identity engine failure in the tenant lookup is a 503-type failure, not 401 (ADR-0009)")
+    void tenantLookupFailureIsBackendFailureNotBadToken() throws Exception {
+        CountingTenantStore store = new CountingTenantStore();
+        store.failure = new IdentityBackendException("simulated outage") {};
+        TenantAuthenticationManagerResolver resolver = new TenantAuthenticationManagerResolver(
+                store,
+                ISSUER_BASE,
+                id -> token ->
+                        jwt(ACME_ISSUER, List.of("identity-provider-tenant-api"), "tenant-management", "Bearer"));
+
+        assertThatThrownBy(() -> resolver.resolve(new MockHttpServletRequest("GET", "/v1/tenants/acme/configuration"))
+                        .authenticate(new BearerTokenAuthenticationToken(signedJwtWithIssuer(ACME_ISSUER))))
+                .isInstanceOf(IdentityBackendAuthenticationException.class)
+                .hasCauseInstanceOf(IdentityBackendException.class);
+    }
+
+    @Test
+    @DisplayName("A JWKS fetch failure is a 503-type failure; a bad token (BadJwtException) stays 401 (ADR-0009)")
+    void jwksFailureIsBackendFailureButBadTokenStaysUnauthorized() throws Exception {
+        CountingTenantStore store = new CountingTenantStore();
+        store.put(new Tenant(new TenantId("acme"), "Acme Corp", TenantStatus.ACTIVE, CREATED_AT));
+        store.put(new Tenant(new TenantId("globex"), "Globex Inc", TenantStatus.ACTIVE, CREATED_AT));
+        TenantAuthenticationManagerResolver resolver =
+                new TenantAuthenticationManagerResolver(store, ISSUER_BASE, id -> token -> {
+                    if (id.value().equals("acme")) {
+                        throw new JwtException("Couldn't retrieve remote JWK set: Connection refused");
+                    }
+                    throw new BadJwtException("Signed JWT rejected: Invalid signature");
+                });
+
+        BearerTokenAuthenticationToken acmeToken = new BearerTokenAuthenticationToken(signedJwtWithIssuer(ACME_ISSUER));
+        assertThatThrownBy(() -> resolver.resolve(new MockHttpServletRequest("GET", "/v1/tenants/acme/configuration"))
+                        .authenticate(acmeToken))
+                .isInstanceOf(IdentityBackendAuthenticationException.class);
+
+        BearerTokenAuthenticationToken globexToken =
+                new BearerTokenAuthenticationToken(signedJwtWithIssuer(ISSUER_BASE + "/realms/globex"));
+        assertThatThrownBy(() -> resolver.resolve(new MockHttpServletRequest("GET", "/v1/tenants/globex/configuration"))
+                        .authenticate(globexToken))
+                .isInstanceOf(InvalidBearerTokenException.class);
+    }
+
     private static Jwt jwt(String issuer, List<String> audience, String azp, String typ) {
         Jwt.Builder builder = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
@@ -210,6 +256,7 @@ class TenantSecurityTest {
 
         private final Map<TenantId, Tenant> tenants = new HashMap<>();
         private int findCalls;
+        private RuntimeException failure;
 
         void put(Tenant tenant) {
             tenants.put(tenant.id(), tenant);
@@ -218,6 +265,9 @@ class TenantSecurityTest {
         @Override
         public Optional<Tenant> find(TenantId id) {
             findCalls++;
+            if (failure != null) {
+                throw failure;
+            }
             return Optional.ofNullable(tenants.get(id));
         }
 

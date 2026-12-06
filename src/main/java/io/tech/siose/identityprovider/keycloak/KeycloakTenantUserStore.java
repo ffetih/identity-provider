@@ -11,6 +11,7 @@ import io.tech.siose.identityprovider.user.Username;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +26,7 @@ import org.slf4j.LoggerFactory;
 class KeycloakTenantUserStore implements TenantUserStore {
 
     static final String REQUIRED_ACTION_UPDATE_PASSWORD = "UPDATE_PASSWORD";
+    private static final Set<String> PROFILE_FIELDS = Set.of("username", "email", "firstName", "lastName");
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakTenantUserStore.class);
 
@@ -66,26 +68,48 @@ class KeycloakTenantUserStore implements TenantUserStore {
             return toTenantUser(created);
         } catch (KeycloakConflictException ex) {
             throw new UserAlreadyExistsException(username.value());
+        } catch (KeycloakBadRequestException ex) {
+            throw rejected(ex, "user");
         }
     }
 
     @Override
     public TenantUser update(
             TenantId tenantId, UserId userId, String email, String firstName, String lastName, boolean enabled) {
-        find(tenantId, userId).orElseThrow(() -> new UserNotFoundException(userId.value()));
-        UserRepresentation updated =
-                adminApi.updateUser(tenantId.value(), userId.value(), email, firstName, lastName, enabled);
-        return toTenantUser(updated);
+        TenantUser existing = find(tenantId, userId).orElseThrow(() -> new UserNotFoundException(userId.value()));
+        try {
+            UserRepresentation updated =
+                    adminApi.updateUser(tenantId.value(), userId.value(), email, firstName, lastName, enabled);
+            return toTenantUser(updated);
+        } catch (KeycloakConflictException ex) {
+            // The only unique field an update can change is the email (ADR-0009).
+            throw new UserAlreadyExistsException(existing.username().value());
+        } catch (KeycloakBadRequestException ex) {
+            throw rejected(ex, "user");
+        }
     }
 
     @Override
     public void setTemporaryPassword(TenantId tenantId, UserId userId, String temporaryPassword) {
-        adminApi.resetUserPassword(tenantId.value(), userId.value(), temporaryPassword);
+        try {
+            adminApi.resetUserPassword(tenantId.value(), userId.value(), temporaryPassword);
+        } catch (KeycloakBadRequestException ex) {
+            // A realm password policy rejects the password with 400.
+            throw rejected(ex, "temporaryPassword");
+        }
     }
 
     @Override
     public void delete(TenantId tenantId, UserId userId) {
         adminApi.deleteUser(tenantId.value(), userId.value());
+    }
+
+    // Keycloak's own validation (user profile, password policy) answers 400. Expose only the field it
+    // names, never its message, so no engine wording reaches the API (I11, ADR-0009).
+    private static InvalidUserException rejected(KeycloakBadRequestException ex, String defaultField) {
+        String field = ex.field() != null && PROFILE_FIELDS.contains(ex.field()) ? ex.field() : defaultField;
+        log.debug("Keycloak rejected user data: {}", ex.getMessage());
+        return new InvalidUserException(field, field + " was rejected by the identity engine's validation rules");
     }
 
     private Optional<TenantUser> toTenantUserOrSkip(TenantId tenantId, UserRepresentation user) {

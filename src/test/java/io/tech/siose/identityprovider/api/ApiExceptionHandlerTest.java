@@ -123,6 +123,24 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName(
+            "Unreachable identity engine returns 503 ProblemDetail with Retry-After and hides engine terms (ADR-0009, I11)")
+    void unavailableBackendReturns503WithRetryAfter() throws Exception {
+        MvcResult result = mockMvc.perform(
+                        get("/v1/operator/test-errors/backend-unavailable").with(operatorJwt()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, ProblemTypes.RETRY_AFTER_SECONDS))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(ProblemTypes.IDENTITY_BACKEND_UNAVAILABLE.toString()))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.correlationId").isNotEmpty())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("keycloak").doesNotContainIgnoringCase("realm");
+    }
+
+    @Test
     @DisplayName("Security filter 401 returns ProblemDetail and preserves WWW-Authenticate header")
     void security401ReturnsProblemDetailAndPreservesWwwAuthenticate() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami"))
@@ -194,6 +212,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/backend-token")
         void keycloakToken() {
             throw KeycloakTestExceptions.tokenException("Keycloak master realm token endpoint failed (HTTP 503)");
+        }
+
+        @GetMapping("/backend-unavailable")
+        void keycloakUnavailable() {
+            throw KeycloakTestExceptions.unavailableException("GET /admin/realms/acme failed: Keycloak unreachable");
         }
 
         @GetMapping("/access-denied")

@@ -6,6 +6,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -21,6 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ProblemDetailSecurityHandlers {
 
+    private static final Logger log = LoggerFactory.getLogger(ProblemDetailSecurityHandlers.class);
+
     private final JsonMapper jsonMapper;
     private final AuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final AccessDeniedHandler bearerAccessDeniedHandler = new BearerTokenAccessDeniedHandler();
@@ -31,6 +36,23 @@ class ProblemDetailSecurityHandlers {
 
     AuthenticationEntryPoint bearerAuthenticationEntryPoint() {
         return (HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) -> {
+            if (authException instanceof IdentityBackendAuthenticationException) {
+                // The token was never judged: no WWW-Authenticate challenge, just 503 + Retry-After (ADR-0009).
+                log.error(
+                        "Identity backend unavailable during authentication: {}",
+                        authException.getMessage(),
+                        authException.getCause());
+                response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+                response.setHeader(HttpHeaders.RETRY_AFTER, ProblemTypes.RETRY_AFTER_SECONDS);
+                writeProblem(
+                        request,
+                        response,
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        ProblemTypes.IDENTITY_BACKEND_UNAVAILABLE,
+                        "Identity Engine Unavailable",
+                        "The identity engine is temporarily unavailable. Retry later.");
+                return;
+            }
             bearerEntryPoint.commence(request, response, authException);
             HttpStatus status = HttpStatus.resolve(response.getStatus());
             if (status == null) {

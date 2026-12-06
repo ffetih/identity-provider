@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.security;
 
 import com.nimbusds.jwt.SignedJWT;
+import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import io.tech.siose.identityprovider.tenant.InvalidTenantIdException;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantId;
@@ -91,13 +92,20 @@ class TenantAuthenticationManagerResolver implements AuthenticationManagerResolv
         }
 
         // Step 3 (ADR-0006): single TenantStore.find per request (serves both existence gate and I9 check).
-        Tenant tenant = tenantStore
-                .find(tenantId)
-                .filter(found -> found.status() != TenantStatus.PROVISIONING)
+        // An engine failure here says nothing about the token: answer 503, not 401 (ADR-0009).
+        Optional<Tenant> found;
+        try {
+            found = tenantStore.find(tenantId);
+        } catch (IdentityBackendException ex) {
+            throw new IdentityBackendAuthenticationException("Tenant lookup failed", ex);
+        }
+        Tenant tenant = found.filter(candidate -> candidate.status() != TenantStatus.PROVISIONING)
                 .orElseThrow(() -> new InvalidBearerTokenException("Unknown tenant"));
 
         // Step 4 (ADR-0006): cryptographic and claim verification via path-bound cached JwtDecoder.
-        JwtDecoder decoder = decoders.computeIfAbsent(tenantId.value(), ignored -> decoderFactory.apply(tenantId));
+        // BackendAwareJwtDecoder turns a JWKS fetch failure into 503; bad tokens stay BadJwtException (401).
+        JwtDecoder decoder = decoders.computeIfAbsent(
+                tenantId.value(), ignored -> new BackendAwareJwtDecoder(decoderFactory.apply(tenantId)));
         Jwt jwt;
         try {
             jwt = decoder.decode(rawToken);

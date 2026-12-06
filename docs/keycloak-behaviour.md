@@ -25,3 +25,5 @@ Keycloak's behaviour changed.
 | `PUT /admin/realms/{realm}/users/{id}` without `requiredActions` keeps the existing required actions (`UPDATE_PASSWORD` survives a profile update) | `KeycloakTenantUserStoreIT` (#79) |
 | `POST /admin/realms/{realm}/roles` stores the role's `attributes`; `GET /roles/{name}` and `GET /roles?briefRepresentation=false` return them | `KeycloakTenantRoleStoreIT` (ADR-0008) |
 | Deleting a realm role removes it from every user it was assigned to | `KeycloakTenantRoleStoreIT` (ADR-0008) |
+| A user-profile violation on `POST`/`PUT /users` (e.g. `<` in `firstName`) returns 400 with `{"field": "<attribute>", "errorMessage": …}` | `KeycloakTenantUserStoreIT` (ADR-0009) |
+| `PUT /users/{id}` with an email another user has returns 409 | `KeycloakTenantUserStoreIT` (ADR-0009) |

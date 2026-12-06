@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.tech.siose.identityprovider.tenant.TenantId;
 import io.tech.siose.identityprovider.tenant.TenantOnboardingService;
+import io.tech.siose.identityprovider.user.InvalidUserException;
 import io.tech.siose.identityprovider.user.TenantUser;
 import io.tech.siose.identityprovider.user.TenantUserService;
 import io.tech.siose.identityprovider.user.UserAlreadyExistsException;
@@ -205,5 +206,33 @@ class KeycloakTenantUserStoreIT {
         TenantUser otherGrace = userService.create(
                 OTHER_TENANT, new Username("grace"), "grace@acme.com", "Grace", "Hopper", "TempPass1!");
         assertThat(otherGrace.id()).isNotEqualTo(grace.id());
+    }
+
+    @Test
+    @DisplayName(
+            "Keycloak's user-profile rules reject a name with '<' as a 400 on that field, on create and update (ADR-0009)")
+    void userProfileViolationsBecomeFieldValidationErrors() {
+        assertThatThrownBy(() ->
+                        userService.create(TENANT, new Username("mallory"), null, "Mal<script>", null, "TempPass1!"))
+                .isInstanceOfSatisfying(
+                        InvalidUserException.class, ex -> assertThat(ex.field()).isEqualTo("firstName"));
+
+        TenantUser nina = userService.create(TENANT, new Username("nina"), null, "Nina", "Simone", "TempPass1!");
+        assertThatThrownBy(() -> userService.update(TENANT, nina.id(), null, null, "<b>Simone</b>", true))
+                .isInstanceOfSatisfying(
+                        InvalidUserException.class, ex -> assertThat(ex.field()).isEqualTo("lastName"));
+        assertThat(userService.get(TENANT, nina.id()).lastName()).isEqualTo("Simone");
+    }
+
+    @Test
+    @DisplayName("Changing an email to one another user has maps Keycloak 409 to UserAlreadyExistsException (ADR-0009)")
+    void updateToDuplicateEmailIsAConflict() {
+        userService.create(TENANT, new Username("olga"), "olga@acme.com", null, null, "TempPass1!");
+        TenantUser oscar =
+                userService.create(TENANT, new Username("oscar"), "oscar@acme.com", null, null, "TempPass1!");
+
+        assertThatThrownBy(() -> userService.update(TENANT, oscar.id(), "olga@acme.com", null, null, true))
+                .isInstanceOf(UserAlreadyExistsException.class);
+        assertThat(userService.get(TENANT, oscar.id()).email()).isEqualTo("oscar@acme.com");
     }
 }

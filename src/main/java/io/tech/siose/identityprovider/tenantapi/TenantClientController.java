@@ -113,7 +113,10 @@ class TenantClientController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    ClientResponse get(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+    ClientResponse get(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "Client identifier", schema = @Schema(pattern = ClientId.SLUG_REGEX)) @PathVariable
+                    String clientId) {
         return toClientResponse(clientService.get(tenant.id(), new ClientId(clientId)));
     }
 
@@ -129,7 +132,8 @@ class TenantClientController {
                             schema = @Schema(type = "string")))
     ClientResponse update(
             @AuthenticatedTenant Tenant tenant,
-            @PathVariable String clientId,
+            @Parameter(description = "Client identifier", schema = @Schema(pattern = ClientId.SLUG_REGEX)) @PathVariable
+                    String clientId,
             @Valid @RequestBody UpdateClientRequest request) {
         List<RedirectUri> redirectUris = parseRedirectUris(request.redirectUris());
         TenantClient updated = clientService.update(
@@ -153,7 +157,10 @@ class TenantClientController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    void delete(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+    void delete(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "Client identifier", schema = @Schema(pattern = ClientId.SLUG_REGEX)) @PathVariable
+                    String clientId) {
         ClientId id = new ClientId(clientId);
         clientService.delete(tenant.id(), id);
         log.info(
@@ -172,7 +179,10 @@ class TenantClientController {
                             required = true,
                             description = "Tenant identifier",
                             schema = @Schema(type = "string")))
-    ClientSecretResponse rotateSecret(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+    ClientSecretResponse rotateSecret(
+            @AuthenticatedTenant Tenant tenant,
+            @Parameter(description = "Client identifier", schema = @Schema(pattern = ClientId.SLUG_REGEX)) @PathVariable
+                    String clientId) {
         ClientSecret rotated = clientService.rotateSecret(tenant.id(), new ClientId(clientId));
         log.info(
                 "Rotated secret for OIDC client '{}' in tenant '{}'",

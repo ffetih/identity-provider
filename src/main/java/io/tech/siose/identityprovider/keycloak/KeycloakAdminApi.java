@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
@@ -21,6 +23,7 @@ import org.springframework.web.client.RestClient;
 class KeycloakAdminApi {
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakAdminApi.class);
+    private static final Pattern ERROR_FIELD = Pattern.compile("\"field\"\\s*:\\s*\"([^\"]+)\"");
 
     private final RestClient restClient;
 
@@ -31,7 +34,14 @@ class KeycloakAdminApi {
                 .mutate()
                 .requestInterceptor((request, body, execution) -> {
                     request.getHeaders().setBearerAuth(accessTokenSupplier.get());
-                    return execution.execute(request, body);
+                    try {
+                        return execution.execute(request, body);
+                    } catch (IOException ex) {
+                        // Connection refused, timeout, DNS: Keycloak gave no answer at all (503, ADR-0009).
+                        String operation =
+                                request.getMethod() + " " + request.getURI().getPath();
+                        throw new KeycloakUnavailableException(operation + " failed: Keycloak unreachable", ex);
+                    }
                 })
                 .defaultStatusHandler(
                         HttpStatusCode::isError,
@@ -44,10 +54,29 @@ class KeycloakAdminApi {
         this(restClient, () -> requireNotBlank(accessToken, "accessToken"));
     }
 
+    // 400 and 409 get their own types so stores can map them to domain errors (ADR-0009);
+    // everything else stays a generic KeycloakAdminException (502).
     private static void throwAdminError(String operation, ClientHttpResponse response) throws IOException {
         String body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
-        throw new KeycloakAdminException(
-                operation + " failed (HTTP " + response.getStatusCode().value() + "): " + body);
+        int status = response.getStatusCode().value();
+        String message = operation + " failed (HTTP " + status + "): " + body;
+        if (status == 400) {
+            throw new KeycloakBadRequestException(message, errorField(body));
+        }
+        if (status == 409) {
+            throw new KeycloakConflictException(message);
+        }
+        throw new KeycloakAdminException(message);
+    }
+
+    // Keycloak's error body for a user-profile violation looks like
+    // {"field":"firstName","errorMessage":"error-person-name-invalid-character",...}.
+    static String errorField(String body) {
+        if (body == null) {
+            return null;
+        }
+        Matcher matcher = ERROR_FIELD.matcher(body);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private static String requireNotBlank(String value, String name) {

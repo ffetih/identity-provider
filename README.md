@@ -38,7 +38,7 @@ flowchart LR
 ## Documentation
 
 - **Plan & Invariants:** [docs/plan.md](docs/plan.md)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md)
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
