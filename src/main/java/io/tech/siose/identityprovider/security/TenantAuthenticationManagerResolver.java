@@ -109,7 +109,7 @@ class TenantAuthenticationManagerResolver implements AuthenticationManagerResolv
         // Active tenants get ROLE_tenant_management; suspended tenants get ROLE_tenant_suspended so
         // AuthorizationFilter + ExceptionTranslationFilter return 403 tenant-suspended.
         String authority = tenant.status() == TenantStatus.ACTIVE ? ROLE_TENANT_MANAGEMENT : ROLE_TENANT_SUSPENDED;
-        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)));
+        return new TenantAuthentication(jwt, tenant, List.of(new SimpleGrantedAuthority(authority)));
     }
 
     static OAuth2TokenValidator<Jwt> tenantJwtValidator(

@@ -2,7 +2,6 @@ package io.tech.siose.identityprovider.security;
 
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -20,12 +19,19 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@EnableConfigurationProperties(OperatorSecurityProperties.class)
-class SecurityConfiguration {
+@EnableConfigurationProperties({OperatorSecurityProperties.class, TenantSecurityProperties.class})
+class SecurityConfiguration implements WebMvcConfigurer {
+
+    @Override
+    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(new AuthenticatedTenantArgumentResolver());
+    }
 
     @Bean
     ProblemDetailSecurityHandlers problemDetailSecurityHandlers(JsonMapper jsonMapper) {
@@ -91,10 +97,9 @@ class SecurityConfiguration {
 
     @Bean
     TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver(
-            TenantStore tenantStore,
-            @Value("${identity-provider.issuer-base-url}") String issuerBaseUrl,
-            @Value("${identity-provider.keycloak.base-url}") String keycloakBaseUrl) {
-        return new TenantAuthenticationManagerResolver(tenantStore, issuerBaseUrl, keycloakBaseUrl);
+            TenantStore tenantStore, TenantSecurityProperties properties) {
+        return new TenantAuthenticationManagerResolver(
+                tenantStore, properties.issuerBaseUrl(), properties.keycloak().baseUrl());
     }
 
     @Bean

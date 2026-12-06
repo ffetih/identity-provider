@@ -44,4 +44,27 @@ class OpenApiConfiguration {
                 .pathsToMatch("/v1/operator/**")
                 .build();
     }
+
+    @Bean
+    GroupedOpenApi tenantOpenApi() {
+        return GroupedOpenApi.builder()
+                .group("tenant")
+                .pathsToMatch("/v1/tenants/**")
+                .addOpenApiCustomizer(openApi -> {
+                    openApi.getInfo()
+                            .title("identity-provider Tenant API")
+                            .description("Multi-tenant B2B identity provider facade — Tenant Management Plane.");
+                    openApi.getComponents().getSecuritySchemes().clear();
+                    openApi.getComponents()
+                            .addSecuritySchemes(
+                                    "tenantBearer",
+                                    new SecurityScheme()
+                                            .type(SecurityScheme.Type.HTTP)
+                                            .scheme("bearer")
+                                            .bearerFormat("JWT")
+                                            .description("Tenant management client JWT."));
+                    openApi.setSecurity(List.of(new SecurityRequirement().addList("tenantBearer")));
+                })
+                .build();
+    }
 }

@@ -1,14 +1,15 @@
 package io.tech.siose.identityprovider.tenantapi;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.security.AuthenticatedTenant;
+import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.tenant.TenantQueryService;
-import io.tech.siose.identityprovider.tenant.TenantSummary;
 import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,13 +26,18 @@ class TenantConfigurationController {
     }
 
     @GetMapping("/configuration")
-    @Operation(operationId = "getTenantConfiguration")
-    TenantConfigurationResponse configuration(@PathVariable String tenantId) {
-        TenantSummary summary = queryService.get(new TenantId(tenantId));
+    @Operation(
+            operationId = "getTenantConfiguration",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier"))
+    TenantConfigurationResponse configuration(@AuthenticatedTenant Tenant tenant) {
+        String issuer = queryService.issuerFor(tenant.id());
         return new TenantConfigurationResponse(
-                summary.tenant().id().value(),
-                summary.issuer(),
-                summary.issuer() + "/.well-known/openid-configuration");
+                tenant.id().value(), issuer, issuer + "/.well-known/openid-configuration");
     }
 
     record TenantConfigurationResponse(String tenantId, String issuer, String discoveryUrl) {}
