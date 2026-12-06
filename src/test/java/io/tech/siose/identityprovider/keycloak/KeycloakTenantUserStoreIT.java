@@ -23,7 +23,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /**
  * Integration tests of {@link KeycloakTenantUserStore} and {@link TenantUserService} against real
  * Keycloak 26.8.2, proving user CRUD, search, that service-account users are invisible to every
- * operation (I7), duplicate 409 handling, and temporary password enforcement
+ * operation (I7), cross-tenant isolation of user IDs and usernames, update semantics for omitted
+ * fields (ADR-0007), duplicate 409 handling, and temporary password enforcement
  * ({@code UPDATE_PASSWORD} on both create and reset, plan §4.4).
  */
 @Testcontainers
@@ -33,6 +34,7 @@ class KeycloakTenantUserStoreIT {
     private static final String SERVICE_ACCOUNT_CLIENT_ID = "identity-provider-admin";
     private static final String SERVICE_ACCOUNT_SECRET = "user-store-it-service-account-secret";
     private static final TenantId TENANT = new TenantId("acme");
+    private static final TenantId OTHER_TENANT = new TenantId("globex");
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
@@ -62,7 +64,9 @@ class KeycloakTenantUserStoreIT {
                         .accessToken());
 
         KeycloakTenantStore tenantStore = new KeycloakTenantStore(serviceAccountAdmin);
-        new TenantOnboardingService(tenantStore, baseUrl).onboard(TENANT, "Acme Corp");
+        TenantOnboardingService onboarding = new TenantOnboardingService(tenantStore, baseUrl);
+        onboarding.onboard(TENANT, "Acme Corp");
+        onboarding.onboard(OTHER_TENANT, "Globex Inc");
 
         adminApi = serviceAccountAdmin;
         userService = new TenantUserService(new KeycloakTenantUserStore(serviceAccountAdmin));
@@ -84,11 +88,13 @@ class KeycloakTenantUserStoreIT {
 
         userService.create(TENANT, new Username("bob"), "bob@acme.com", "Bob", "Jones", "TempPass1!");
 
-        // List excludes service-account users (e.g. service-account-tenant-management) and sorts by username
+        // List excludes service-account users (e.g. service-account-tenant-management) and sorts by username.
+        // Other tests share the realm and JUnit's method order is not fixed, so check order, not the exact set.
         List<TenantUser> all = userService.list(TENANT, null);
         assertThat(all)
                 .extracting(u -> u.username().value())
-                .containsExactly("alice", "bob")
+                .contains("alice", "bob")
+                .isSorted()
                 .doesNotContain("service-account-tenant-management");
 
         // Search filters results
@@ -161,5 +167,43 @@ class KeycloakTenantUserStoreIT {
         assertThatThrownBy(() -> userService.get(TENANT, missing)).isInstanceOf(UserNotFoundException.class);
         assertThatThrownBy(() -> userService.update(TENANT, missing, null, null, null, true))
                 .isInstanceOf(UserNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("An update with null profile fields keeps their current values (ADR-0007)")
+    void updateWithNullProfileFieldsKeepsCurrentValues() {
+        TenantUser henry =
+                userService.create(TENANT, new Username("henry"), "henry@acme.com", "Henry", "Ford", "TempPass1!");
+
+        TenantUser updated = userService.update(TENANT, henry.id(), null, null, null, false);
+
+        assertThat(updated.email()).isEqualTo("henry@acme.com");
+        assertThat(updated.firstName()).isEqualTo("Henry");
+        assertThat(updated.lastName()).isEqualTo("Ford");
+        assertThat(updated.enabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("A user ID from another tenant is not found there, and usernames and emails are per tenant (I5)")
+    void userIdsAndUsernamesAreIsolatedPerTenant() {
+        TenantUser grace =
+                userService.create(TENANT, new Username("grace"), "grace@acme.com", "Grace", "Hopper", "TempPass1!");
+
+        assertThatThrownBy(() -> userService.get(OTHER_TENANT, grace.id())).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.update(OTHER_TENANT, grace.id(), null, null, null, false))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.setTemporaryPassword(OTHER_TENANT, grace.id(), "TempPass2!"))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> userService.delete(OTHER_TENANT, grace.id()))
+                .isInstanceOf(UserNotFoundException.class);
+        assertThat(userService.list(OTHER_TENANT, "grace")).isEmpty();
+
+        // Untouched in its own tenant
+        assertThat(userService.get(TENANT, grace.id()).enabled()).isTrue();
+
+        // The same username and email are free in another tenant, with a different ID
+        TenantUser otherGrace = userService.create(
+                OTHER_TENANT, new Username("grace"), "grace@acme.com", "Grace", "Hopper", "TempPass1!");
+        assertThat(otherGrace.id()).isNotEqualTo(grace.id());
     }
 }

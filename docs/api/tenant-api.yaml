@@ -166,6 +166,157 @@ paths:
           description: OK
       tags:
       - Configuration
+  /v1/tenants/{tenantId}/users:
+    get:
+      operationId: listTenantUsers
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - description: "Matches username, email, first name or last name"
+        in: query
+        name: search
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+          description: OK
+      tags:
+      - Users
+    post:
+      operationId: createTenantUser
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+          description: Created
+      tags:
+      - Users
+  /v1/tenants/{tenantId}/users/{userId}:
+    delete:
+      operationId: deleteTenantUser
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Users
+    get:
+      operationId: getTenantUser
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+          description: OK
+      tags:
+      - Users
+    put:
+      description: Updates the profile and the enabled flag. Omitted or blank profile
+        fields keep their current value (ADR-0007).
+      operationId: updateTenantUser
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+          description: OK
+      tags:
+      - Users
+  /v1/tenants/{tenantId}/users/{userId}/password:
+    put:
+      description: Sets a temporary password; the user must change it at the next
+        sign-in (plan §4.4).
+      operationId: setTenantUserTemporaryPassword
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetTemporaryPasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Users
 components:
   schemas:
     ClientListResponse:
@@ -224,6 +375,31 @@ components:
       - clientId
       - displayName
       - type
+    CreateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        firstName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        lastName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        temporaryPassword:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          minLength: 1
+      required:
+      - temporaryPassword
+      - username
     CreatedClientResponse:
       type: object
       properties:
@@ -245,6 +421,14 @@ components:
           - WEB_CONFIDENTIAL
           - PUBLIC_PKCE
           - SERVICE_M2M
+    SetTemporaryPasswordRequest:
+      type: object
+      properties:
+        temporaryPassword:
+          type: string
+          minLength: 1
+      required:
+      - temporaryPassword
     TenantConfigurationResponse:
       type: object
       properties:
@@ -269,6 +453,50 @@ components:
       required:
       - displayName
       - enabled
+    UpdateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        enabled:
+          type: boolean
+        firstName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        lastName:
+          type: string
+          maxLength: 255
+          minLength: 0
+      required:
+      - enabled
+    UserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserResponse"
+    UserResponse:
+      type: object
+      properties:
+        email:
+          type: string
+        enabled:
+          type: boolean
+        firstName:
+          type: string
+        id:
+          type: string
+        lastName:
+          type: string
+        passwordChangeRequired:
+          type: boolean
+        username:
+          type: string
   securitySchemes:
     tenantBearer:
       bearerFormat: JWT
