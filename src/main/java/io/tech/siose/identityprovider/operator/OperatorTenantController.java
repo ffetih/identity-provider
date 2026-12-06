@@ -1,5 +1,7 @@
 package io.tech.siose.identityprovider.operator;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.OnboardingResult;
 import io.tech.siose.identityprovider.tenant.Tenant;
@@ -17,6 +19,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,8 +28,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Tenants")
 @RestController
 @RequestMapping("/v1/operator/tenants")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -48,6 +53,8 @@ class OperatorTenantController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(operationId = "onboardTenant")
     ResponseEntity<OnboardTenantResponse> onboard(
             @Valid @RequestBody OnboardTenantRequest request, @AuthenticationPrincipal Jwt jwt) {
         OnboardingResult result = onboardingService.onboard(new TenantId(request.tenantId()), request.displayName());
@@ -73,6 +80,7 @@ class OperatorTenantController {
     }
 
     @GetMapping
+    @Operation(operationId = "listTenants")
     TenantListResponse list() {
         List<TenantResponse> tenants = queryService.list().stream()
                 .map(OperatorTenantController::toTenantResponse)
@@ -81,11 +89,13 @@ class OperatorTenantController {
     }
 
     @GetMapping("/{tenantId}")
+    @Operation(operationId = "getTenant")
     TenantResponse get(@PathVariable String tenantId) {
         return toTenantResponse(queryService.get(new TenantId(tenantId)));
     }
 
     @PostMapping("/{tenantId}/suspend")
+    @Operation(operationId = "suspendTenant")
     TenantResponse suspend(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
         TenantSummary summary = lifecycleService.suspend(new TenantId(tenantId));
         log.info(
@@ -96,6 +106,7 @@ class OperatorTenantController {
     }
 
     @PostMapping("/{tenantId}/activate")
+    @Operation(operationId = "activateTenant")
     TenantResponse activate(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
         TenantSummary summary = lifecycleService.activate(new TenantId(tenantId));
         log.info(
@@ -106,6 +117,7 @@ class OperatorTenantController {
     }
 
     @PostMapping("/{tenantId}/credentials/rotate")
+    @Operation(operationId = "rotateTenantCredentials")
     ManagementClientDto rotateCredentials(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
         TenantId id = new TenantId(tenantId);
         ManagementCredential credential = lifecycleService.rotateCredentials(id);
