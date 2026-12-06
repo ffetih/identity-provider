@@ -10,7 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -52,6 +54,36 @@ class ProblemDetailSecurityHandlers {
             bearerAccessDeniedHandler.handle(request, response, accessDeniedException);
             writeProblem(
                     request, response, HttpStatus.FORBIDDEN, ProblemTypes.FORBIDDEN, "Forbidden", "Access is denied.");
+        };
+    }
+
+    AccessDeniedHandler tenantAccessDeniedHandler() {
+        return (HttpServletRequest request,
+                HttpServletResponse response,
+                AccessDeniedException accessDeniedException) -> {
+            bearerAccessDeniedHandler.handle(request, response, accessDeniedException);
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            boolean suspended = authentication != null
+                    && authentication.getAuthorities().stream()
+                            .anyMatch(a ->
+                                    TenantAuthenticationManagerResolver.ROLE_TENANT_SUSPENDED.equals(a.getAuthority()));
+            if (suspended) {
+                writeProblem(
+                        request,
+                        response,
+                        HttpStatus.FORBIDDEN,
+                        ProblemTypes.TENANT_SUSPENDED,
+                        "Tenant Suspended",
+                        "Tenant is suspended.");
+            } else {
+                writeProblem(
+                        request,
+                        response,
+                        HttpStatus.FORBIDDEN,
+                        ProblemTypes.FORBIDDEN,
+                        "Forbidden",
+                        "Access is denied.");
+            }
         };
     }
 

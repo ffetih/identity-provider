@@ -1,5 +1,9 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import io.tech.siose.identityprovider.tenant.OnboardingResult;
+import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.tenant.TenantOnboardingService;
+import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -114,4 +118,90 @@ public final class KeycloakTestSetup {
             String tenantToken,
             String platformTokenWithoutAudience,
             String platformTokenWithoutRole) {}
+
+    public static TenantTestTokens setupTenantSecurityTokens(String baseUrl, String serviceAccountSecret) {
+        RestClient restClient = RestClient.create(baseUrl);
+        MasterTokenClient masterTokenClient = new MasterTokenClient(restClient);
+
+        String bootstrapToken = masterTokenClient
+                .passwordToken(KeycloakContainers.BOOTSTRAP_USERNAME, KeycloakContainers.BOOTSTRAP_PASSWORD)
+                .accessToken();
+        KeycloakAdminApi bootstrapAdmin = new KeycloakAdminApi(restClient, bootstrapToken);
+
+        // Set up an operator client in platform before bootstrap deletes the bootstrap admin
+        bootstrapAdmin.ensureRealm(KeycloakBootstrap.PLATFORM_REALM);
+        bootstrapAdmin.ensureRealmRole(KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_ROLE);
+        bootstrapAdmin.ensureServiceAccountClient(
+                KeycloakBootstrap.PLATFORM_REALM, "it-operator-valid", "it-operator-valid-secret");
+        bootstrapAdmin.ensureServiceAccountRealmRole(
+                KeycloakBootstrap.PLATFORM_REALM, "it-operator-valid", KeycloakBootstrap.OPERATOR_ROLE);
+        bootstrapAdmin.ensureAudienceMapper(
+                KeycloakBootstrap.PLATFORM_REALM,
+                "it-operator-valid",
+                KeycloakBootstrap.OPERATOR_API_AUDIENCE_MAPPER,
+                KeycloakBootstrap.OPERATOR_API_AUDIENCE);
+
+        // Run real bootstrap with the same service-account secret the facade uses
+        new KeycloakBootstrap(restClient)
+                .run(new BootstrapCredentials(
+                        KeycloakContainers.BOOTSTRAP_USERNAME,
+                        KeycloakContainers.BOOTSTRAP_PASSWORD,
+                        serviceAccountSecret,
+                        "platform-operator",
+                        "TempOperatorPass1!"));
+
+        String masterToken = masterTokenClient
+                .clientCredentialsToken(KeycloakBootstrap.SERVICE_ACCOUNT_CLIENT_ID, serviceAccountSecret)
+                .accessToken();
+        KeycloakAdminApi serviceAccountAdmin = new KeycloakAdminApi(restClient, masterToken);
+        KeycloakTenantStore store = new KeycloakTenantStore(serviceAccountAdmin);
+
+        // Onboard tenant-a and tenant-b using the real KeycloakTenantStore
+        TenantOnboardingService onboarding = new TenantOnboardingService(store, baseUrl);
+        OnboardingResult tenantA = onboarding.onboard(new TenantId("tenant-a"), "Tenant A");
+        OnboardingResult tenantB = onboarding.onboard(new TenantId("tenant-b"), "Tenant B");
+
+        // Create a PROVISIONING tenant (disabled, activation gate closed)
+        store.createProvisioning(new TenantId("tenant-prov"), "Tenant Prov", Instant.now());
+
+        // Same-tenant client WITHOUT tenant-api audience (simulates a non-management / end-user app token)
+        serviceAccountAdmin.ensureServiceAccountClient("tenant-a", "tenant-a-other-app", "other-app-secret");
+        String tenantATokenWithoutAudience =
+                clientCredentialsToken(restClient, "tenant-a", "tenant-a-other-app", "other-app-secret");
+
+        // Same-tenant client WITH tenant-api audience but wrong azp (proves azp=tenant-management defense in depth)
+        serviceAccountAdmin.ensureServiceAccountClient("tenant-a", "tenant-a-spoof-azp", "spoof-azp-secret");
+        serviceAccountAdmin.ensureAudienceMapper(
+                "tenant-a",
+                "tenant-a-spoof-azp",
+                KeycloakTenantStore.AUDIENCE_MAPPER_NAME,
+                KeycloakTenantStore.TENANT_API_AUDIENCE);
+        String tenantATokenWrongAzp =
+                clientCredentialsToken(restClient, "tenant-a", "tenant-a-spoof-azp", "spoof-azp-secret");
+
+        return new TenantTestTokens(
+                clientCredentialsToken(
+                        restClient,
+                        "tenant-a",
+                        KeycloakTenantStore.MANAGEMENT_CLIENT_ID,
+                        tenantA.credential().clientSecret()),
+                clientCredentialsToken(
+                        restClient,
+                        "tenant-b",
+                        KeycloakTenantStore.MANAGEMENT_CLIENT_ID,
+                        tenantB.credential().clientSecret()),
+                tenantATokenWithoutAudience,
+                tenantATokenWrongAzp,
+                clientCredentialsToken(
+                        restClient, KeycloakBootstrap.PLATFORM_REALM, "it-operator-valid", "it-operator-valid-secret"),
+                masterToken);
+    }
+
+    public record TenantTestTokens(
+            String tenantAManagementToken,
+            String tenantBManagementToken,
+            String tenantATokenWithoutAudience,
+            String tenantATokenWrongAzp,
+            String operatorToken,
+            String masterToken) {}
 }

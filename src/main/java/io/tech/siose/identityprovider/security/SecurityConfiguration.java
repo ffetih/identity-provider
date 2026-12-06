@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.security;
 
+import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -18,12 +19,19 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@EnableConfigurationProperties(OperatorSecurityProperties.class)
-class SecurityConfiguration {
+@EnableConfigurationProperties({OperatorSecurityProperties.class, TenantSecurityProperties.class})
+class SecurityConfiguration implements WebMvcConfigurer {
+
+    @Override
+    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(new AuthenticatedTenantArgumentResolver());
+    }
 
     @Bean
     ProblemDetailSecurityHandlers problemDetailSecurityHandlers(JsonMapper jsonMapper) {
@@ -54,6 +62,26 @@ class SecurityConfiguration {
 
     @Bean
     @Order(2)
+    SecurityFilterChain tenantSecurityFilterChain(
+            HttpSecurity http,
+            TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver,
+            ProblemDetailSecurityHandlers errorHandlers)
+            throws Exception {
+        return http.securityMatcher("/v1/tenants/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                        .accessDeniedHandler(errorHandlers.tenantAccessDeniedHandler()))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("tenant_management"))
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                                .accessDeniedHandler(errorHandlers.tenantAccessDeniedHandler())
+                                .authenticationManagerResolver(tenantAuthenticationManagerResolver))
+                .build();
+    }
+
+    @Bean
+    @Order(3)
     SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandlers errorHandlers)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
@@ -65,6 +93,13 @@ class SecurityConfiguration {
                         .anyRequest()
                         .denyAll())
                 .build();
+    }
+
+    @Bean
+    TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver(
+            TenantStore tenantStore, TenantSecurityProperties properties) {
+        return new TenantAuthenticationManagerResolver(
+                tenantStore, properties.issuerBaseUrl(), properties.keycloak().baseUrl());
     }
 
     @Bean

@@ -18,3 +18,5 @@ Keycloak's behaviour changed.
 | Wrong client secret on `client_credentials` returns 401 `unauthorized_client` (RFC 6749 specifies `invalid_client`) | `KeycloakTenantStoreIT` (#45) |
 | Token request against a disabled realm returns 403 `access_denied` (`Realm not enabled`) | `KeycloakTenantStoreIT` (#45) |
 | Device authorization request against a disabled realm returns 400 Bad Request (HTML error page) | `KeycloakTenantStoreIT` (#56) |
+| `client_credentials` access tokens carry `typ: "Bearer"` and `azp: "<clientId>"` | `KeycloakTenantStoreIT` (#70) |
+| A disabled realm (`enabled=false`) still serves its JWKS endpoint (`/protocol/openid-connect/certs`) | `KeycloakTenantStoreIT` (#70) |

@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  description: Multi-tenant B2B identity provider facade — Tenant Management Plane.
+  title: identity-provider Tenant API
+  version: v1
+servers:
+- url: /
+security:
+- tenantBearer: []
+paths:
+  /v1/tenants/{tenantId}/configuration:
+    get:
+      operationId: getTenantConfiguration
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantConfigurationResponse"
+          description: OK
+      tags:
+      - Configuration
+components:
+  schemas:
+    TenantConfigurationResponse:
+      type: object
+      properties:
+        discoveryUrl:
+          type: string
+        issuer:
+          type: string
+        tenantId:
+          type: string
+  securitySchemes:
+    tenantBearer:
+      bearerFormat: JWT
+      description: Tenant management client JWT.
+      scheme: bearer
+      type: http

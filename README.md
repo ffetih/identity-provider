@@ -42,7 +42,7 @@ flowchart LR
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
-- **API Contract:** [docs/api/operator-api.yaml](docs/api/operator-api.yaml)
+- **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 
 ## Run locally
 

@@ -26,4 +26,9 @@ public class TenantQueryService {
                 .map(tenant -> new TenantSummary(tenant, issuerUrl.forTenant(tenant.id())))
                 .toList();
     }
+
+    public String issuerFor(TenantId id) {
+        Objects.requireNonNull(id, "id must not be null");
+        return issuerUrl.forTenant(id);
+    }
 }
