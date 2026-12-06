@@ -1,0 +1,224 @@
+package io.tech.siose.identityprovider.tenantapi;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.client.ClientId;
+import io.tech.siose.identityprovider.client.ClientSecret;
+import io.tech.siose.identityprovider.client.CreatedTenantClient;
+import io.tech.siose.identityprovider.client.RedirectUri;
+import io.tech.siose.identityprovider.client.TenantClient;
+import io.tech.siose.identityprovider.client.TenantClientService;
+import io.tech.siose.identityprovider.client.TenantClientType;
+import io.tech.siose.identityprovider.security.AuthenticatedTenant;
+import io.tech.siose.identityprovider.tenant.Tenant;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.net.URI;
+import java.util.List;
+import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Clients")
+@RestController
+@RequestMapping("/v1/tenants/{tenantId}/clients")
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+class TenantClientController {
+
+    private static final Logger log = LoggerFactory.getLogger(TenantClientController.class);
+
+    private final TenantClientService clientService;
+
+    TenantClientController(TenantClientService clientService) {
+        this.clientService = Objects.requireNonNull(clientService, "clientService must not be null");
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(
+            operationId = "createTenantClient",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    ResponseEntity<CreatedClientResponse> create(
+            @AuthenticatedTenant Tenant tenant, @Valid @RequestBody CreateClientRequest request) {
+        List<RedirectUri> redirectUris = parseRedirectUris(request.redirectUris());
+        CreatedTenantClient created = clientService.create(
+                tenant.id(), new ClientId(request.clientId()), request.displayName(), request.type(), redirectUris);
+
+        TenantClient client = created.client();
+        log.info(
+                "Created OIDC client '{}' (type={}) in tenant '{}'",
+                client.clientId().value(),
+                client.type(),
+                tenant.id().value());
+
+        CreatedClientResponse body = new CreatedClientResponse(
+                client.clientId().value(),
+                client.displayName(),
+                client.type(),
+                client.enabled(),
+                client.redirectUris().stream().map(RedirectUri::value).toList(),
+                created.clientSecret());
+        URI location = URI.create("/v1/tenants/" + tenant.id().value() + "/clients/"
+                + client.clientId().value());
+        return ResponseEntity.created(location).body(body);
+    }
+
+    @GetMapping
+    @Operation(
+            operationId = "listTenantClients",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    ClientListResponse list(@AuthenticatedTenant Tenant tenant) {
+        List<ClientResponse> clients = clientService.list(tenant.id()).stream()
+                .map(TenantClientController::toClientResponse)
+                .toList();
+        return new ClientListResponse(clients);
+    }
+
+    @GetMapping("/{clientId}")
+    @Operation(
+            operationId = "getTenantClient",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    ClientResponse get(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+        return toClientResponse(clientService.get(tenant.id(), new ClientId(clientId)));
+    }
+
+    @PutMapping("/{clientId}")
+    @Operation(
+            operationId = "updateTenantClient",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    ClientResponse update(
+            @AuthenticatedTenant Tenant tenant,
+            @PathVariable String clientId,
+            @Valid @RequestBody UpdateClientRequest request) {
+        List<RedirectUri> redirectUris = parseRedirectUris(request.redirectUris());
+        TenantClient updated = clientService.update(
+                tenant.id(), new ClientId(clientId), request.displayName(), request.enabled(), redirectUris);
+        log.info(
+                "Updated OIDC client '{}' (enabled={}) in tenant '{}'",
+                updated.clientId().value(),
+                updated.enabled(),
+                tenant.id().value());
+        return toClientResponse(updated);
+    }
+
+    @DeleteMapping("/{clientId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(
+            operationId = "deleteTenantClient",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    void delete(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+        ClientId id = new ClientId(clientId);
+        clientService.delete(tenant.id(), id);
+        log.info(
+                "Deleted OIDC client '{}' in tenant '{}'",
+                id.value(),
+                tenant.id().value());
+    }
+
+    @PostMapping("/{clientId}/credentials/rotate")
+    @Operation(
+            operationId = "rotateTenantClientSecret",
+            parameters =
+                    @Parameter(
+                            name = "tenantId",
+                            in = ParameterIn.PATH,
+                            required = true,
+                            description = "Tenant identifier",
+                            schema = @Schema(type = "string")))
+    ClientSecretResponse rotateSecret(@AuthenticatedTenant Tenant tenant, @PathVariable String clientId) {
+        ClientSecret rotated = clientService.rotateSecret(tenant.id(), new ClientId(clientId));
+        log.info(
+                "Rotated secret for OIDC client '{}' in tenant '{}'",
+                rotated.clientId().value(),
+                tenant.id().value());
+        return new ClientSecretResponse(rotated.clientId().value(), rotated.clientSecret());
+    }
+
+    private static List<RedirectUri> parseRedirectUris(List<String> raw) {
+        if (raw == null) {
+            return List.of();
+        }
+        return raw.stream().map(RedirectUri::new).toList();
+    }
+
+    private static ClientResponse toClientResponse(TenantClient client) {
+        return new ClientResponse(
+                client.clientId().value(),
+                client.displayName(),
+                client.type(),
+                client.enabled(),
+                client.redirectUris().stream().map(RedirectUri::value).toList());
+    }
+
+    record CreateClientRequest(
+            @NotBlank(message = "must not be blank") String clientId,
+            @NotBlank(message = "must not be blank") String displayName,
+            @NotNull(message = "must not be null") TenantClientType type,
+            List<String> redirectUris) {}
+
+    record UpdateClientRequest(
+            @NotBlank(message = "must not be blank") String displayName, boolean enabled, List<String> redirectUris) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record CreatedClientResponse(
+            String clientId,
+            String displayName,
+            TenantClientType type,
+            boolean enabled,
+            List<String> redirectUris,
+            String clientSecret) {}
+
+    record ClientResponse(
+            String clientId, String displayName, TenantClientType type, boolean enabled, List<String> redirectUris) {}
+
+    record ClientListResponse(List<ClientResponse> clients) {}
+
+    record ClientSecretResponse(String clientId, String clientSecret) {}
+}

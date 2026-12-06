@@ -159,6 +159,11 @@ Wiring is proven only by integration tests with real tokens.
 | I7, I11 | `KeycloakTenantClientStoreIT#hidesBuiltInsAndProtectsTenantManagementClient` | Hides `tenant-management` and Keycloak built-ins (`realm-management`, `admin-cli`, `account`) and refuses all writes/reads to `tenant-management` | (expected) removing `ATTR_MANAGED` filter in `KeycloakTenantClientStore` |
 | I8 | `KeycloakTenantClientStoreIT#allClientTypesEnforceI8AndPublicPkceEnforcesS256` | All 3 client types forbid password grant (`unauthorized_client`) and implicit flow; `PUBLIC_PKCE` enforces `S256` | (expected) setting `directAccessGrantsEnabled=true` in `KeycloakTenantClientStore#buildPayload` |
 | Plan §5.2 (409) | `KeycloakTenantClientStoreIT#builtInClientIdCollisionReturns409Not502` | Creating a client colliding with a Keycloak built-in ID maps 409 to `ClientAlreadyExistsException` instead of 502 | (expected) letting `POST /clients` 409 fall through to `KeycloakAdminException` |
+| Plan §5.2, I10, I11 | `TenantClientControllerTest#fullCrudWithNoStoreAndSecretProtection` | Full `/clients` CRUD with `Cache-Control: no-store`, one-time secrets never logged, and no engine terms | (expected) logging `created.clientSecret()` in `TenantClientController#create` |
+| Plan §5.2 (PKCE) | `TenantClientControllerTest#publicPkceHasNoSecretAndRefusesRotation` | `PUBLIC_PKCE` omits `clientSecret` and returns 409 `public-client-secret` on rotate | (expected) removing `handlePublicClientSecret` in `ApiExceptionHandler` |
+| I7 (HTTP 403) | `TenantClientControllerTest#refusesEveryOperationOnTenantManagementWith403` | Every operation on `tenant-management` returns 403 `protected-client` | (expected) removing `handleProtectedClient` in `ApiExceptionHandler` |
+| Plan §4.4, §5.2 (errors) | `TenantClientControllerTest#maps400And404And409ProblemDetails` | Maps invalid redirect URI/client ID to 400, missing client to 404, and duplicate client to 409 | (expected) removing `handleInvalidRedirectUri` in `ApiExceptionHandler` |
+| ADR-0006, I5 | `TenantClientControllerTest#enforcesAuthenticationAndTenantPathBinding` | `/v1/tenants/{id}/clients` requires auth (401) and rejects mismatched tenant path (403) | (expected) removing `@AuthenticatedTenant` from `TenantClientController#list` |
 
 ## Not yet covered
 

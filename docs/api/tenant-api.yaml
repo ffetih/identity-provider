@@ -8,6 +8,145 @@ servers:
 security:
 - tenantBearer: []
 paths:
+  /v1/tenants/{tenantId}/clients:
+    get:
+      operationId: listTenantClients
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientListResponse"
+          description: OK
+      tags:
+      - Clients
+    post:
+      operationId: createTenantClient
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClientRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedClientResponse"
+          description: Created
+      tags:
+      - Clients
+  /v1/tenants/{tenantId}/clients/{clientId}:
+    delete:
+      operationId: deleteTenantClient
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: clientId
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - Clients
+    get:
+      operationId: getTenantClient
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: clientId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+          description: OK
+      tags:
+      - Clients
+    put:
+      operationId: updateTenantClient
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: clientId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClientRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+          description: OK
+      tags:
+      - Clients
+  /v1/tenants/{tenantId}/clients/{clientId}/credentials/rotate:
+    post:
+      operationId: rotateTenantClientSecret
+      parameters:
+      - description: Tenant identifier
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: clientId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientSecretResponse"
+          description: OK
+      tags:
+      - Clients
   /v1/tenants/{tenantId}/configuration:
     get:
       operationId: getTenantConfiguration
@@ -29,6 +168,83 @@ paths:
       - Configuration
 components:
   schemas:
+    ClientListResponse:
+      type: object
+      properties:
+        clients:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientResponse"
+    ClientResponse:
+      type: object
+      properties:
+        clientId:
+          type: string
+        displayName:
+          type: string
+        enabled:
+          type: boolean
+        redirectUris:
+          type: array
+          items:
+            type: string
+        type:
+          type: string
+          enum:
+          - WEB_CONFIDENTIAL
+          - PUBLIC_PKCE
+          - SERVICE_M2M
+    ClientSecretResponse:
+      type: object
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+    CreateClientRequest:
+      type: object
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        redirectUris:
+          type: array
+          items:
+            type: string
+        type:
+          type: string
+          enum:
+          - WEB_CONFIDENTIAL
+          - PUBLIC_PKCE
+          - SERVICE_M2M
+      required:
+      - clientId
+      - displayName
+      - type
+    CreatedClientResponse:
+      type: object
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+        displayName:
+          type: string
+        enabled:
+          type: boolean
+        redirectUris:
+          type: array
+          items:
+            type: string
+        type:
+          type: string
+          enum:
+          - WEB_CONFIDENTIAL
+          - PUBLIC_PKCE
+          - SERVICE_M2M
     TenantConfigurationResponse:
       type: object
       properties:
@@ -38,6 +254,20 @@ components:
           type: string
         tenantId:
           type: string
+    UpdateClientRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+        enabled:
+          type: boolean
+        redirectUris:
+          type: array
+          items:
+            type: string
+      required:
+      - displayName
   securitySchemes:
     tenantBearer:
       bearerFormat: JWT
