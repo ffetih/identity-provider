@@ -222,6 +222,10 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0009 (auth) | `IdentityBackendUnavailableSecurityTest#tenantJwksFailureAnswers503` | Tenant API: unreachable signing keys answer 503 | (expected) not wrapping tenant decoders in `BackendAwareJwtDecoder` |
 | ADR-0009 (auth) | `IdentityBackendUnavailableSecurityTest#operatorJwksFailureAnswers503` | Operator API: unreachable signing keys answer 503 | (expected) not wrapping `operatorJwtDecoder` in `BackendAwareJwtDecoder` |
 | ADR-0009 (auth) | `IdentityBackendUnavailableSecurityTest#missingTokenIsStill401` | A missing token is still 401 with a `WWW-Authenticate` challenge | (expected) answering every authentication failure with 503 |
+| ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#addsSharedComponents` | The specs get one `Problem` schema and seven shared error responses; 503 documents `Retry-After` | (expected) dropping the `Retry-After` header in `OpenApiErrorResponses#apply` |
+| ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#addsOperationSpecificErrors` | Each operation gets 401, 403, 503, its own errors, and 502 unless it never calls the engine | (expected) adding 502 to `getTenantConfiguration` |
+| ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#undocumentedOperationFailsFast` | An operation missing from the error table fails spec generation | (expected) skipping operations without an entry |
+| ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#tableMatchesCommittedSpecs` | The error table lists exactly the operations of the committed specs | (expected) leaving a removed operation in `ERRORS_BY_OPERATION` |
 
 ## Not yet covered
 

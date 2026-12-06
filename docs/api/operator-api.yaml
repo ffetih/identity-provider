@@ -18,6 +18,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/TenantListResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
     post:
@@ -35,6 +43,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/OnboardTenantResponse"
           description: Created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
   /v1/operator/tenants/{tenantId}:
@@ -53,6 +73,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
   /v1/operator/tenants/{tenantId}/activate:
@@ -71,6 +103,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
   /v1/operator/tenants/{tenantId}/credentials/rotate:
@@ -89,6 +135,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/ManagementClientDto"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
   /v1/operator/tenants/{tenantId}/suspend:
@@ -107,6 +167,20 @@ paths:
               schema:
                 $ref: "#/components/schemas/TenantResponse"
           description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Tenants
   /v1/operator/whoami:
@@ -119,9 +193,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/WhoAmIResponse"
           description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
       tags:
       - Operator
 components:
+  responses:
+    BadGateway:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The identity engine answered with an error (`identity-backend-error`)
+    BadRequest:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "Invalid request (`validation-failed`), with the failing fields"
+    Conflict:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "Conflicts with the current state, for example it already exists"
+    Forbidden:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The caller is not an operator
+    NotFound:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The resource does not exist
+    ServiceUnavailable:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The identity engine is unreachable (`identity-backend-unavailable`);
+        retry later
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+    Unauthorized:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: Missing or invalid bearer token
   schemas:
     ManagementClientDto:
       type: object
@@ -158,6 +287,37 @@ components:
           type: string
         tenantId:
           type: string
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      properties:
+        correlationId:
+          type: string
+          description: Present on 5xx; quote it in support requests
+        detail:
+          type: string
+        errors:
+          type: array
+          description: Present on 400
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        instance:
+          type: string
+          format: uri
+        status:
+          type: integer
+          format: int32
+        title:
+          type: string
+        type:
+          type: string
+          format: uri
+          description: urn:problem:identity-provider:<code>
     TenantListResponse:
       type: object
       properties:

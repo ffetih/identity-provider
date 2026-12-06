@@ -102,6 +102,10 @@ not answer at all; the same request will probably work once it is back, and
 - The mapping is pinned without a container: `KeycloakAdminApiErrorMappingTest`
   (mock server and a dead port), `KeycloakAdminTokenSupplierTest`, and
   `IdentityBackendUnavailableSecurityTest` (dead port, both API planes).
+- The OpenAPI specs document these answers on every operation, from one
+  explicit table in `OpenApiErrorResponses`. An operation missing from the
+  table fails spec generation, so a new endpoint can't ship undocumented
+  errors.
 
 **Bad / costs:**
 
