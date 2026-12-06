@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.keycloak;
 
 import io.tech.siose.identityprovider.client.TenantClientStore;
+import io.tech.siose.identityprovider.role.TenantRoleStore;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import io.tech.siose.identityprovider.user.TenantUserStore;
 import java.time.Duration;
@@ -72,5 +73,10 @@ class KeycloakAdminConfiguration {
     @Bean
     TenantUserStore tenantUserStore(KeycloakAdminApi keycloakAdminApi) {
         return new KeycloakTenantUserStore(keycloakAdminApi);
+    }
+
+    @Bean
+    TenantRoleStore tenantRoleStore(KeycloakAdminApi keycloakAdminApi) {
+        return new KeycloakTenantRoleStore(keycloakAdminApi);
     }
 }

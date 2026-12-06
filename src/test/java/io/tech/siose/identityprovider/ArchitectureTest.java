@@ -36,11 +36,11 @@ class ArchitectureTest {
 
     @Test
     @DisplayName(
-            "Domain packages (tenant, client, user) do not depend on web, security, adapter, or bootstrap packages")
+            "Domain packages (tenant, client, user, role) do not depend on web, security, adapter, or bootstrap packages")
     void domainPackagesDoNotDependOnOuterPackages() {
         noClasses()
                 .that()
-                .resideInAnyPackage(ROOT + ".tenant..", ROOT + ".client..", ROOT + ".user..")
+                .resideInAnyPackage(ROOT + ".tenant..", ROOT + ".client..", ROOT + ".user..", ROOT + ".role..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
@@ -67,6 +67,7 @@ class ArchitectureTest {
                         ROOT + ".client..",
                         ROOT + ".keycloak..",
                         ROOT + ".operator..",
+                        ROOT + ".role..",
                         ROOT + ".security..",
                         ROOT + ".tenant..",
                         ROOT + ".tenantapi..",
