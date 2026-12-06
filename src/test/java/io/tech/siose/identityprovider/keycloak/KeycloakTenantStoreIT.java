@@ -295,6 +295,41 @@ class KeycloakTenantStoreIT {
                 .doesNotContain("Bad_Realm");
     }
 
+    @Test
+    @DisplayName(
+            "Characterization: management token carries typ=Bearer & azp=tenant-management; check disabled realm JWKS")
+    void managementTokenClaimsAndDisabledRealmJwksBehaviour() {
+        TenantOnboardingService onboardingService = new TenantOnboardingService(tenantStore, keycloakUrl, FIXED_CLOCK);
+        TenantLifecycleService lifecycleService = new TenantLifecycleService(tenantStore, keycloakUrl);
+
+        OnboardingResult onboarded = onboardingService.onboard(new TenantId("lambda-char"), "Lambda Char");
+        String token = requestTenantManagementToken(
+                "lambda-char", onboarded.credential().clientSecret());
+        Map<String, Object> claims = decodeJwtPayload(token);
+
+        assertThat(claims.get("typ")).isEqualTo("Bearer");
+        assertThat(claims.get("azp")).isEqualTo("tenant-management");
+
+        // Active realm serves JWKS
+        JwksResponse activeJwks = restClient
+                .get()
+                .uri("/realms/{realm}/protocol/openid-connect/certs", "lambda-char")
+                .retrieve()
+                .body(JwksResponse.class);
+        assertThat(activeJwks).isNotNull();
+        assertThat(activeJwks.keys()).isNotEmpty();
+
+        // Suspend realm and observe JWKS endpoint behaviour
+        lifecycleService.suspend(new TenantId("lambda-char"));
+        JwksResponse disabledJwks = restClient
+                .get()
+                .uri("/realms/{realm}/protocol/openid-connect/certs", "lambda-char")
+                .retrieve()
+                .body(JwksResponse.class);
+        assertThat(disabledJwks).isNotNull();
+        assertThat(disabledJwks.keys()).isNotEmpty();
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> requestDeviceCode(String realm, String clientId) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
@@ -343,6 +378,8 @@ class KeycloakTenantStoreIT {
         }
         return List.of();
     }
+
+    private record JwksResponse(List<Object> keys) {}
 
     private static final class FailNextMarkReadyStore implements TenantStore {
 

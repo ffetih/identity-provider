@@ -1,6 +1,8 @@
 package io.tech.siose.identityprovider.security;
 
+import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -54,6 +56,26 @@ class SecurityConfiguration {
 
     @Bean
     @Order(2)
+    SecurityFilterChain tenantSecurityFilterChain(
+            HttpSecurity http,
+            TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver,
+            ProblemDetailSecurityHandlers errorHandlers)
+            throws Exception {
+        return http.securityMatcher("/v1/tenants/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                        .accessDeniedHandler(errorHandlers.tenantAccessDeniedHandler()))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("tenant_management"))
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.authenticationEntryPoint(errorHandlers.bearerAuthenticationEntryPoint())
+                                .accessDeniedHandler(errorHandlers.tenantAccessDeniedHandler())
+                                .authenticationManagerResolver(tenantAuthenticationManagerResolver))
+                .build();
+    }
+
+    @Bean
+    @Order(3)
     SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandlers errorHandlers)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
@@ -65,6 +87,14 @@ class SecurityConfiguration {
                         .anyRequest()
                         .denyAll())
                 .build();
+    }
+
+    @Bean
+    TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver(
+            TenantStore tenantStore,
+            @Value("${identity-provider.issuer-base-url}") String issuerBaseUrl,
+            @Value("${identity-provider.keycloak.base-url}") String keycloakBaseUrl) {
+        return new TenantAuthenticationManagerResolver(tenantStore, issuerBaseUrl, keycloakBaseUrl);
     }
 
     @Bean

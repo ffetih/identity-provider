@@ -131,11 +131,21 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0004 (resilience) | `KeycloakTenantStoreIT#findAllSkipsMalformedTenantRealm` | `findAll()` skips a malformed tenant realm with a warning instead of failing healthy tenants | (expected) removing the `try/catch` in `KeycloakTenantStore#toTenantOrSkip` |
 | I11 (schemas) | `OpenApiSnapshotTest#operatorApiSpecMatchesSnapshotAndEnforcesI11` | Generated Operator API OpenAPI spec matches `docs/api/operator-api.yaml` and contains no `realm` or `keycloak` terms | (expected) renaming `tenantId` to `realmId` in a DTO or drifting from snapshot |
 | OpenAPI off by default | `OpenApiDisabledByDefaultTest#apiDocsEndpointsReturn404ByDefault` | `GET /v3/api-docs` and `/v3/api-docs.yaml/operator` return 404 with default configuration | (expected) setting `springdoc.api-docs.enabled: true` in `application.yaml` |
+| Keycloak behaviour | `KeycloakTenantStoreIT#managementTokenClaimsAndDisabledRealmJwksBehaviour` | `client_credentials` tokens carry `typ=Bearer` & `azp`; disabled realms still serve JWKS | n/a: characterization test |
+| ADR-0006 (validator) | `TenantSecurityTest#tenantJwtValidatorEnforcesAllRequiredClaims` | Tenant JWT validator enforces `iss`, `aud`, `azp=tenant-management`, and `typ=Bearer` | (expected) removing `withTyp` or `withAzp` from `tenantJwtValidator` |
+| ADR-0006 (pre-filter) | `TenantSecurityTest#rejectsInvalidOrReservedTenantPathWithoutStoreLookup` | Invalid or reserved tenant path segments return 401 before any `TenantStore` lookup | (expected) skipping `TenantId` parsing in `extractTenantId` |
+| ADR-0006 (pre-filter) | `TenantSecurityTest#preFilterRejectsGarbageAndWrongIssuerBeforeStoreLookup` | Non-JWT tokens and wrong unverified `iss` return 401 with zero `TenantStore` calls | (expected) removing `parseUnverifiedIssuer` check in `authenticateTenant` |
+| ADR-0006 (lookup, I9) | `TenantSecurityTest#singleLookupHandlesActiveSuspendedAndProvisioning` | Makes one `TenantStore.find` per request: `ACTIVE` → `tenant_management`, `SUSPENDED` → `tenant_suspended`, `PROVISIONING` → 401 | (expected) calling `tenantStore.find` twice or allowing `PROVISIONING` |
+| Plan §5.2, ADR-0006 | `TenantSecurityIT#validTenantTokenReturns200` | Valid `tenant-a` management token accesses `/v1/tenants/tenant-a/configuration` (200) | (expected) removing `tenantSecurityFilterChain` |
+| I5 | `TenantSecurityIT#crossTenantTokenReturns401` | Cross-tenant token (`tenant-b`) is rejected on `tenant-a` with 401 (I5) | (expected) resolving `JwtDecoder` from unverified `iss` without matching path `{tenantId}` |
+| ADR-0006 (401) | `TenantSecurityIT#unknownProvisioningAndReservedTenantPathsReturn401` | Unknown, `PROVISIONING`, and reserved platform tenant paths all return 401 | (expected) returning `404` for unknown tenants or allowing `PROVISIONING` |
+| ADR-0006 (plane/client) | `TenantSecurityIT#nonManagementTokensReturn401` | Operator, `master`, wrong-audience, and wrong-`azp` tokens are rejected with 401 | (expected) removing `withAudience` or `withAzp` from `tenantJwtValidator` |
+| I9 (Tenant API) | `TenantSecurityIT#suspendedTenantRefusesStillValidTokenImmediatelyAndActivateRestoresAccess` | Suspended tenant refuses a still-valid management token immediately with 403 `tenant-suspended`; activate restores 200 | (expected) granting `ROLE_tenant_management` without checking `tenant.status() == ACTIVE` |
 
 ## Not yet covered
 
 | Invariant | Planned in |
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
-| I5, I6, I7, I8 for tenant clients (tenant isolation on the Tenant API) | Phase 3 |
-| I9 for the Tenant API (a suspended tenant's still-valid access tokens are refused) | Phase 3 |
+| I6 (tenant A's token rejected by tenant B's resource server) | Phase 4 |
+| I7, I8 for tenant clients (management client protection, no password/implicit flow) | Phase 3 |
