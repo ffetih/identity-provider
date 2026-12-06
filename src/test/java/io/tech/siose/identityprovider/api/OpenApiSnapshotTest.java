@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * I11 for public API schemas. Run with {@code -Dopenapi.update=true} to refresh the committed YAML
  * files under {@code docs/api/}.
  */
-@SpringBootTest(properties = "springdoc.api-docs.enabled=true")
+@SpringBootTest(properties = {"springdoc.api-docs.enabled=true", "springdoc.cache.disabled=true"})
 @AutoConfigureMockMvc(addFilters = false)
 @DisplayName("OpenAPI spec snapshots and I11 schema checks")
 class OpenApiSnapshotTest {
