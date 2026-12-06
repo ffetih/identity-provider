@@ -1,0 +1,42 @@
+# identity-provider: A Brain-Friendly Developer Guide
+
+AsciiDoc developer book: a conversational mental model of the system for contributors.
+
+## Render HTML
+
+Requires [Asciidoctor](https://asciidoctor.org/) on your `PATH`:
+
+```bash
+# Ruby gem
+gem install asciidoctor
+
+# from repo root
+asciidoctor -D docs/developer-book/dist docs/developer-book/book.adoc
+```
+
+Open `docs/developer-book/dist/book.html`.
+
+### Optional PDF
+
+```bash
+gem install asciidoctor-pdf
+asciidoctor-pdf -D docs/developer-book/dist docs/developer-book/book.adoc
+```
+
+## Layout
+
+```text
+book.adoc                 # master document (includes all chapters)
+chapters/                 # preface + chapters + appendix
+README.md                 # this file
+```
+
+`dist/` is generated output — keep it out of Git if you render locally
+(already covered by typical `target/`-style ignores; add `docs/developer-book/dist/`
+to `.gitignore` if you want belt-and-suspenders).
+
+## Editing tips
+
+- Prefer short chapters with **Bullet Points** at the end.
+- Cross-link ADRs/plan with relative paths from the repo when useful.
+- Keep the voice conversational; put normative contracts in `docs/plan.md` / ADRs.

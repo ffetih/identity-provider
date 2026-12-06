@@ -1,0 +1,102 @@
+[[ch-onboard]]
+= Onboarding: resumable, gated, a little dramatic
+
+Creating a tenant is *not* one Keycloak call. It's a mini saga:
+
+1. Create a disabled realm marked as a tenant
+2. Apply default policies
+3. Ensure management client + audience mapper + secret
+4. Flip the activation gate: enabled + `READY`
+
+Keycloak has no multi-request transactions. Mid-flight failure is normal life.
+ADR-0005 is how we refuse to ship half-built tenants.
+
+== The activation gate
+
+We store state in realm attributes (ADR-0004 — no facade DB in v1):
+
+[cols="1,1,1", options="header"]
+|===
+| `enabled` | `identity-provider.state` | API status
+
+| false
+| PROVISIONING
+| `PROVISIONING`
+
+| true
+| READY
+| `ACTIVE`
+
+| false
+| READY
+| `SUSPENDED`
+|===
+
+Weird combinations fail *closed* to `PROVISIONING` (never pretend `ACTIVE`).
+
+While `PROVISIONING`, the realm stays disabled → tokens / sign-in don't work.
+That's the gate.
+
+== Resume semantics (the part people miss)
+
+[source,text]
+----
+POST /v1/operator/tenants  { tenantId, displayName }
+----
+
+* New id → create + configure + mark ready → `201` + one-time secret
+* Existing `PROVISIONING` → *resume*, mint a *fresh* secret → `201`
+* Existing `READY` (active or suspended) → `409 Conflict`
+
+Why a fresh secret on resume? Because the earlier `201` never reached the
+operator. The old secret is considered burned / unknown.
+
+[IMPORTANT]
+====
+`displayName` and `createdAt` from the first attempt are preserved on resume.
+Retry is not "delete and recreate the universe."
+====
+
+== TenantId rules (say them in your sleep)
+
+* Lowercase alphanumeric + hyphens (URL-safe slug)
+* Immutable once chosen
+* Reserved names rejected: `master`, `platform`, `admin`, `system`
+
+Invalid slug → 400 ProblemDetail. Don't "helpfully" coerce `Acme Corp` into
+something magical.
+
+== Suspend / activate vs onboard
+
+* Suspend/activate toggle *only* `enabled`, and only if state is `READY`
+* `PROVISIONING` + suspend/activate → `409 tenant-not-ready`
+* Only onboarding moves `PROVISIONING` → `READY`
+
+[sidebar]
+.There are no Dumb Questions
+****
+*Q: Why not delete a failed realm and start over?*
+
+*A:* Deletes are sharp. Idempotent ensure-steps + resume keep metadata stable
+and make automated tests saner. Blow-away is an operator break-glass choice,
+not the default API semantics.
+
+*Q: Where is the management secret stored in our DB?*
+
+*A:* Nowhere. Returned once in the `201` body. Keycloak stores it; the facade never does.
+If you lose it, rotate.
+****
+
+== Code to read next
+
+* `tenant/TenantOnboardingService.java` — orchestration
+* `keycloak/KeycloakTenantStore.java` — Keycloak-backed `TenantStore`
+* `operator/OperatorTenantController.java` — HTTP edge
+
+== Bullet Points
+
+* Onboarding is multi-step and *resumable*.
+* `PROVISIONING` realms stay disabled until `READY`.
+* Resume rotates to a new management secret.
+* Ready tenants cannot be re-onboarded (`409`).
+* Status is derived from `enabled` + `state` attributes — fail closed.

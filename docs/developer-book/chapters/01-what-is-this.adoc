@@ -1,0 +1,115 @@
+[[ch-what]]
+= Meet the facade (you're not building Keycloak)
+
+Imagine a B2B platform that rents *identity spaces* to companies.
+
+Each company (a **tenant**) wants:
+
+* Its own users, roles, and OIDC clients
+* Standard browser sign-in (Authorization Code + PKCE)
+* Tokens its resource servers can validate with public JWKS
+
+…and it *never* wants:
+
+* Keycloak Admin Console
+* Shared realms with other companies
+* Operator credentials
+* The word "`realm`" in its API docs
+
+That's `identity-provider`: a Spring Boot **management & policy facade** in
+front of Keycloak 26. Tenants talk to *our* REST API. End users talk to
+*standard OIDC*. Keycloak stays internal.
+
+== The one-sentence pitch
+
+[NOTE]
+====
+*Companies rent isolated identity spaces through an engine-agnostic REST API —
+never seeing Keycloak, its realms, or its admin credentials.*
+====
+
+Say that out loud. If a design review PR exposes `realm` in a JSON field name,
+your brain should itch. That's invariant **I11** waving at you.
+
+== The four actors (cast list)
+
+[cols="1,3", options="header"]
+|===
+| Actor | Job
+
+| *Operator*
+| Platform owner. Onboards, suspends, activates tenants; rotates management
+  credentials. Uses `/v1/operator/**`.
+
+| *Tenant backend*
+| Customer's server app. Manages users/roles/clients via `/v1/tenants/{id}/**`
+  with an M2M `client_credentials` token.
+
+| *End user*
+| Signs in to a tenant app with browser OIDC + PKCE. Never hits the facade
+  management APIs for login.
+
+| *Resource server*
+| Tenant API that validates JWTs using that tenant's JWKS / issuer.
+|===
+
+[IMPORTANT]
+====
+The facade is *not* a password proxy. We deliberately reject ROPC-style
+"/auth/login" shortcuts. Passwords belong in the OIDC plane, not in tenant
+backend code.
+====
+
+== What "engine-agnostic" really means
+
+Public URLs look like:
+
+* `/v1/operator/tenants`
+* `/v1/tenants/{tenantId}/clients`
+
+Public schemas say `tenantId`, `issuer`, `discoveryUrl` — not `realmName`.
+
+Under the hood, one Keycloak *realm* maps to one *tenant*. That mapping lives
+in the `keycloak` adapter package. Controllers must not import Keycloak DTOs.
+
+[sidebar]
+.There are no Dumb Questions
+****
+*Q: If we wrap Keycloak, why not hide `/realms/{id}` in the issuer URL too?*
+
+*A:* v1 keeps Keycloak's native issuer path on purpose. Standard OIDC clients
+configure one `issuer` and discover everything else. Rewriting issuer paths
+with a reverse proxy is a fragile nightmare (cookies, redirects, login-actions).
+See ADR-0001. The *word* `realm` in the issuer URL is the I11 exception —
+everything else stays clean.
+****
+
+== Tech stack flashcard
+
+[cols="1,2", options="header"]
+|===
+| Piece | Choice
+
+| Facade
+| Java 25, Spring Boot 4.2, Spring Security OAuth2 Resource Server + Client
+
+| Engine
+| Keycloak 26.x (single instance in v1)
+
+| Data
+| PostgreSQL 17 (Keycloak's DB — no separate facade DB in v1)
+
+| Local
+| Docker Compose + Testcontainers
+
+| Style
+| Spotless / Palantir Java Format
+|===
+
+== Bullet Points
+
+* This repo sells *isolated tenant identity*, not "Keycloak hosting."
+* Four actors: operator, tenant backend, end user, resource server.
+* Management API vocabulary must stay engine-agnostic (I11).
+* End-user auth is standard OIDC; the facade does not proxy passwords.
+* Keycloak is an implementation detail behind `keycloak/*` adapters.

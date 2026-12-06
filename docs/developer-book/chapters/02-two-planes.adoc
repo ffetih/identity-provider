@@ -1,0 +1,119 @@
+[[ch-planes]]
+= Two planes: stop mixing the traffic
+
+If you remember only one diagram from this book, make it this one.
+
+[source,text]
+----
+                    Internet (eventually)
+                            |
+          +-----------------+------------------+
+          |                                    |
+          v                                    v
+ /v1/tenants/{id}/...              Tenant OIDC only
+ (Tenant Management API)           login / token / JWKS / discovery
+          |                                    |
+          v                                    |
+   +--------------+     private Admin API      |
+   | Spring Boot  |--------------------------->|  Keycloak
+   | Facade       |                            |  + PostgreSQL
+   +--------------+                            |
+          ^
+          |  kubectl port-forward (no public Ingress)
+ /v1/operator/...
+----
+
+Left side = *Management plane* (our code). +
+Right side = *OIDC / Auth plane* (Keycloak protocol endpoints).
+
+ADR-0001 carved this in stone so we don't accidentally invent a third plane
+called "just this one admin shortcut."
+
+== Plane A — Management (Spring Boot)
+
+Owns:
+
+* Operator API: `/v1/operator/**`
+* Tenant API: `/v1/tenants/{tenantId}/**`
+* Policy enforcement *before* talking to Keycloak
+* Least-privilege service account calls to Keycloak Admin API
+
+Does *not* own:
+
+* Login forms for end users
+* Token minting for end users
+* JWKS signing keys (those live per tenant realm)
+
+== Plane B — OIDC (Keycloak)
+
+Owns:
+
+* Authorization Code + PKCE
+* Token, logout, userinfo
+* Discovery + JWKS
+* Login themes / login-actions
+
+Must *never* expose publicly (Phase 5 Ingress allowlist — invariants I1–I3):
+
+* `/admin/**` and Admin Console
+* `master` and `platform` realm OIDC paths
+* Operator API
+
+[CAUTION]
+====
+In local Compose, Keycloak is bound to `127.0.0.1:8180`. That is a *dev
+convenience*, not the production exposure model. Production story = cluster
+internal Admin API + strict Ingress allowlist.
+====
+
+== Realms you must keep straight
+
+[cols="1,2,2", options="header"]
+|===
+| Realm / space | Who uses it | Notes
+
+| `master`
+| Facade service account only
+| No humans after bootstrap (I4)
+
+| `platform`
+| Human operators
+| Device-flow client `operator-cli`
+
+| `{tenantId}`
+| That tenant's users + M2M clients
+| One realm per tenant
+|===
+
+[sidebar]
+.Sharpen your pencil
+****
+Which call belongs on which plane?
+
+1. Operator suspends `acme-corp`.
+2. Alice opens the Acme SPA and signs in.
+3. Acme backend creates an OIDC client named `acme-spa`.
+4. Acme API validates Alice's access token via JWKS.
+
+_Answers:_ 1 management (operator). 2 OIDC. 3 management (tenant). 4 OIDC /
+resource server (no facade hop required for validation).
+****
+
+== SecurityFilterChain order (your future debugging friend)
+
+In `SecurityConfiguration`:
+
+1. `@Order(1)` → `/v1/operator/**` → platform JWT + `ROLE_operator`
+2. `@Order(2)` → `/v1/tenants/**` → path-bound tenant JWT + `ROLE_tenant_management`
+3. `@Order(3)` → everything else → deny, except `/actuator/health`
+
+If a request somehow matches the wrong chain, you'll see 401/403 that feel
+"random." They aren't. Start with the matcher order.
+
+== Bullet Points
+
+* Management plane = Spring Boot facade APIs + policy.
+* OIDC plane = Keycloak protocol endpoints for tenant end users.
+* `master` is machine-only; `platform` is operators; `{tenantId}` is a tenant.
+* Operator API is intentionally not public Ingress material (I3).
+* Three security filter chains, deny-by-default at the end.

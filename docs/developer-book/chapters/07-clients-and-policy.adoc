@@ -1,0 +1,109 @@
+[[ch-clients]]
+= Clients & policy: the facade is not a dumb pipe
+
+When a tenant registers an OIDC client through us, we are not "proxying
+Keycloak Admin with lipstick." We enforce platform policy first (plan §4.4).
+
+== Client types you can create
+
+[cols="1,3", options="header"]
+|===
+| Type | Meaning
+
+| `WEB_CONFIDENTIAL`
+| Server-side web app; has a secret; redirect URIs required
+
+| `PUBLIC_PKCE`
+| SPA / native; *no* secret; PKCE S256 enforced; redirect URIs required
+
+| `SERVICE_M2M`
+| Client-credentials only; no redirect URIs
+|===
+
+== Hard rules (I7 / I8 and friends)
+
+* **I7 (management client):** `tenant-management` cannot be read, listed as a
+  normal client, updated, deleted, or secret-rotated via Tenant API.
+  HTTP → `403 protected-client`.
+* Built-in Keycloak clients are hidden / collision → `409`, not a 502 mystery.
+* **I8:** password grant and implicit flow are off for every tenant client.
+* Public clients: PKCE S256.
+* Redirect URIs: absolute `https`, or `http://localhost` / `127.0.0.1` for
+  local dev. No wildcards, no fragments, no "http://evil.example".
+
+== HTTP map
+
+Base: `/v1/tenants/{tenantId}/clients`
+
+[cols="2,3", options="header"]
+|===
+| Verb | Behavior
+
+| `POST /`
+| Create → `201` + `Location`; secret only for confidential types
+
+| `GET /`
+| List managed clients (sorted), never includes `tenant-management`
+
+| `GET /{clientId}`
+| Inspect one
+
+| `PUT /{clientId}`
+| Update displayName / enabled / redirectUris (type immutable)
+
+| `DELETE /{clientId}`
+| Remove
+
+| `POST /{clientId}/credentials/rotate`
+| New secret; public clients → `409 public-client-secret`
+|===
+
+Secrets ride with `Cache-Control: no-store` energy in tests and logging
+discipline (I10). If you `log.info(secret)` in a controller, a test should
+go red.
+
+== Layering to copy for Users/Roles
+
+[source,text]
+----
+tenantapi/TenantClientController   HTTP + OpenAPI annotations
+        |
+        v
+client/TenantClientService         domain rules (I7/I8, redirects)
+        |
+        v
+client/TenantClientStore           port
+        |
+        v
+keycloak/KeycloakTenantClientStore adapter
+----
+
+Domain exceptions extend a category base class from `shared` (not found,
+conflict, forbidden, validation) and carry a stable `code`.
+`ApiExceptionHandler` maps each category to its HTTP status and builds the
+problem type URI from the code, so the domain never knows about HTTP.
+When you add Users, clone this sandwich — don't invent a fourth shape.
+
+[sidebar]
+.There are no Dumb Questions
+****
+*Q: Can a tenant create a client that uses the password grant "just for our
+legacy app"?*
+
+*A:* No. I8 is not a suggestion. Legacy apps need a migration plan, not a
+hole in the facade.
+
+*Q: Why hide `tenant-management` instead of returning 404?*
+
+*A:* Controllers use explicit protected-client handling (`403`) so operators
+of the tenant backend get a clear "hands off" signal, while list endpoints
+simply omit it. Either way: no admin escape hatch.
+****
+
+== Bullet Points
+
+* Facade policy runs *before* Keycloak writes.
+* Three client types; public ones never get secrets.
+* `tenant-management` is sacred (I7).
+* No password grant / implicit flow (I8).
+* Copy the controller → service → store → keycloak layering for new resources.

@@ -1,0 +1,83 @@
+= identity-provider: A Brain-Friendly Developer Guide
+A brain-friendly developer book for the multi-tenant identity facade
+:author: identity-provider maintainers
+:revnumber: 0.1
+:revdate: 2026-12-06
+:doctype: book
+:sectnums:
+:sectanchors:
+:toc: left
+:toclevels: 3
+:icons: font
+:source-highlighter: highlight.js
+:experimental:
+:imagesdir: images
+:chapter-label: Chapter
+:part-label: Part
+:nofooter:
+
+ifdef::backend-html5[]
+++++
+<style>
+  body { max-width: 52rem; }
+  .sidebarblock {
+    border-left: 6px solid #c45c26;
+    background: #fff8f0;
+  }
+  .sidebarblock > .title {
+    color: #8a3414;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .admonitionblock.note td.icon .title { color: #1f6feb; }
+  .admonitionblock.tip td.icon .title { color: #1a7f37; }
+  .admonitionblock.important td.icon .title { color: #9a6700; }
+  .admonitionblock.caution td.icon .title,
+  .admonitionblock.warning td.icon .title { color: #cf222e; }
+  .hf-stamp {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border: 2px dashed #c45c26;
+    color: #8a3414;
+    font-weight: 700;
+    font-size: 0.85rem;
+    transform: rotate(-2deg);
+  }
+  pre.highlight > code { font-size: 0.92em; }
+</style>
+++++
+endif::[]
+
+[preface]
+include::chapters/00-how-to-use-this-book.adoc[]
+
+include::chapters/01-what-is-this.adoc[]
+
+include::chapters/02-two-planes.adoc[]
+
+include::chapters/03-local-lab.adoc[]
+
+include::chapters/04-operator-plane.adoc[]
+
+include::chapters/05-onboarding.adoc[]
+
+include::chapters/06-tenant-api.adoc[]
+
+include::chapters/07-clients-and-policy.adoc[]
+
+include::chapters/08-invariants-and-tests.adoc[]
+
+include::chapters/09-code-tour.adoc[]
+
+include::chapters/10-whats-next.adoc[]
+
+[appendix]
+include::chapters/a-cheat-sheet.adoc[]
+
+[colophon]
+== Colophon
+
+Written in AsciiDoc so it can grow into an Antora site later (plan Phase 6).
+Tone inspired by the Head First series: conversation first, jargon second,
+invariants forever.

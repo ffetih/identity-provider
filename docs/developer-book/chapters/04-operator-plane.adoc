@@ -1,0 +1,92 @@
+[[ch-operator]]
+= Operator plane: you are the landlord
+
+The Operator API is how the *platform owner* manages tenants. It is not a
+tenant feature. In production it should only be reachable via something like
+`kubectl port-forward` (I3). Locally, it's just `localhost:8080` — still
+protected by JWT + role checks.
+
+== How operators authenticate (ADR-0003)
+
+Operators are humans in the `platform` realm. They don't get a long-lived
+password grant into the facade. They use the **Device Authorization Grant**
+with the `operator-cli` client, which is configured with an audience mapper
+for `identity-provider-operator-api`.
+
+High-level dance (details in `docs/operator-runbook.md`):
+
+1. CLI asks Keycloak for a device code
+2. Human opens the verification URL and approves
+3. CLI polls for tokens
+4. CLI calls `/v1/operator/**` with `Authorization: Bearer …`
+
+The facade validates:
+
+* Issuer = `platform`
+* Audience contains `identity-provider-operator-api`
+* Realm role `operator` → Spring authority `ROLE_operator`
+
+No audience? 401. +
+Audience but no operator role? 403. +
+Token from a tenant realm with a forged role claim? Signature fails — wrong JWKS.
+
+== The API surface you'll touch
+
+[cols="2,3", options="header"]
+|===
+| Endpoint | Intent
+
+| `GET /v1/operator/whoami`
+| Sanity check: subject + roles
+
+| `POST /v1/operator/tenants`
+| Onboard (or resume) a tenant
+
+| `GET /v1/operator/tenants`
+| List managed tenants
+
+| `GET /v1/operator/tenants/{id}`
+| Inspect one tenant
+
+| `POST .../suspend`
+| Disable tenant auth + Tenant API (I9)
+
+| `POST .../activate`
+| Bring a suspended tenant back
+
+| `POST .../credentials/rotate`
+| New management secret (old dies immediately in v1)
+|===
+
+OpenAPI contract lives at `docs/api/operator-api.yaml` and is
+*snapshot-tested* — drift breaks CI on purpose.
+
+== Errors speak RFC 9457
+
+Validation failures, 404s, 409s, and security denials return `ProblemDetail`
+(`application/problem+json`). Error responses from Keycloak become **502** with
+a `correlationId` and *without* leaking engine terms (I11).
+
+(Known gap: if Keycloak is unreachable, the facade currently answers 500
+instead of 502; a planned follow-up fixes this.)
+
+[sidebar]
+.Be the security filter
+****
+A request hits `/v1/operator/tenants` with a perfectly valid *tenant*
+management JWT that even contains a claim `roles: ["operator"]`.
+
+What happens?
+
+_It fails signature / issuer validation against the platform JWKS and returns
+401._ Path and role claims from the wrong issuer are worthless. Trust the
+keys, not the claims a token makes about itself.
+****
+
+== Bullet Points
+
+* Operators authenticate via device flow against `platform`.
+* Facade requires issuer + audience + `ROLE_operator`.
+* Operator API is for lifecycle, not day-to-day tenant user admin.
+* Secrets from onboard/rotate are one-shot (I10) — never log them.
+* Contract: `docs/api/operator-api.yaml` + OpenAPI snapshot tests.
