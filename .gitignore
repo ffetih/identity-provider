@@ -6,3 +6,4 @@ target/
 .env
 *.key
 keys.txt
+docs/developer-book/dist/

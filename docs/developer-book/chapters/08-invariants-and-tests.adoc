@@ -1,0 +1,128 @@
+[[ch-invariants]]
+= Invariants: the house rules with automated bouncers
+
+Most codebases have "we should probably…" comments. This one has **I1–I11**
+and a verification matrix in `docs/testing.md` that names the test which
+proves each rule — plus a "breaks when" mutation hint.
+
+That culture is the product.
+
+== The eleven commandments (pocket edition)
+
+[cols="1,3", options="header"]
+|===
+| ID | Rule
+
+| I1
+| Keycloak Admin API/Console unreachable externally (Phase 5)
+
+| I2
+| `master` / `platform` OIDC not on public Ingress (Phase 5)
+
+| I3
+| Operator API not on public Ingress (Phase 5)
+
+| I4
+| No human left in `master` after bootstrap
+
+| I5
+| Tenant A credential → 401 on `/v1/tenants/B/...`
+
+| I6
+| Tenant A token rejected by tenant B resource server (Phase 4)
+
+| I7
+| No touching management client / no admin role grants
+
+| I8
+| No password grant / implicit flow on tenant clients
+
+| I9
+| Suspended tenant: no sign-in, no tokens, no Tenant API
+
+| I10
+| Management/client secrets returned once; never logged
+
+| I11
+| No `realm`/`keycloak` in public schemas/errors (issuer URL exception)
+|===
+
+== Test pyramid they actually use
+
+[cols="1,2,2", options="header"]
+|===
+| Level | Tools | Example
+
+| Unit
+| JUnit 5, AssertJ
+| Domain + converters
+
+| Web slice
+| MockMvc + `jwt()`
+| Security chain shape
+
+| Integration
+| Testcontainers + real Keycloak 26.8.2
+| Tokens, bootstrap, stores
+|===
+
+[WARNING]
+====
+MockMvc's `jwt()` *skips* the real `JwtDecoder`. Wiring bugs only die in `*IT`
+tests with real tokens. A security property "proven" only with MockMvc is
+not proven yet.
+====
+
+== Conventions that keep reviews short
+
+* Every test class: Javadoc naming the ADR/invariant + `@DisplayName`
+* Every test method: `@DisplayName` states observable behaviour
+* Surefire/Failsafe use phrased names in XML — CI "Test results" stays readable
+* Characterization tests pin Keycloak quirks (`docs/keycloak-behaviour.md`)
+* `ArchitectureTest` (ArchUnit) fails the build on package cycles or outward
+  dependencies
+
+== OpenAPI as a test, not a wiki
+
+`OpenApiSnapshotTest` regenerates/compares:
+
+* `docs/api/operator-api.yaml`
+* `docs/api/tenant-api.yaml`
+
+…and asserts I11 (no engine terms). Change a DTO field name → update the
+snapshot deliberately, or CI yells.
+
+[sidebar]
+.Be the mutant
+****
+You "accidentally" log `credential.clientSecret()` in
+`OperatorTenantController#onboard`.
+
+Which test should go red first?
+
+_Look at the I10 rows in `docs/testing.md` — e.g.
+`OperatorTenantControllerTest#returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret`
+and friends. If nothing goes red, the matrix has a hole; fix the matrix, not
+your conscience._
+****
+
+== How to run
+
+[source,bash]
+----
+./mvnw verify                          # unit + IT + jacoco merge
+./mvnw test -Dtest='Class#method'
+./mvnw verify -Dtest=none \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dit.test='Class#method'
+----
+
+Coverage report: `target/site/jacoco/index.html` (also uploaded in CI).
+
+== Bullet Points
+
+* Invariants are product requirements with test IDs.
+* Real Keycloak ITs are mandatory for auth wiring.
+* Display names and the verification matrix are documentation.
+* OpenAPI snapshots enforce contract + I11.
+* If you add a rule, add a row to `docs/testing.md`.

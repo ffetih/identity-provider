@@ -1,0 +1,88 @@
+[[app-cheat]]
+= Cheat sheet (stick this near your monitor)
+
+== URLs (local)
+
+[cols="1,2", options="header"]
+|===
+| What | Where
+
+| Facade
+| `http://localhost:8080`
+
+| Facade health
+| `GET /actuator/health`
+
+| Keycloak
+| `http://localhost:8180` (loopback)
+
+| Operator API
+| `/v1/operator/**`
+
+| Tenant API
+| `/v1/tenants/{tenantId}/**`
+
+| Platform account console
+| `/realms/platform/account`
+|===
+
+== Audiences & clients
+
+[cols="1,2", options="header"]
+|===
+| Name | Role
+
+| `identity-provider-operator-api`
+| Audience on operator tokens
+
+| `identity-provider-tenant-api`
+| Audience on tenant management tokens
+
+| `operator-cli`
+| Device-flow client in `platform`
+
+| `tenant-management`
+| Per-tenant M2M client (protected from Tenant API)
+
+| `identity-provider-admin`
+| Facade service account in `master`
+|===
+
+== Status cheat
+
+`PROVISIONING` → disabled, unfinished +
+`ACTIVE` → enabled + READY +
+`SUSPENDED` → disabled + READY
+
+== Doc map
+
+[cols="1,2", options="header"]
+|===
+| Need | Open
+
+| Product contract
+| `docs/plan.md`
+
+| Decision record
+| `docs/adr/0001` … `0006`
+
+| Test ↔ invariant matrix
+| `docs/testing.md`
+
+| Operator curl flow
+| `docs/operator-runbook.md`
+
+| Keycloak quirks we rely on
+| `docs/keycloak-behaviour.md`
+
+| HTTP contracts
+| `docs/api/*.yaml`
+|===
+
+== One-liners to survive code review
+
+* Path binds trust; unverified `iss` does not pick decoders.
+* Secrets leave the building once; logs never RSVP them.
+* Public JSON does not say Keycloak (issuer URL exempt).
+* MockMvc `jwt()` is not cryptographic proof.
+* New feature = domain + adapter + controller + handler + snapshot + matrix row.

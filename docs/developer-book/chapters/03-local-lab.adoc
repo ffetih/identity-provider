@@ -1,0 +1,114 @@
+[[ch-lab]]
+= Your local lab: Compose, bootstrap, facade
+
+Goal of this chapter: go from empty disk to "health is UP and Keycloak is
+bootstrapped" without inventing a second setup path.
+
+== Ingredients
+
+* Docker + Compose
+* Java 25
+* A `.env` file that is *not* committed (copy from `.env.example`)
+
+== Step 1 — Secrets that aren't jokes
+
+[source,bash]
+----
+cp .env.example .env
+# Generate once:
+openssl rand -base64 32
+# Put it in IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+----
+
+Also set `KC_DB_PASSWORD` and `KC_BOOTSTRAP_ADMIN_PASSWORD`. Bootstrap deletes
+the temporary Keycloak bootstrap admin after setup — that password is a
+one-time scaffold, not a lifestyle.
+
+== Step 2 — Start the engine
+
+[source,bash]
+----
+docker compose up -d
+docker compose ps   # both services should be (healthy)
+----
+
+What you get:
+
+* PostgreSQL 17 for Keycloak
+* Keycloak 26.8.2 at `http://localhost:8180` (loopback only)
+
+The facade is *not* in Compose. It runs as a normal Spring Boot process on
+your machine so you can debug it directly from your IDE.
+
+== Step 3 — Bootstrap (ADR-0002)
+
+Bootstrap is a *one-shot Java command*, not a shell script museum:
+
+[source,bash]
+----
+./mvnw package -DskipTests
+set -a && source .env && set +a
+java -jar target/identity-provider-0.1.0-SNAPSHOT.jar \
+  --spring.profiles.active=bootstrap
+----
+
+What it does (mental checklist):
+
+1. Talks to Keycloak with the temporary bootstrap admin
+2. Ensures the `identity-provider-admin` service account in `master`
+3. Creates `platform` + operator user + device client
+4. Verifies the service account can get a token
+5. Deletes the temporary bootstrap admin (I4)
+
+Re-run is safe: if already bootstrapped, it exits `0` and shrugs politely.
+
+[WARNING]
+====
+"Already bootstrapped" means the *service account can get a token*. It cannot
+inspect `master` afterward — least privilege means the runtime account is
+denied `master` on purpose. Don't "fix" that by granting `admin`.
+====
+
+== Step 4 — First operator password change
+
+Open:
+
+`http://localhost:8180/realms/platform/account`
+
+Log in with `BOOTSTRAP_OPERATOR_USERNAME` /
+`BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD`. Keycloak will force a password change.
+That's not a bug; that's the temporary-password policy doing its job.
+
+== Step 5 — Start the facade
+
+[source,bash]
+----
+set -a && source .env && set +a
+java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
+curl -fsS http://localhost:8080/actuator/health
+----
+
+Only `/actuator/health` is public on the facade. Everything else denies by
+default until a matching security chain authenticates you.
+
+[sidebar]
+.There are no Dumb Questions
+****
+*Q: Why isn't bootstrap just `kc.sh` import?*
+
+*A:* We need idempotent, testable, least-privilege setup expressed in the same
+language as the runtime (Java), with secrets never logged (I10). See ADR-0002.
+
+*Q: I'm on Windows PowerShell — `source .env` failed.*
+
+*A:* Use Git Bash, WSL, or export the vars manually. The README examples are
+POSIX-flavored; Compose itself is fine on Docker Desktop either way.
+****
+
+== Bullet Points
+
+* Compose = Postgres + Keycloak. Facade runs separately.
+* Bootstrap profile = one-shot, idempotent, no web server.
+* Service account secret in `.env` must match what bootstrap configured.
+* Health is public; APIs are not.
+* After bootstrap, change the operator password before you trust the lab.

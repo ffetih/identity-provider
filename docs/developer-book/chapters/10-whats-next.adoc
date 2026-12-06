@@ -1,0 +1,85 @@
+[[ch-next]]
+= What's next (and how not to ruin the story)
+
+== Phase map (honest edition)
+
+[cols="1,2,2", options="header"]
+|===
+| Phase | Scope | Reality check
+
+| 1
+| Foundation + bootstrap
+| Done (`v0.1.0`)
+
+| 2
+| Operator lifecycle API
+| Done (`v0.2.0`)
+
+| 3
+| Tenant API + isolation
+| Auth, configuration, **clients** done; **Users** + **Roles** still open
+
+| 4
+| End-user OIDC verification + I6
+| Planned
+
+| 5
+| k3d / Argo CD / SOPS / Ingress allowlist (I1–I3)
+| Planned
+
+| 6
+| Micrometer / OTel + docs site
+| Planned (this AsciiDoc book is a head start)
+|===
+
+== Near-term build advice
+
+*When you implement Users:*
+
+* Temporary passwords only; force change at first login
+* Enable/disable without inventing a second status model
+* Never log passwords (I10 energy applies)
+
+*When you implement Roles:*
+
+* Finish I7: tenants must not grant admin/platform-ish roles
+* Keep role names tenant-local; don't leak engine role vocabulary in public
+  errors (I11)
+
+*When you touch security:*
+
+* Prefer extending ADR-0006's path-bound model over "quick" issuer sniffing
+* Add IT coverage with real tokens — MockMvc alone lies
+
+== Open product questions (from the plan)
+
+* Do tenants need rate limits / quotas on the Tenant API in v1?
+
+If you invent an answer in code without updating `docs/plan.md`, future
+oncall will invent a different answer. Prefer one written decision.
+
+== How to keep the codebase (and your brain) happy
+
+. Change behaviour → change/add a test with a display name humans can read
+. Change a public schema → update OpenAPI snapshot
+. Change a security property → update ADR or add ADR-0007
+. Change an invariant → update `docs/testing.md` matrix *in the same PR*
+
+[sidebar]
+.Final pep talk
+****
+You are not maintaining a Keycloak theme pack.
+
+You are maintaining a *trust boundary with a REST accent*.
+
+Every shortcut that "just exposes this one admin call" is how facades die.
+When in doubt, re-read Chapter 2 and the invariant table.
+****
+
+== Bullet Points
+
+* Phase 3 remaining work: Users + Roles.
+* Phases 4–6 add verification, hard exposure controls, and observability.
+* Document decisions where the next developer will look.
+* Tests + ADRs + OpenAPI snapshots are the review checklist.
+* Don't punch holes in the planes.

@@ -1,0 +1,113 @@
+[[ch-tenant-api]]
+= Tenant API: path-bound trust (or no trust at all)
+
+Tenant backends call:
+
+[source,text]
+----
+/v1/tenants/{tenantId}/...
+----
+
+with a bearer token from *that* tenant's `tenant-management` client
+(`client_credentials`), audience `identity-provider-tenant-api`.
+
+Sounds simple. The trap is: **never let an unverified `iss` choose your
+JwtDecoder.** That's how cross-tenant bugs are born. ADR-0006 is the seatbelt.
+
+== The authentication algorithm (tattoo-worthy)
+
+For every request under `/v1/tenants/**`:
+
+. Parse `{tenantId}` with `TenantId` rules. Invalid / reserved → `401`
+  (before any store lookup).
+. Cheap pre-filter: bearer present? JWT-shaped? Unverified `iss` equals the
+  *expected* issuer for that path tenant? Else `401`.
+  (Unverified `iss` is only for early rejection — never for decoder selection.)
+. `TenantStore.find` *once*:
+  ** missing or `PROVISIONING` → `401`
+  ** found → continue
+. Cryptographically validate with a decoder for *that path tenant*:
+  signature, `exp`/`nbf`, exact `iss`, `aud`, `azp=tenant-management`,
+  `typ=Bearer`.
+. Status check for I9:
+  ** `ACTIVE` → `ROLE_tenant_management`
+  ** `SUSPENDED` → `ROLE_tenant_suspended` → `403` `tenant-suspended`
+    (even if the JWT still verifies!)
+
+[NOTE]
+====
+Cross-tenant attempts return **401**, same as unknown tenants (I5). We
+intentionally avoid a "that tenant exists but you can't see it" oracle on
+this plane.
+
+Honest footnote: tenant existence is already public through each tenant's
+OIDC discovery document, by design. The goal is not secrecy, it is not
+adding an *extra* oracle on the Tenant API.
+====
+
+== Why suspend needs more than Keycloak `enabled=false`
+
+Disabling a realm stops *new* token issuance quickly. But an access token
+already issued can still verify for up to ~5 minutes (short TTL by design).
+
+So the Tenant API does an *application-level* status check after signature
+validation. Suspended → immediate 403 on management calls. That's I9 on the
+management plane; OIDC plane refusal is Keycloak's disabled-realm behavior.
+
+== `@AuthenticatedTenant` — the controller seatbelt
+
+Controllers should take:
+
+[source,java]
+----
+configuration(@AuthenticatedTenant Tenant tenant) { ... }
+----
+
+The argument resolver ensures the authenticated tenant matches the path
+`{tenantId}`. Mismatch → `AccessDeniedException`. Don't re-implement this
+with string compares in every method.
+
+== What's exposed today
+
+[cols="2,1,2", options="header"]
+|===
+| Area | Status | Notes
+
+| `GET .../configuration`
+| Done
+| issuer + discoveryUrl
+
+| `.../clients/**`
+| Done
+| CRUD + secret rotate
+
+| Users
+| Not yet
+| Phase 3 remaining
+
+| Roles
+| Not yet
+| Phase 3 remaining (I7 role grants)
+|===
+
+Contract: `docs/api/tenant-api.yaml`.
+
+[sidebar]
+.Sharpen your pencil
+****
+Token from tenant `b` is sent to `/v1/tenants/a/configuration`.
+
+Which step rejects it first in the happy ADR-0006 order?
+
+_Usually the unverified `iss` pre-filter (expected issuer is A's). Even if
+someone bypassed that, path-bound decoder + iss validator would still fail.
+The point: path drives trust, not the token's self-description._
+****
+
+== Bullet Points
+
+* Path `{tenantId}` chooses trust — not the JWT's unverified `iss`.
+* Unknown / provisioning / cross-tenant → **401** (I5 shape).
+* Suspended + still-valid JWT → **403** on Tenant API (I9).
+* Use `@AuthenticatedTenant`; don't freestyle path binding.
+* Clients + configuration ship today; Users/Roles are next.

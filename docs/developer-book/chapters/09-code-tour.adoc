@@ -1,0 +1,91 @@
+[[ch-code-tour]]
+= Code tour: where things live (and where they must not)
+
+Package layout under `src/main/java/io/tech/siose/identityprovider/`:
+
+[source,text]
+----
+api/          ProblemDetail handler, OpenAPI config, problem type URIs
+bootstrap/    @Profile("bootstrap") one-shot wiring
+client/       Tenant OIDC client domain (types, service, store port)
+keycloak/     Adapters + Admin REST DTOs + bootstrap + MasterTokenClient
+operator/     Operator HTTP controllers
+security/     Filter chains, tenant resolver, converters, handlers
+shared/       Transport-neutral error categories (depends on nothing)
+tenant/       Tenant domain (id, status, onboarding, lifecycle, store port)
+tenantapi/    Tenant HTTP controllers (configuration, clients, …)
+----
+
+== Dependency direction (draw this on a whiteboard)
+
+[source,text]
+----
+operator, tenantapi, security, api  ──┐   (HTTP, auth, error mapping)
+                                      ├──>  tenant, client  ──>  shared
+keycloak                            ──┘   (adapter: implements the store ports)
+bootstrap ──> keycloak                     (one-shot startup wiring)
+----
+
+Every arrow points *inward*, towards the domain:
+
+* Controllers and security depend on domain services, never the other way round.
+* `keycloak/*` depends on the domain because it *implements* its ports
+  (`TenantStore`, `TenantClientStore`); the domain never imports it.
+* Domain packages (`tenant`, `client`) must *not* depend on Spring Web, HTTP
+  concepts, or Keycloak JSON types.
+* `shared` depends on no other package of ours.
+* Only `keycloak/*` speaks Admin REST.
+
+These rules are not just a drawing: `ArchitectureTest` (ArchUnit) fails the
+build on a package cycle or an outward dependency.
+
+If you find yourself importing `ClientRepresentation` into `tenantapi`, stop:
+that type belongs to the adapter, and the controller should only see domain types.
+
+== Patterns you'll see on repeat
+
+* **Value objects** with validation in constructors (`TenantId`, `ClientId`,
+  `RedirectUri`) — fail fast, fail loud.
+* **Store ports** (`TenantStore`, `TenantClientStore`) implemented by Keycloak
+  adapters.
+* **Plain Java services** constructed in `@Configuration` `@Bean` methods
+  (easy to unit test without Spring).
+* **`toString()` overrides** that redact secrets (I10).
+* **`@ConditionalOnWebApplication`** so bootstrap profile doesn't load MVC
+  security chains.
+
+== Adding a new Tenant API resource (checklist)
+
+. Domain package (e.g. `user/`) with value objects + service + store port
+. Keycloak adapter implementing the port
+. Spring `@Configuration` bean wiring
+. `tenantapi/*Controller` with `@AuthenticatedTenant`
+. Domain exceptions extend a `shared` base class (not found, conflict,
+  forbidden, validation) with a stable `code`; add the matching `ProblemTypes`
+  constant for tests. No new handler method is needed.
+. OpenAPI annotations → update snapshot YAML
+. Unit tests + Keycloak IT + rows in `docs/testing.md`
+. Guard any I7/I8/I9/I10/I11 implications explicitly
+
+[sidebar]
+.There are no Dumb Questions
+****
+*Q: Why no Spring Data / facade database?*
+
+*A:* v1 keeps tenant metadata in Keycloak realm attributes (ADR-0004). Fewer
+moving parts; onboarding/resume designed around that. A metadata DB can wait
+until a real need shows up.
+
+*Q: Can I put business rules in the controller "just this once"?*
+
+*A:* No. Controllers translate HTTP. Services enforce policy. Future-you
+writing `TenantClientServiceTest` will thank present-you.
+****
+
+== Bullet Points
+
+* Domain inside; Keycloak at the edge; HTTP at the edge.
+* Ports + adapters keep I11 possible.
+* Bootstrap is isolated by Spring profile.
+* New features copy the clients sandwich.
+* Tests and `testing.md` rows ship with the feature, not "later."

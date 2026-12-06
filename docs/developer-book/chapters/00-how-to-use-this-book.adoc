@@ -1,0 +1,84 @@
+[[how-to-use]]
+= How to use this book (and your brain)
+
+[.hf-stamp]#WE WROTE THIS FOR YOUR NEURONS#
+
+You're about to learn a system that deliberately *hides* Keycloak from tenants
+while still being honest with operators and developers. That means two
+vocabularies, two security planes, and a pile of invariants with names like
+`I5` and `I10`.
+
+Your brain hates dry manuals. It loves stories, contrasts, and "wait, what if
+I break this?" moments. So this book does a few things on purpose:
+
+* Talks to *you*, not at a committee.
+* Uses sticky analogies before precise ADR language.
+* Puts **There are no Dumb Questions** boxes where people actually get stuck.
+* Ends chapters with **Bullet Points** you can re-read on a Monday morning.
+* Points you at real paths under `src/` and `docs/` — not fictional pseudocode.
+
+== Who this book is for
+
+* A developer joining the `identity-provider` repo.
+* Someone who can read Java / Spring, but has never lived inside this facade.
+* An operator-minded engineer who wants the *why* behind the runbook commands.
+
+== Who this book is *not* for
+
+* Someone looking for a Keycloak admin tutorial (we hide that on purpose).
+* Someone expecting Users/Roles APIs to be finished (Phase 3 is mid-flight —
+  Clients are in; Users/Roles are next).
+
+== How the chapters fit together
+
+[cols="1,3", options="header"]
+|===
+| Chapter | What your brain should walk away with
+
+| 1
+| What we sell: rented, isolated identity spaces.
+
+| 2
+| Management plane vs OIDC plane — never mix them up again.
+
+| 3
+| Compose + bootstrap + facade: your local lab.
+
+| 4
+| Operator API, device flow, `ROLE_operator`.
+
+| 5
+| Resumable onboarding (`PROVISIONING` → `READY`).
+
+| 6
+| Tenant API auth: path-bound JWT, I5, I9.
+
+| 7
+| OIDC clients + facade policy (I7, I8).
+
+| 8
+| Invariants and the testing culture that guards them.
+
+| 9
+| Package tour: where new code belongs.
+
+| 10
+| What's next and how not to paint yourself into a corner.
+|===
+
+[sidebar]
+.Your brain on identity systems
+****
+If you only memorize three words from this preface, make them:
+
+**Facade. Isolation. Invariant.**
+
+Everything else is an implementation detail that ADRs can argue about.
+****
+
+[TIP]
+====
+Keep https://github.com/ffetih/identity-provider/blob/main/docs/plan.md[`docs/plan.md`]
+open in another tab. This book teaches the mental model; the plan is the
+contract.
+====
