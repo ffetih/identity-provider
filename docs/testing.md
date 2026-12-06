@@ -167,6 +167,14 @@ Wiring is proven only by integration tests with real tokens.
 | Architecture (package review) | `ArchitectureTest#topLevelPackagesAreFreeOfCycles` | Top-level packages are free of dependency cycles | (expected) importing `api.ProblemTypes` into a `tenant` class |
 | Architecture (package review) | `ArchitectureTest#domainPackagesDoNotDependOnOuterPackages` | Domain packages (tenant, client) do not depend on web, security, adapter, or bootstrap packages | (expected) moving an exception base class back into `api` |
 | Architecture (package review) | `ArchitectureTest#sharedPackageDependsOnNoOtherApplicationPackage` | The shared package depends on no other application package | (expected) importing `api.ProblemTypes` into a `shared` base class |
+| Plan §4.4 (username) | `TenantUserServiceTest#acceptsValidUsernames` | Accepts valid lowercase usernames | (expected) tightening regex to reject dots |
+| Plan §4.4 (username) | `TenantUserServiceTest#rejectsInvalidUsernames` | Rejects invalid usernames with `InvalidUserException` | (expected) removing regex check in `Username` |
+| Plan §5.2 (users) | `TenantUserServiceTest#fullUserCrudAndSorting` | Creates, lists (sorted), updates, resets temporary password, and deletes users | (expected) removing `.sorted(...)` in `TenantUserService#list` |
+| Plan §4.4 (password) | `TenantUserServiceTest#rejectsBlankTemporaryPassword` | Rejects blank temporary passwords on create and reset before calling the store | (expected) removing `requireNonBlank` in `TenantUserService#setTemporaryPassword` |
+| Plan §5.2 (409, 404) | `TenantUserServiceTest#rejectsDuplicateAndMissingUsers` | Rejects duplicate usernames (409) and missing users (404) | (expected) returning `null` instead of throwing `UserNotFoundException` |
+| Plan §4.4, §5.2 | `KeycloakTenantUserStoreIT#fullUserLifecycleAndTemporaryPasswordEnforcement` | User CRUD, search, service-account exclusion, and `UPDATE_PASSWORD` on create & reset in real Keycloak | (expected) passing `temporary=false` in `KeycloakAdminApi#resetUserPassword` |
+| Plan §5.2 (409) | `KeycloakTenantUserStoreIT#duplicateUserMaps409ToUserAlreadyExists` | Duplicate username maps Keycloak 409 to `UserAlreadyExistsException` | (expected) letting `POST /users` 409 fall through to `KeycloakAdminException` |
+| Plan §5.2 (404) | `KeycloakTenantUserStoreIT#missingUserThrowsUserNotFound` | Getting or updating a missing user throws `UserNotFoundException` | (expected) letting 404 fall through to `KeycloakAdminException` |
 
 ## Not yet covered
 

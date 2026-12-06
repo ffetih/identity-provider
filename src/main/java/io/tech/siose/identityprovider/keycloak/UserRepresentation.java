@@ -4,7 +4,14 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-record UserRepresentation(String id, String username, boolean enabled, List<String> requiredActions) {
+record UserRepresentation(
+        String id,
+        String username,
+        String email,
+        String firstName,
+        String lastName,
+        boolean enabled,
+        List<String> requiredActions) {
     UserRepresentation {
         requiredActions = requiredActions == null ? List.of() : List.copyOf(requiredActions);
     }

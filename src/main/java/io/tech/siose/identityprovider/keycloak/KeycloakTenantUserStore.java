@@ -1,0 +1,106 @@
+package io.tech.siose.identityprovider.keycloak;
+
+import io.tech.siose.identityprovider.tenant.TenantId;
+import io.tech.siose.identityprovider.user.InvalidUserException;
+import io.tech.siose.identityprovider.user.TenantUser;
+import io.tech.siose.identityprovider.user.TenantUserStore;
+import io.tech.siose.identityprovider.user.UserAlreadyExistsException;
+import io.tech.siose.identityprovider.user.UserId;
+import io.tech.siose.identityprovider.user.UserNotFoundException;
+import io.tech.siose.identityprovider.user.Username;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** {@link TenantUserStore} backed by Keycloak realm users. */
+class KeycloakTenantUserStore implements TenantUserStore {
+
+    static final String REQUIRED_ACTION_UPDATE_PASSWORD = "UPDATE_PASSWORD";
+
+    private static final Logger log = LoggerFactory.getLogger(KeycloakTenantUserStore.class);
+
+    private final KeycloakAdminApi adminApi;
+
+    KeycloakTenantUserStore(KeycloakAdminApi adminApi) {
+        this.adminApi = Objects.requireNonNull(adminApi, "adminApi must not be null");
+    }
+
+    @Override
+    public Optional<TenantUser> find(TenantId tenantId, UserId userId) {
+        Objects.requireNonNull(tenantId, "tenantId must not be null");
+        Objects.requireNonNull(userId, "userId must not be null");
+        return adminApi.findUserById(tenantId.value(), userId.value()).map(KeycloakTenantUserStore::toTenantUser);
+    }
+
+    @Override
+    public List<TenantUser> list(TenantId tenantId, String search) {
+        Objects.requireNonNull(tenantId, "tenantId must not be null");
+        return adminApi.listUsers(tenantId.value(), search).stream()
+                .flatMap(user -> toTenantUserOrSkip(tenantId, user).stream())
+                .toList();
+    }
+
+    @Override
+    public TenantUser create(
+            TenantId tenantId,
+            Username username,
+            String email,
+            String firstName,
+            String lastName,
+            String temporaryPassword) {
+        try {
+            UserRepresentation created = adminApi.createUser(
+                    tenantId.value(), username.value(), email, firstName, lastName, temporaryPassword);
+            return toTenantUser(created);
+        } catch (KeycloakConflictException ex) {
+            throw new UserAlreadyExistsException(username.value());
+        }
+    }
+
+    @Override
+    public TenantUser update(
+            TenantId tenantId, UserId userId, String email, String firstName, String lastName, boolean enabled) {
+        adminApi.findUserById(tenantId.value(), userId.value())
+                .orElseThrow(() -> new UserNotFoundException(userId.value()));
+        UserRepresentation updated =
+                adminApi.updateUser(tenantId.value(), userId.value(), email, firstName, lastName, enabled);
+        return toTenantUser(updated);
+    }
+
+    @Override
+    public void setTemporaryPassword(TenantId tenantId, UserId userId, String temporaryPassword) {
+        adminApi.resetUserPassword(tenantId.value(), userId.value(), temporaryPassword);
+    }
+
+    @Override
+    public void delete(TenantId tenantId, UserId userId) {
+        adminApi.deleteUser(tenantId.value(), userId.value());
+    }
+
+    private Optional<TenantUser> toTenantUserOrSkip(TenantId tenantId, UserRepresentation user) {
+        try {
+            return Optional.of(toTenantUser(user));
+        } catch (InvalidUserException ex) {
+            log.warn(
+                    "Skipping malformed user '{}' in tenant '{}': {}",
+                    user.username(),
+                    tenantId.value(),
+                    ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private static TenantUser toTenantUser(UserRepresentation user) {
+        boolean passwordChangeRequired = user.requiredActions().contains(REQUIRED_ACTION_UPDATE_PASSWORD);
+        return new TenantUser(
+                new UserId(user.id()),
+                new Username(user.username()),
+                user.email(),
+                user.firstName(),
+                user.lastName(),
+                user.enabled(),
+                passwordChangeRequired);
+    }
+}
