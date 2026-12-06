@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import io.tech.siose.identityprovider.client.ClientAlreadyExistsException;
 import io.tech.siose.identityprovider.client.ClientId;
 import io.tech.siose.identityprovider.client.ClientNotFoundException;
 import io.tech.siose.identityprovider.client.ClientSecret;
@@ -72,7 +73,12 @@ class KeycloakTenantClientStore implements TenantClientStore {
             List<RedirectUri> redirectUris) {
         String secret = type.isConfidential() ? generateSecret() : null;
         TenantClientPayload payload = buildPayload(clientId, displayName, type, true, redirectUris, secret, Map.of());
-        ClientRepresentation created = adminApi.createTenantClient(tenantId.value(), payload);
+        ClientRepresentation created;
+        try {
+            created = adminApi.createTenantClient(tenantId.value(), payload);
+        } catch (KeycloakConflictException ex) {
+            throw new ClientAlreadyExistsException(clientId.value());
+        }
         return new CreatedTenantClient(toTenantClient(clientId, created), secret);
     }
 

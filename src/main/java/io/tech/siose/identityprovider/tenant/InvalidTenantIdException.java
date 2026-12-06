@@ -1,8 +1,10 @@
 package io.tech.siose.identityprovider.tenant;
 
-public class InvalidTenantIdException extends IllegalArgumentException {
+import io.tech.siose.identityprovider.api.DomainValidationException;
+
+public class InvalidTenantIdException extends DomainValidationException {
 
     public InvalidTenantIdException(String message) {
-        super(message);
+        super("tenantId", message);
     }
 }

@@ -1,15 +1,11 @@
 package io.tech.siose.identityprovider.tenant;
 
-public class TenantAlreadyExistsException extends RuntimeException {
+import io.tech.siose.identityprovider.api.ProblemTypes;
+import io.tech.siose.identityprovider.api.ResourceConflictException;
 
-    private final String tenantId;
+public class TenantAlreadyExistsException extends ResourceConflictException {
 
     public TenantAlreadyExistsException(String tenantId) {
-        super("Tenant '" + tenantId + "' already exists");
-        this.tenantId = tenantId;
-    }
-
-    public String tenantId() {
-        return tenantId;
+        super(ProblemTypes.TENANT_ALREADY_EXISTS, "Tenant Already Exists", "Tenant '" + tenantId + "' already exists.");
     }
 }
