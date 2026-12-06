@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img"
+     aria-labelledby="title desc" xmlns:c2pa="http://c2pa.org/manifest">
+  <title id="title">identity-provider developer guide cover</title>
+  <desc id="desc">Two separate planes reach one identity engine: the facade (management
+    plane) uses the private Admin API, while end users sign in directly at the public OIDC
+    endpoints without passing the facade.</desc>
+
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#1e2630" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="70%" stop-color="#0f1318" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#0f1318" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Stage -->
+  <rect width="1200" height="675" fill="#141820"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#c45c26"/>
+
+  <!-- Header -->
+  <text x="64" y="60" fill="#c45c26" font-family="Georgia, 'Times New Roman', serif"
+        font-size="18" letter-spacing="4">DEVELOPER GUIDE</text>
+  <text x="64" y="118" fill="#f3f0ea" font-family="Georgia, 'Times New Roman', serif"
+        font-size="52" font-weight="700">identity-provider</text>
+  <text x="64" y="160" fill="#b7c0cc" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="22">A brain-friendly tour of the multi-tenant identity facade</text>
+
+  <!-- ===================== Lane 1: Management plane ===================== -->
+  <text x="64" y="212" fill="#c45c26" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="14" font-weight="700" letter-spacing="2">MANAGEMENT PLANE</text>
+
+  <!-- Actors -->
+  <rect x="64" y="228" width="220" height="130" rx="12" fill="#1b222c"
+        stroke="#3a4554" stroke-width="2"/>
+  <text x="84" y="270" fill="#f3f0ea" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="18" font-weight="600">Operator</text>
+  <text x="84" y="298" fill="#f3f0ea" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="18" font-weight="600">Tenant backend</text>
+  <text x="84" y="336" fill="#8b95a3" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">REST + bearer JWT</text>
+
+  <!-- Arrow: actors -> facade -->
+  <path d="M284 293 H330" stroke="#c45c26" stroke-width="3" fill="none"/>
+  <polygon points="330,287 346,293 330,299" fill="#c45c26"/>
+
+  <!-- Facade -->
+  <rect x="346" y="228" width="400" height="130" rx="12" fill="#232b36"
+        stroke="#c45c26" stroke-width="3"/>
+  <text x="370" y="258" fill="#c45c26" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13" font-weight="700" letter-spacing="3">FACADE · SPRING BOOT</text>
+  <text x="370" y="296" fill="#f3f0ea" font-family="Georgia, 'Times New Roman', serif"
+        font-size="28" font-weight="700">Trust boundary</text>
+  <text x="370" y="320" fill="#b7c0cc" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="15">with a REST accent</text>
+  <text x="370" y="344" fill="#9aa5b4" font-family="Consolas, Menlo, monospace"
+        font-size="13">/v1/operator/**   /v1/tenants/{id}/**</text>
+  <!-- Lock -->
+  <rect x="690" y="270" width="34" height="26" rx="4" fill="none" stroke="#c45c26" stroke-width="3"/>
+  <path d="M698 270 v-8 a9 9 0 0 1 18 0 v8" fill="none" stroke="#c45c26" stroke-width="3"/>
+
+  <!-- ===================== Engine (behind both planes) ===================== -->
+  <rect x="882" y="196" width="254" height="390" rx="12" fill="#1a222c"
+        stroke="#5b6573" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="1009" y="224" text-anchor="middle" fill="#8b95a3"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13"
+        letter-spacing="3">IDENTITY ENGINE</text>
+
+  <!-- Port: Admin API -->
+  <rect x="902" y="248" width="214" height="90" rx="8" fill="#141820"
+        stroke="#3a4554" stroke-width="2"/>
+  <text x="922" y="282" fill="#f3f0ea" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="17" font-weight="600">Admin API</text>
+  <text x="922" y="306" fill="#9aa5b4" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">service account only</text>
+  <text x="922" y="326" fill="#9aa5b4" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">never exposed to tenants</text>
+
+  <!-- Port: OIDC endpoints -->
+  <rect x="902" y="466" width="214" height="96" rx="8" fill="#141820"
+        stroke="#3a4554" stroke-width="2"/>
+  <text x="922" y="500" fill="#f3f0ea" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="17" font-weight="600">OIDC endpoints</text>
+  <text x="922" y="524" fill="#9aa5b4" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">login · token · JWKS</text>
+  <text x="922" y="544" fill="#9aa5b4" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">discovery · one realm per tenant</text>
+
+  <!-- Arrow: facade -> Admin API -->
+  <path d="M746 293 H886" stroke="#c45c26" stroke-width="3" fill="none"/>
+  <polygon points="886,287 902,293 886,299" fill="#c45c26"/>
+  <text x="824" y="280" text-anchor="middle" fill="#8b95a3"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">private</text>
+
+  <!-- ===================== Lane 2: OIDC plane ===================== -->
+  <text x="64" y="440" fill="#c45c26" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="14" font-weight="700" letter-spacing="2">OIDC PLANE</text>
+
+  <!-- Actor -->
+  <rect x="64" y="456" width="220" height="112" rx="12" fill="#1b222c"
+        stroke="#3a4554" stroke-width="2"/>
+  <text x="84" y="498" fill="#f3f0ea" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="18" font-weight="600">End user</text>
+  <text x="84" y="524" fill="#9aa5b4" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="14">browser · tenant app</text>
+  <text x="84" y="548" fill="#8b95a3" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="13">resource servers: JWKS</text>
+
+  <!-- Arrow: end user -> OIDC endpoints, bypassing the facade -->
+  <path d="M284 514 H886" stroke="#c45c26" stroke-width="3" fill="none"/>
+  <polygon points="886,508 902,514 886,520" fill="#c45c26"/>
+  <text x="546" y="500" text-anchor="middle" fill="#b7c0cc"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">
+    Authorization Code + PKCE
+  </text>
+  <text x="854" y="500" text-anchor="middle" fill="#8b95a3"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">public</text>
+  <text x="546" y="540" text-anchor="middle" fill="#8b95a3"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+    standard OIDC · no facade hop
+  </text>
+
+  <!-- Footer stamp -->
+  <rect x="64" y="604" width="280" height="42" fill="none" stroke="#c45c26"
+        stroke-width="2" stroke-dasharray="6 4" transform="rotate(-1 64 604)"/>
+  <text x="84" y="631" fill="#c45c26" font-family="Segoe UI, Helvetica, Arial, sans-serif"
+        font-size="16" font-weight="700" letter-spacing="1"
+        transform="rotate(-1 84 631)">TWO PLANES. ONE FACADE.</text>
+
+  <text x="1136" y="640" text-anchor="end" fill="#5b6573"
+        font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+    docs/developer-book
+  </text>
+
+  <rect width="1200" height="675" fill="url(#fade)"/>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTozYWRiOWY2Yi00MzQ4LTQ1YmYtOGNkMi0xZDljZDg3MzdjNWIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaIt5QjhmgNHP1kN35WX7nqQAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjNmFhYmYwMy0yYWY0LTQ3MmYtYjg1MC02MGY5N2IzNDY0ZDVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoQ4QLpEHwBm/IkLj04WOzuwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg62JRw8OiY5TXo4yjXAJUh9Nycu5XZONXfus9QII849GkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaEScNovvO3sx5t/DXvoSEyUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBhfub88S2rwGvn66sae8EwdVVWJq8Y9HQGDq3U/XEeEZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GR2nZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjNhZGI5ZjZiLTQzNDgtNDViZi04Y2QyLTFkOWNkODczN2M1Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjdmNDMzYjNiLTNhZTQtNGMzYy1hY2Q0LTk4Y2QxMDExMTU0ZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDrYlHDw6JjlNejjKNcAlSH03Jy7ldk41d+6z1Agjzj0aJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg5UNuh80WPRIrhHJkqpB0bYN00jAgcbXyETZtVtPkbZeiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggGA8wUVvDkM5Y89rBRB7dgfDeu9CNHfPLDedptJj0H9t0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJ02Km7ZFtxjKXcB3W1HmIg1UHWEccTPKMF5buFaPVNVjAKGX+RPCsWbU3VySRo9MskF0JvVYd43tjc1/uR57QA=</c2pa:manifest></metadata></svg>

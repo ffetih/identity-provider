@@ -45,9 +45,25 @@ ifdef::backend-html5[]
     transform: rotate(-2deg);
   }
   pre.highlight > code { font-size: 0.92em; }
+  .imageblock.cover {
+    margin: 1.5rem 0 2.5rem;
+  }
+  .imageblock.cover img {
+    width: 100%;
+    border-radius: 4px;
+    box-shadow: 0 12px 40px rgba(20, 24, 32, 0.35);
+  }
+  .imageblock.cover .title {
+    color: #6d7785;
+    font-size: 0.9rem;
+    font-style: italic;
+  }
 </style>
 ++++
 endif::[]
+
+[.cover]
+image::cover.svg[Two planes reach one identity engine: the facade manages tenants through the private Admin API, end users sign in directly over OIDC,width=100%,alt="Cover: the management plane goes through the facade to the Admin API; the OIDC plane goes straight to the engine's OIDC endpoints"]
 
 [preface]
 include::chapters/00-how-to-use-this-book.adoc[]

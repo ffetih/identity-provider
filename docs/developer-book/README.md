@@ -27,6 +27,7 @@ asciidoctor-pdf -D docs/developer-book/dist docs/developer-book/book.adoc
 
 ```text
 book.adoc                 # master document (includes all chapters)
+images/cover.svg          # cover: two planes reaching one identity engine
 chapters/                 # preface + chapters + appendix
 README.md                 # this file
 ```
