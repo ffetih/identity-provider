@@ -115,6 +115,13 @@ kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.audi
   log collector and a central, append-only store outside the reach of the
   audited system. That is the next step: Grafana Loki with Grafana (next to
   Prometheus), delivered by Argo CD in Phase 6 (plan §6.2).
+- **Only audit lines are sanitised.** Other log lines can still carry what a
+  developer passes in, for example an engine error message or a username.
+  Redacting secrets and personal data (PII) in *all* output, for KVKK/GDPR, is
+  planned as the first step of Phase 6, before logs are shipped to Loki: a
+  central masking layer (`StructuredLoggingJsonMembersCustomizer` for JSON, a
+  Logback converter for plain text) plus tests that write a token or an e-mail
+  address on purpose and expect it masked.
 - A new state-changing endpoint is audited only if someone adds `@Audited`.
   The tests cover today's endpoints; a reviewer has to check new ones.
 - Keycloak's own events (sign-ins, failed logins, admin events) are separate
