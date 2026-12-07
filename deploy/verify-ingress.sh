@@ -46,6 +46,17 @@ check() {
 
 echo "Ingress allowlist check against $BASE_URL"
 
+# A freshly started pod can fail its very first DNS lookup or connection while
+# its network is still being set up. Wait (up to ~20 s) until the entry point
+# answers at all, so that start-up noise isn't reported as a routing failure.
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  if [ "$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' "$BASE_URL/")" != "000" ]; then
+    break
+  fi
+  echo "Waiting for $BASE_URL to answer ($i/10)"
+  sleep 2
+done
+
 echo "--- Allowed: Tenant API and tenant OIDC plane"
 check ROUTED  "/v1/tenants/$PROBE/users"
 check ROUTED  "/realms/$PROBE/.well-known/openid-configuration"
