@@ -159,7 +159,12 @@ Every error is an RFC 9457 problem (`application/problem+json`) with a stable `t
 | `502 identity-backend-error` | The identity engine answered with an error | Retry later; report the `correlationId` if it persists |
 | `503 identity-backend-unavailable` | The identity engine is unreachable | Retry after the `Retry-After` seconds |
 
-See ADR-0009 for how engine failures are mapped.
+Every response carries an `X-Correlation-Id` header. Quote it when you report a problem: the
+operator finds the matching log lines with it. You can also send your own id in the
+`X-Correlation-Id` request header (letters, digits, `.`, `_`, `-`, up to 64 characters) to follow
+one request through your system and ours; any other value is replaced.
+
+See ADR-0009 for how engine failures are mapped and ADR-0016 for correlation ids.
 
 ## 7. Sign users in and protect your APIs
 

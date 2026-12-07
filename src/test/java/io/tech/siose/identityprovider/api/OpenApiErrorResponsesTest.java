@@ -31,7 +31,8 @@ class OpenApiErrorResponsesTest {
     private static final Pattern OPERATION_ID = Pattern.compile("operationId: (\\S+)");
 
     @Test
-    @DisplayName("Adds the shared Problem schema and the seven error responses, with Retry-After on 503")
+    @DisplayName(
+            "Adds the shared Problem schema and the seven error responses, with X-Correlation-Id on all and Retry-After on 503")
     void addsSharedComponents() {
         Components components = new Components();
         OpenApiErrorResponses.apply(new OpenAPI(), components, "Forbidden here");
@@ -49,6 +50,8 @@ class OpenApiErrorResponsesTest {
         assertThat(components.getResponses().get("Forbidden").getDescription()).isEqualTo("Forbidden here");
         assertThat(components.getResponses().get("ServiceUnavailable").getHeaders())
                 .containsKey("Retry-After");
+        assertThat(components.getResponses().values())
+                .allSatisfy(response -> assertThat(response.getHeaders()).containsKey("X-Correlation-Id"));
         assertThat(components.getResponses().get("NotFound").getContent())
                 .containsKey(OpenApiErrorResponses.PROBLEM_MEDIA_TYPE);
     }
