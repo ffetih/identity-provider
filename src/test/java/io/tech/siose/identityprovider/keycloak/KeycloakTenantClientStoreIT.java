@@ -264,7 +264,7 @@ class KeycloakTenantClientStoreIT {
     void clientsAndTheirSecretsAreIsolatedPerTenant() {
         ClientId id = new ClientId("shared-app");
         String acmeSecret = clientService
-                .create(TENANT, id, "Acme app", TenantClientType.SERVICE_M2M, List.of())
+                .create(TENANT, id, "Acme app", TenantClientType.SERVICE_M2M, List.of(), List.of())
                 .clientSecret();
 
         assertThatThrownBy(() -> clientService.get(OTHER_TENANT, id)).isInstanceOf(ClientNotFoundException.class);
@@ -276,7 +276,7 @@ class KeycloakTenantClientStoreIT {
 
         // The same client ID is free in globex, with its own secret
         String globexSecret = clientService
-                .create(OTHER_TENANT, id, "Globex app", TenantClientType.SERVICE_M2M, List.of())
+                .create(OTHER_TENANT, id, "Globex app", TenantClientType.SERVICE_M2M, List.of(), List.of())
                 .clientSecret();
         assertThat(globexSecret).isNotEqualTo(acmeSecret);
 
