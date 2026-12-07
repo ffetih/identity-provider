@@ -792,6 +792,10 @@ components:
           type: string
         enabled:
           type: boolean
+        postLogoutRedirectUris:
+          type: array
+          items:
+            type: string
         redirectUris:
           type: array
           items:
@@ -818,6 +822,10 @@ components:
         displayName:
           type: string
           minLength: 1
+        postLogoutRedirectUris:
+          type: array
+          items:
+            type: string
         redirectUris:
           type: array
           items:
@@ -880,6 +888,10 @@ components:
           type: string
         enabled:
           type: boolean
+        postLogoutRedirectUris:
+          type: array
+          items:
+            type: string
         redirectUris:
           type: array
           items:
@@ -960,6 +972,10 @@ components:
           minLength: 1
         enabled:
           type: boolean
+        postLogoutRedirectUris:
+          type: array
+          items:
+            type: string
         redirectUris:
           type: array
           items:
