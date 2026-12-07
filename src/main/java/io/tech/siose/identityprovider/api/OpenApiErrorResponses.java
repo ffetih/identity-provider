@@ -142,6 +142,12 @@ final class OpenApiErrorResponses {
     private static ApiResponse problem(String description) {
         return new ApiResponse()
                 .description(description)
+                .addHeaderObject(
+                        CorrelationIdFilter.HEADER,
+                        new Header()
+                                .description("This request's correlation id (ADR-0016): yours if you sent a valid "
+                                        + "one, otherwise generated. Quote it in support requests")
+                                .schema(typed("string")))
                 .content(new Content()
                         .addMediaType(
                                 PROBLEM_MEDIA_TYPE,
@@ -161,7 +167,8 @@ final class OpenApiErrorResponses {
                 .addProperty("detail", typed("string"))
                 .addProperty("instance", typed("string").format("uri"))
                 .addProperty(
-                        "correlationId", typed("string").description("Present on 5xx; quote it in support requests"))
+                        "correlationId",
+                        typed("string").description("Present on 5xx; the same value as the X-Correlation-Id header"))
                 .addProperty("errors", typed("array").items(fieldError).description("Present on 400"));
     }
 

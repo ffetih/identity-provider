@@ -32,16 +32,17 @@ flowchart LR
 | **Phase 2** | Operator API (resumable onboard, list, inspect, suspend/activate, rotate), I9/I10/I11 tests, runbook | ✅ Done ([`v0.2.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.2.0)) |
 | **Phase 3** | Tenant Management API (`/v1/tenants/{id}/...`), strict cross-tenant isolation, Users/Roles/Clients CRUD, ADR-0006..0009 | ✅ Done ([`v0.3.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.3.0)) |
 | **Phase 4** | End-user OIDC verification (PKCE login, JWKS validation, custom login theme, I6, ADR-0010..0011) | ✅ Done ([`v0.4.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.4.0)) |
-| **Phase 5** | Kubernetes (k3d), GitOps (Argo CD), SOPS secrets, Ingress allowlist | 🔜 Next |
-| **Phase 6** | Observability (Micrometer/OTel) & documentation site | Planned |
+| **Phase 5** | Kubernetes (k3d), GitOps (Argo CD), SOPS secrets, Ingress allowlist (I1–I3), NetworkPolicies, structured and audit logging, ADR-0012..0016 | ✅ Done ([`v0.5.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.5.0)) |
+| **Phase 6** | Log redaction (PII, secrets), observability (Prometheus, Grafana, Loki) & documentation site | 🔜 Next |
 
 ## Documentation
 
 - **Plan & Invariants:** [docs/plan.md](docs/plan.md)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md) · [ADR-0013](docs/adr/0013-ingress-allowlist.md) · [ADR-0014](docs/adr/0014-in-cluster-isolation.md) · [ADR-0015](docs/adr/0015-sops-and-argocd-gitops.md) · [ADR-0016](docs/adr/0016-structured-and-audit-logging.md)
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
-- **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
+- **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md) — includes the k3d operator door and reading the audit log
+- **Kubernetes Deployment:** [deploy/README.md](deploy/README.md) — k3d, Argo CD, SOPS, and the Ingress / NetworkPolicy checks
 - **Tenant API Guide:** [docs/tenant-api-guide.md](docs/tenant-api-guide.md) — token, clients, users, roles, errors, sign-in
 - **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 - **Developer Book (AsciiDoc):** [docs/developer-book/](docs/developer-book/)
@@ -113,6 +114,29 @@ Build them locally from the repository root:
 docker build -t identity-provider:dev .
 docker build -t identity-provider-keycloak:dev -f docker/keycloak/Dockerfile .
 ```
+
+## Run on Kubernetes
+
+The same stack runs on a local k3d cluster, delivered by Argo CD from `main`
+([deploy/README.md](deploy/README.md)):
+
+```mermaid
+flowchart LR
+    Git["GitHub main<br/>deploy/overlays/local"] -->|"watches"| Argo["Argo CD<br/>+ KSOPS (age key)"]
+    Argo -->|"syncs, decrypts secret.enc.yaml,<br/>runs PostSync bootstrap"| NS["namespace identity-provider<br/>Postgres · Keycloak · facade"]
+    Browser["Browser / tenant app"] -->|"id.localtest.me:8080"| Traefik["Traefik<br/>Ingress allowlist (I1–I3)"]
+    Traefik --> NS
+    Operator["Operator"] -->|"kubectl port-forward"| NS
+```
+
+- **Two doors** (ADR-0013): tenants and end users come in through the Ingress allowlist; the
+  operator plane (`platform` realm, `/v1/operator/**`) is reachable only by `kubectl port-forward`.
+- **Inner wall** (ADR-0014): NetworkPolicies allow only the connections the system needs.
+- **Secrets in Git, encrypted** (ADR-0015): SOPS + age, decrypted inside Argo CD by KSOPS.
+- **Logs** (ADR-0016): JSON in the cluster, a correlation id per request, and an audit line for
+  every state change or refused request.
+- **Proof:** `deploy/verify-ingress.sh` and `deploy/verify-networkpolicies.sh` check the walls on a
+  live cluster.
 
 ## Code formatting
 

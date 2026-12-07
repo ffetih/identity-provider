@@ -732,18 +732,36 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
       description: The identity engine answered with an error (`identity-backend-error`)
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     BadRequest:
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
       description: "Invalid request (`validation-failed`), with the failing fields"
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     Conflict:
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
       description: "Conflicts with the current state, for example it already exists"
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     Forbidden:
       content:
         application/problem+json:
@@ -751,12 +769,24 @@ components:
             $ref: "#/components/schemas/Problem"
       description: "Forbidden: the tenant is suspended (`tenant-suspended`) or the\
         \ resource is protected (`protected-client`)"
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     NotFound:
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
       description: The resource does not exist
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     ServiceUnavailable:
       content:
         application/problem+json:
@@ -769,12 +799,23 @@ components:
           description: Seconds to wait before retrying
           schema:
             type: integer
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
     Unauthorized:
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
       description: Missing or invalid bearer token
+      headers:
+        X-Correlation-Id:
+          description: "This request's correlation id (ADR-0016): yours if you sent\
+            \ a valid one, otherwise generated. Quote it in support requests"
+          schema:
+            type: string
   schemas:
     ClientListResponse:
       type: object
@@ -908,7 +949,7 @@ components:
       properties:
         correlationId:
           type: string
-          description: Present on 5xx; quote it in support requests
+          description: Present on 5xx; the same value as the X-Correlation-Id header
         detail:
           type: string
         errors:
