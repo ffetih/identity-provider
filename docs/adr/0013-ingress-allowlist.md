@@ -133,7 +133,7 @@ same file runs from the host and from a `curlimages/curl` pod.
 
 - `IngressRoute` ties the routing to Traefik. Moving to another controller
   means rewriting this file (and re-running the script).
-- Pods can still call `keycloak:8080` directly. Inside the cluster, isolation
-  needs NetworkPolicies, which is later Phase 5 hardening work.
+- The Ingress controls only what comes from outside. Isolation inside the
+  cluster is the job of NetworkPolicies (ADR-0014).
 - Changing the platform frontend URL on an existing installation needs a
   manual update or a fresh bootstrap.

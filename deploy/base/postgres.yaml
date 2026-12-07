@@ -3,6 +3,9 @@ kind: Service
 metadata:
   name: postgres
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
 spec:
   clusterIP: None
   selector:
@@ -17,6 +20,9 @@ kind: StatefulSet
 metadata:
   name: postgres
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
 spec:
   serviceName: postgres
   replicas: 1
@@ -27,6 +33,8 @@ spec:
     metadata:
       labels:
         app: postgres
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/component: database
     spec:
       containers:
         - name: postgres
