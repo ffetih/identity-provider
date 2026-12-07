@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-provider-config
+  namespace: identity-provider
+data:
+  KC_DB: postgres
+  KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+  KC_DB_USERNAME: keycloak
+  KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap
+  KC_HTTP_ENABLED: "true"
+  KC_PROXY_HEADERS: xforwarded
+  KC_HOSTNAME: http://localhost:8080
+  IDENTITY_PROVIDER_ISSUER_BASE_URL: http://localhost:8080
+  IDENTITY_PROVIDER_KEYCLOAK_BASE_URL: http://keycloak:8080
+  IDENTITY_PROVIDER_OPERATOR_ISSUER: http://localhost:8080/realms/platform
+  IDENTITY_PROVIDER_OPERATOR_JWK_SET_URI: http://keycloak:8080/realms/platform/protocol/openid-connect/certs
+  BOOTSTRAP_KEYCLOAK_URL: http://keycloak:8080
+  BOOTSTRAP_ADMIN_USERNAME: bootstrap
+  BOOTSTRAP_OPERATOR_USERNAME: operator
