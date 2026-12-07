@@ -226,10 +226,12 @@ Wiring is proven only by integration tests with real tokens.
 | ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#addsOperationSpecificErrors` | Each operation gets 401, 403, 503, its own errors, and 502 unless it never calls the engine | (expected) adding 502 to `getTenantConfiguration` |
 | ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#undocumentedOperationFailsFast` | An operation missing from the error table fails spec generation | (expected) skipping operations without an entry |
 | ADR-0009 (OpenAPI) | `OpenApiErrorResponsesTest#tableMatchesCommittedSpecs` | The error table lists exactly the operations of the committed specs | (expected) leaving a removed operation in `ERRORS_BY_OPERATION` |
+| Plan §6.2, §4.4, I6 | `EndUserOidcIT#authorizationCodePkceForcedPasswordChangeResourceServerValidationAndI6` | Full Auth Code + PKCE (`S256`) login with forced `UPDATE_PASSWORD`, tenant role in JWT, own resource server accepts and tenant B resource server rejects (I6) | (expected) validating tenant A's token with tenant A's decoder instead of tenant B's |
+| Plan §6.2, I6 | `EndUserOidcIT#m2mClientCredentialsFlowValidatedByResourceServerAndRejectedCrossTenant` | M2M `client_credentials` token accepted by own resource server, rejected by tenant B (I6), and refused by Tenant API | (expected) omitting `azp=tenant-management` in `TenantAuthenticationManagerResolver` |
+| Plan §6.2, I9 | `EndUserOidcIT#suspendBlocksEndUserOidcSignInAndM2mTokensAndActivateRestoresBoth` | Suspending a tenant via Operator API blocks end-user OIDC sign-in (400) and M2M tokens (403); activate restores both | (expected) not disabling the realm in `KeycloakTenantStore#setEnabled` |
 
 ## Not yet covered
 
 | Invariant | Planned in |
 |---|---|
 | I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
-| I6 (tenant A's token rejected by tenant B's resource server) | Phase 4 |
