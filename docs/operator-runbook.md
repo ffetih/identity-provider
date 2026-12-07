@@ -87,6 +87,9 @@ curl -i -sS -X POST http://localhost:8080/v1/operator/tenants \
 - If `201` was lost in transit, retrying returns `409 Conflict`
   (`tenant-already-exists`); use **Rotate credentials** below to issue a new
   secret.
+- Newly onboarded tenants automatically use the unbranded `identity-provider`
+  login theme (ADR-0010). Tenants onboarded before that theme was introduced
+  retain the previous theme until updated in Keycloak.
 
 Verify the tenant's management client can obtain a token:
 
