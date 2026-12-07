@@ -42,6 +42,7 @@ flowchart LR
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
+- **Tenant API Guide:** [docs/tenant-api-guide.md](docs/tenant-api-guide.md) — token, clients, users, roles, errors, sign-in
 - **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 - **Developer Book (AsciiDoc):** [docs/developer-book/](docs/developer-book/)
 
