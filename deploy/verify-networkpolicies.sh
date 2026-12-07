@@ -24,7 +24,9 @@ run_probe() {
   n=$((n + 1))
   local args=(-n "$NS" "np-probe-$$-$n" --rm -i -q --restart=Never --image="$image")
   [ -n "$labels" ] && args+=(--labels="$labels")
-  kubectl run "${args[@]}" --command -- sh -c "$cmd" 2>/dev/null | tr -d '\r'
+  # Give kube-router a moment to add the new probe pod's IP to its NetworkPolicy ipsets
+  # (noticeable once Argo CD's own NetworkPolicies are also present in the cluster).
+  kubectl run "${args[@]}" --command -- sh -c "sleep 2; $cmd" 2>/dev/null | tr -d '\r'
 }
 
 report() {
