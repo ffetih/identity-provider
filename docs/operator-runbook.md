@@ -192,15 +192,19 @@ the facade logs JSON, so `jq` can filter it:
 
 ```bash
 # All audit lines
-kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.audit)'
+kubectl -n identity-provider logs deploy/identity-provider | jq -cR 'fromjson? | select(.audit)'
 
 # One tenant, only refusals
 kubectl -n identity-provider logs deploy/identity-provider \
-  | jq -c 'select(.audit and .tenantId == "acme" and .auditOutcome == "denied")'
+  | jq -cR 'fromjson? | select(.audit and .tenantId == "acme" and .auditOutcome == "denied")'
 
 # Everything about one request: the correlationId from an error response or X-Correlation-Id header
-kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.correlationId == "<id>")'
+kubectl -n identity-provider logs deploy/identity-provider | jq -cR 'fromjson? | select(.correlationId == "<id>")'
 ```
+
+`-R` with `fromjson?` skips lines that aren't JSON: the JVM prints
+`Picked up JAVA_TOOL_OPTIONS: …` before logging starts, and plain `jq` would stop
+at that first line.
 
 Fields: `auditAction`, `auditOutcome` (`success` / `denied` / `failure`),
 `httpStatus`, `actorType` and `actor`, `tenantId`, `resource`, `correlationId`.
