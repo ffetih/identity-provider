@@ -36,10 +36,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtDecoders;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -82,6 +87,7 @@ class EndUserOidcIT {
     private String tenantADiscoveryUrl;
     private String tenantBIssuer;
     private String billingWorkerSecret;
+    private String reportsWorkerSecret;
 
     @Autowired
     private MockMvc mockMvc;
@@ -148,6 +154,22 @@ class EndUserOidcIT {
                 .getResponse()
                 .getContentAsString();
         billingWorkerSecret = (String) readJsonMap(billingJson).get("clientSecret");
+
+        String reportsJson = mockMvc.perform(post("/v1/tenants/tenant-a/clients")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tenantAMgmtToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clientId": "reports-worker",
+                                  "displayName": "Reports Worker",
+                                  "type": "SERVICE_M2M"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        reportsWorkerSecret = (String) readJsonMap(reportsJson).get("clientSecret");
 
         String aliceJson = mockMvc.perform(post("/v1/tenants/tenant-a/users")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tenantAMgmtToken)
@@ -330,6 +352,24 @@ class EndUserOidcIT {
     }
 
     @Test
+    @DisplayName("Resource Server restricts intra-tenant callers via azp allowlist (ADR-0011)")
+    void resourceServerCanRestrictIntraTenantCallersByAzp() {
+        String billingToken = clientCredentialsToken("tenant-a", "billing-worker", billingWorkerSecret);
+        String reportsToken = clientCredentialsToken("tenant-a", "reports-worker", reportsWorkerSecret);
+
+        NimbusJwtDecoder billingApiDecoder = (NimbusJwtDecoder) JwtDecoders.fromOidcIssuerLocation(tenantAIssuer);
+        billingApiDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(tenantAIssuer),
+                new JwtClaimValidator<String>("azp", "billing-worker"::equals)));
+
+        Jwt accepted = billingApiDecoder.decode(billingToken);
+        assertThat(accepted.getClaimAsString("azp")).isEqualTo("billing-worker");
+
+        // Same tenant (tenant-a), valid signature & issuer, but different calling client -> rejected
+        assertThatThrownBy(() -> billingApiDecoder.decode(reportsToken)).isInstanceOf(JwtValidationException.class);
+    }
+
+    @Test
     @DisplayName(
             "Suspending tenant-a via Operator API blocks end-user OIDC sign-in and M2M tokens; activate restores both (I9)")
     void suspendBlocksEndUserOidcSignInAndM2mTokensAndActivateRestoresBoth() throws Exception {
@@ -361,6 +401,7 @@ class EndUserOidcIT {
             HttpResponse<String> suspendedLogin = http.send(
                     HttpRequest.newBuilder(URI.create(authUrl)).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(suspendedLogin.statusCode()).isEqualTo(400);
+            assertThat(suspendedLogin.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
 
             assertThatThrownBy(() -> clientCredentialsToken("tenant-a", "billing-worker", billingWorkerSecret))
                     .isInstanceOf(HttpClientErrorException.Forbidden.class)
