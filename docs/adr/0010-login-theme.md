@@ -51,6 +51,10 @@ tenant's `displayName` without exposing engine branding.
 - The minimal `template.ftl` intentionally omits the stock template's language
   picker and "attempted username / restart login" link on required-action
   pages; acceptable for v1.
+- Omitting Keycloak's `<script type="importmap">` (which loads
+  `common/keycloak/vendor/rfc4648/rfc4648.js`) works for password login, but
+  if passkeys or WebAuthn are enabled in the future their scripts will require
+  bringing that import map back into `template.ftl`.
 - Tenants onboarded before this theme existed keep the previous theme until
   migrated (noted in `docs/operator-runbook.md`).
 - Per-tenant visual branding (custom logo and colours, plan §3.3) is deferred

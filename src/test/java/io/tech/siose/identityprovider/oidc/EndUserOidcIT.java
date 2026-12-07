@@ -357,7 +357,8 @@ class EndUserOidcIT {
         String billingToken = clientCredentialsToken("tenant-a", "billing-worker", billingWorkerSecret);
         String reportsToken = clientCredentialsToken("tenant-a", "reports-worker", reportsWorkerSecret);
 
-        NimbusJwtDecoder billingApiDecoder = (NimbusJwtDecoder) JwtDecoders.fromOidcIssuerLocation(tenantAIssuer);
+        NimbusJwtDecoder billingApiDecoder =
+                NimbusJwtDecoder.withIssuerLocation(tenantAIssuer).build();
         billingApiDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(tenantAIssuer),
                 new JwtClaimValidator<String>("azp", "billing-worker"::equals)));

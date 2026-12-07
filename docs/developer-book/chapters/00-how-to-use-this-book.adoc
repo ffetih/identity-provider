@@ -26,8 +26,8 @@ I break this?" moments. So this book does a few things on purpose:
 == Who this book is *not* for
 
 * Someone looking for a Keycloak admin tutorial (we hide that on purpose).
-* Someone expecting Kubernetes manifests or end-user OIDC verification to be
-  finished yet (Phase 3 / `v0.3.0` is done; Phase 4–6 are next).
+* Someone expecting Kubernetes manifests or Ingress allowlist enforcement to be
+  finished yet (Phase 4 / `v0.4.0` is done; Phase 5–6 are next).
 
 == How the chapters fit together
 

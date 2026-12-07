@@ -20,12 +20,12 @@
 | Done (`v0.3.0`) — auth, configuration, clients, users, roles, error mapping (ADR-0006..0009)
 
 | 4
-| End-user OIDC verification + I6
-| Next
+| End-user OIDC verification + I6 + custom login theme
+| Done (`v0.4.0`) — PKCE (`S256`), JWKS & I6, M2M, custom login theme, ADR-0010..0011
 
 | 5
 | k3d / Argo CD / SOPS / Ingress allowlist (I1–I3)
-| Planned
+| Next
 
 | 6
 | Micrometer / OTel + docs site
@@ -34,15 +34,14 @@
 
 == Near-term build advice
 
-*When you build Phase 4 (End-user OIDC verification):*
+*When you build Phase 5 (Kubernetes, GitOps, Ingress allowlist):*
 
-* Verify Authorization Code + PKCE sign-in end to end against a real tenant
-  client created through the Tenant API (including forced `UPDATE_PASSWORD`
-  change on first login)
-* Prove **I6** against real Keycloak keys: a token issued by Tenant A must be
-  rejected by Tenant B's resource server (different issuer and signing keys)
-* Keep the login theme minimal — remember, the facade still never proxies
-  passwords (ADR-0001)
+* Enforce **I1–I3** at the Ingress layer: expose only tenant OIDC endpoints and
+  the Tenant API — never Keycloak Admin Console/API, `master`/`platform` OIDC,
+  `/realms/{tenant}/account`, or the Operator API
+* Ship `themes/identity-provider` into the cluster deployment (image layer or
+  mounted volume) so the unbranded login theme works outside local Compose
+* Keep all secrets encrypted with SOPS + age in GitOps manifests
 
 *When you touch security:*
 
@@ -76,8 +75,8 @@ When in doubt, re-read Chapter 2 and the invariant table.
 
 == Bullet Points
 
-* Phase 3 (`v0.3.0`) is complete; Phase 4 (end-user OIDC verification + I6) is next.
-* Phases 4–6 add verification, hard exposure controls, and observability.
+* Phase 4 (`v0.4.0`) is complete; Phase 5 (Kubernetes, GitOps, Ingress allowlist I1–I3) is next.
+* Phases 5–6 add hard exposure controls and observability.
 * Document decisions where the next developer will look.
 * Tests + ADRs + OpenAPI snapshots are the review checklist.
 * Don't punch holes in the planes.

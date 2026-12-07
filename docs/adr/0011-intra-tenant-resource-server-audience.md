@@ -66,3 +66,7 @@ every tenant token.
 - Resource Servers in multi-API tenants must maintain an explicit allowlist of
   authorized client IDs (`azp`) rather than checking a single logical `aud`
   name until a future API-audience feature is added.
+- In v1, M2M (`SERVICE_M2M`) clients cannot hold tenant roles — roles can only
+  be assigned to tenant users and service-account users are hidden (ADR-0007,
+  ADR-0008). For machine callers, the `azp` allowlist is therefore the *only*
+  intra-tenant access control.

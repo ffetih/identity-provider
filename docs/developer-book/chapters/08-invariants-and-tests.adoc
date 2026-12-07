@@ -29,7 +29,7 @@ That culture is the product.
 | Tenant A credential → 401 on `/v1/tenants/B/...`
 
 | I6
-| Tenant A token rejected by tenant B resource server (Phase 4)
+| Tenant A token rejected by tenant B resource server (`EndUserOidcIT`)
 
 | I7
 | No touching management client / no admin role grants
