@@ -138,7 +138,7 @@ Each invariant is checked by an automated test.
 
 - **Users:** Create, get, list/search, update, enable/disable, delete, and set/reset password (admin-initiated by the tenant backend).
 - **Roles (RBAC):** Create, list, and delete tenant roles; assign and unassign roles to users (included in issued JWT access tokens).
-- **Clients:** Register, inspect, update, and delete OIDC clients (confidential web apps, public PKCE SPAs/native apps, and M2M service clients) with strict redirect URI validation; rotate confidential client secrets.
+- **Clients:** Register, inspect, update, and delete OIDC clients (confidential web apps, public PKCE SPAs/native apps, and M2M service clients) with strict redirect URI and post-logout redirect URI validation; rotate confidential client secrets.
 - **Configuration:** Retrieve tenant OIDC `issuer` and discovery URL for configuring tenant apps and resource servers.
 
 ### 5.3 Explicitly Not in v1

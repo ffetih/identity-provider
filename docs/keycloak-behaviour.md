@@ -27,3 +27,5 @@ Keycloak's behaviour changed.
 | Deleting a realm role removes it from every user it was assigned to | `KeycloakTenantRoleStoreIT` (ADR-0008) |
 | A user-profile violation on `POST`/`PUT /users` (e.g. `<` in `firstName`) returns 400 with `{"field": "<attribute>", "errorMessage": …}` | `KeycloakTenantUserStoreIT` (ADR-0009) |
 | `PUT /users/{id}` with an email another user has returns 409 | `KeycloakTenantUserStoreIT` (ADR-0009) |
+| RP-initiated logout honours only URIs in the client attribute `post.logout.redirect.uris` (multi-valued, joined with `##`); without it, or for any other URI, Keycloak shows a 400 "Invalid redirect uri" page | `EndUserOidcIT`, `KeycloakTenantClientStoreIT` (#95) |
+| A logout request with a valid `id_token_hint` skips the "Do you want to log out?" confirmation page and redirects straight to the post-logout URI | `EndUserOidcIT` (#95) |

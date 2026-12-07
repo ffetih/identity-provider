@@ -51,7 +51,8 @@ curl -i -sS -X POST http://localhost:8080/v1/tenants/acme/clients \
         "clientId": "web-portal",
         "displayName": "Web Portal",
         "type": "WEB_CONFIDENTIAL",
-        "redirectUris": ["https://portal.acme.com/callback"]
+        "redirectUris": ["https://portal.acme.com/callback"],
+        "postLogoutRedirectUris": ["https://portal.acme.com/"]
       }'
 ```
 
@@ -59,6 +60,10 @@ curl -i -sS -X POST http://localhost:8080/v1/tenants/acme/clients \
   app) or `SERVICE_M2M` (machine-to-machine).
 - Redirect URIs must be absolute `https://` URLs without wildcards or fragments;
   `http://localhost` and `http://127.0.0.1` are allowed for development.
+- `postLogoutRedirectUris` (optional, same rules) are where the client may send
+  users after they sign out. Without them, a logout that asks to return to your
+  app is refused. `SERVICE_M2M` clients can't have them. A `PUT` replaces both
+  lists, so send them again when you update a client.
 - Confidential types return a `clientSecret` **once**, with `Cache-Control: no-store`
   (I10). Rotate it later with `POST /clients/{clientId}/credentials/rotate`.
 - No client can use the password grant or the implicit flow, and public clients must
@@ -164,6 +169,9 @@ Your applications talk to your tenant's OIDC endpoints directly, using the
 - **Sign-in:** use Authorization Code with PKCE (`S256`). Users see your tenant's
   unbranded login page (ADR-0010), and anyone created in step 4 must set a new
   password on the first sign-in.
+- **Sign-out:** send users to the `end_session_endpoint` from the discovery
+  document with `id_token_hint` and a `post_logout_redirect_uri` you registered
+  in step 3 (Spring's `OidcClientInitiatedLogoutSuccessHandler` does this).
 - **Roles:** tenant roles arrive in the **access token** under
   `realm_access.roles`, not in the ID token. Read them from the access token.
 - **Resource servers:** validate signature and `iss` against your issuer. Inside

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.tech.siose.identityprovider.client.ClientId;
 import io.tech.siose.identityprovider.client.ClientSecret;
 import io.tech.siose.identityprovider.client.CreatedTenantClient;
+import io.tech.siose.identityprovider.client.InvalidRedirectUriException;
 import io.tech.siose.identityprovider.client.RedirectUri;
 import io.tech.siose.identityprovider.client.TenantClient;
 import io.tech.siose.identityprovider.client.TenantClientService;
@@ -44,6 +45,9 @@ class TenantClientController {
 
     private static final Logger log = LoggerFactory.getLogger(TenantClientController.class);
 
+    private static final String REDIRECT_URIS = "redirectUris";
+    private static final String POST_LOGOUT_REDIRECT_URIS = "postLogoutRedirectUris";
+
     private final TenantClientService clientService;
 
     TenantClientController(TenantClientService clientService) {
@@ -63,9 +67,16 @@ class TenantClientController {
                             schema = @Schema(type = "string")))
     ResponseEntity<CreatedClientResponse> create(
             @AuthenticatedTenant Tenant tenant, @Valid @RequestBody CreateClientRequest request) {
-        List<RedirectUri> redirectUris = parseRedirectUris(request.redirectUris());
+        List<RedirectUri> redirectUris = parseUris(request.redirectUris(), REDIRECT_URIS);
+        List<RedirectUri> postLogoutRedirectUris =
+                parseUris(request.postLogoutRedirectUris(), POST_LOGOUT_REDIRECT_URIS);
         CreatedTenantClient created = clientService.create(
-                tenant.id(), new ClientId(request.clientId()), request.displayName(), request.type(), redirectUris);
+                tenant.id(),
+                new ClientId(request.clientId()),
+                request.displayName(),
+                request.type(),
+                redirectUris,
+                postLogoutRedirectUris);
 
         TenantClient client = created.client();
         log.info(
@@ -79,7 +90,8 @@ class TenantClientController {
                 client.displayName(),
                 client.type(),
                 client.enabled(),
-                client.redirectUris().stream().map(RedirectUri::value).toList(),
+                values(client.redirectUris()),
+                values(client.postLogoutRedirectUris()),
                 created.clientSecret());
         URI location = URI.create("/v1/tenants/" + tenant.id().value() + "/clients/"
                 + client.clientId().value());
@@ -135,9 +147,16 @@ class TenantClientController {
             @Parameter(description = "Client identifier", schema = @Schema(pattern = ClientId.SLUG_REGEX)) @PathVariable
                     String clientId,
             @Valid @RequestBody UpdateClientRequest request) {
-        List<RedirectUri> redirectUris = parseRedirectUris(request.redirectUris());
+        List<RedirectUri> redirectUris = parseUris(request.redirectUris(), REDIRECT_URIS);
+        List<RedirectUri> postLogoutRedirectUris =
+                parseUris(request.postLogoutRedirectUris(), POST_LOGOUT_REDIRECT_URIS);
         TenantClient updated = clientService.update(
-                tenant.id(), new ClientId(clientId), request.displayName(), request.enabled(), redirectUris);
+                tenant.id(),
+                new ClientId(clientId),
+                request.displayName(),
+                request.enabled(),
+                redirectUris,
+                postLogoutRedirectUris);
         log.info(
                 "Updated OIDC client '{}' (enabled={}) in tenant '{}'",
                 updated.clientId().value(),
@@ -191,11 +210,20 @@ class TenantClientController {
         return new ClientSecretResponse(rotated.clientId().value(), rotated.clientSecret());
     }
 
-    private static List<RedirectUri> parseRedirectUris(List<String> raw) {
+    // Reports a bad URI against the request field it came from, so a 400 names the right field.
+    private static List<RedirectUri> parseUris(List<String> raw, String field) {
         if (raw == null) {
             return List.of();
         }
-        return raw.stream().map(RedirectUri::new).toList();
+        try {
+            return raw.stream().map(RedirectUri::new).toList();
+        } catch (InvalidRedirectUriException ex) {
+            throw new InvalidRedirectUriException(field, ex.getMessage(), ex);
+        }
+    }
+
+    private static List<String> values(List<RedirectUri> uris) {
+        return uris.stream().map(RedirectUri::value).toList();
     }
 
     private static ClientResponse toClientResponse(TenantClient client) {
@@ -204,19 +232,22 @@ class TenantClientController {
                 client.displayName(),
                 client.type(),
                 client.enabled(),
-                client.redirectUris().stream().map(RedirectUri::value).toList());
+                values(client.redirectUris()),
+                values(client.postLogoutRedirectUris()));
     }
 
     record CreateClientRequest(
             @NotBlank(message = "must not be blank") String clientId,
             @NotBlank(message = "must not be blank") String displayName,
             @NotNull(message = "must not be null") TenantClientType type,
-            List<String> redirectUris) {}
+            List<String> redirectUris,
+            List<String> postLogoutRedirectUris) {}
 
     record UpdateClientRequest(
             @NotBlank(message = "must not be blank") String displayName,
             @NotNull(message = "must not be null") Boolean enabled,
-            List<String> redirectUris) {}
+            List<String> redirectUris,
+            List<String> postLogoutRedirectUris) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CreatedClientResponse(
@@ -225,10 +256,16 @@ class TenantClientController {
             TenantClientType type,
             boolean enabled,
             List<String> redirectUris,
+            List<String> postLogoutRedirectUris,
             String clientSecret) {}
 
     record ClientResponse(
-            String clientId, String displayName, TenantClientType type, boolean enabled, List<String> redirectUris) {}
+            String clientId,
+            String displayName,
+            TenantClientType type,
+            boolean enabled,
+            List<String> redirectUris,
+            List<String> postLogoutRedirectUris) {}
 
     record ClientListResponse(List<ClientResponse> clients) {}
 

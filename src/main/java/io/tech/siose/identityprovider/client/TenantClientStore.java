@@ -15,10 +15,16 @@ public interface TenantClientStore {
             ClientId clientId,
             String displayName,
             TenantClientType type,
-            List<RedirectUri> redirectUris);
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris);
 
     TenantClient update(
-            TenantId tenantId, ClientId clientId, String displayName, boolean enabled, List<RedirectUri> redirectUris);
+            TenantId tenantId,
+            ClientId clientId,
+            String displayName,
+            boolean enabled,
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris);
 
     void delete(TenantId tenantId, ClientId clientId);
 

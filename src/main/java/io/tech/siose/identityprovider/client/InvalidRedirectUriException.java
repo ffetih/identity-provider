@@ -11,4 +11,9 @@ public class InvalidRedirectUriException extends DomainValidationException {
     public InvalidRedirectUriException(String message, Throwable cause) {
         super("redirectUris", message, cause);
     }
+
+    /** For URIs in a field other than {@code redirectUris}, such as {@code postLogoutRedirectUris}. */
+    public InvalidRedirectUriException(String field, String message, Throwable cause) {
+        super(field, message, cause);
+    }
 }

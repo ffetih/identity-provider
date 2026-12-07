@@ -90,7 +90,7 @@ class KeycloakTenantClientStoreIT {
     void m2mClientLifecyclePreservesSecretOnUpdateAndRotatesCleanly() {
         ClientId id = new ClientId("billing-m2m");
         CreatedTenantClient created =
-                clientService.create(TENANT, id, "Billing M2M", TenantClientType.SERVICE_M2M, List.of());
+                clientService.create(TENANT, id, "Billing M2M", TenantClientType.SERVICE_M2M, List.of(), List.of());
 
         assertThat(created.client().type()).isEqualTo(TenantClientType.SERVICE_M2M);
         assertThat(created.client().enabled()).isTrue();
@@ -102,7 +102,7 @@ class KeycloakTenantClientStoreIT {
                 .isNotBlank();
 
         // Update displayName without rotating secret -> initial secret MUST still work
-        TenantClient updated = clientService.update(TENANT, id, "Billing M2M v2", true, List.of());
+        TenantClient updated = clientService.update(TENANT, id, "Billing M2M v2", true, List.of(), List.of());
         assertThat(updated.displayName()).isEqualTo("Billing M2M v2");
         assertThat(requestClientCredentialsToken(TENANT.value(), id.value(), initialSecret))
                 .isNotBlank();
@@ -131,7 +131,8 @@ class KeycloakTenantClientStoreIT {
                 new ClientId("portal-web"),
                 "Portal Web",
                 TenantClientType.WEB_CONFIDENTIAL,
-                List.of(new RedirectUri("https://portal.acme.com/callback")));
+                List.of(new RedirectUri("https://portal.acme.com/callback")),
+                List.of());
 
         List<TenantClient> listed = clientService.list(TENANT);
         assertThat(listed)
@@ -148,7 +149,7 @@ class KeycloakTenantClientStoreIT {
         // tenant-management is strictly protected (403 ProtectedClientException)
         ClientId mgmt = new ClientId("tenant-management");
         assertThatThrownBy(() -> clientService.get(TENANT, mgmt)).isInstanceOf(ProtectedClientException.class);
-        assertThatThrownBy(() -> clientService.update(TENANT, mgmt, "Hacked", false, List.of()))
+        assertThatThrownBy(() -> clientService.update(TENANT, mgmt, "Hacked", false, List.of(), List.of()))
                 .isInstanceOf(ProtectedClientException.class);
         assertThatThrownBy(() -> clientService.rotateSecret(TENANT, mgmt)).isInstanceOf(ProtectedClientException.class);
         assertThatThrownBy(() -> clientService.delete(TENANT, mgmt)).isInstanceOf(ProtectedClientException.class);
@@ -163,11 +164,11 @@ class KeycloakTenantClientStoreIT {
     void allClientTypesEnforceI8AndPublicPkceEnforcesS256() {
         RedirectUri cb = new RedirectUri("https://spa.acme.com/callback");
         CreatedTenantClient web = clientService.create(
-                TENANT, new ClientId("i8-web"), "I8 Web", TenantClientType.WEB_CONFIDENTIAL, List.of(cb));
+                TENANT, new ClientId("i8-web"), "I8 Web", TenantClientType.WEB_CONFIDENTIAL, List.of(cb), List.of());
         CreatedTenantClient spa = clientService.create(
-                TENANT, new ClientId("i8-spa"), "I8 SPA", TenantClientType.PUBLIC_PKCE, List.of(cb));
-        CreatedTenantClient m2m =
-                clientService.create(TENANT, new ClientId("i8-m2m"), "I8 M2M", TenantClientType.SERVICE_M2M, List.of());
+                TENANT, new ClientId("i8-spa"), "I8 SPA", TenantClientType.PUBLIC_PKCE, List.of(cb), List.of());
+        CreatedTenantClient m2m = clientService.create(
+                TENANT, new ClientId("i8-m2m"), "I8 M2M", TenantClientType.SERVICE_M2M, List.of(), List.of());
 
         assertThat(spa.clientSecret()).isNull();
 
@@ -197,9 +198,43 @@ class KeycloakTenantClientStoreIT {
             "Creating a client colliding with a Keycloak built-in ID maps 409 to ClientAlreadyExistsException instead of 502")
     void builtInClientIdCollisionReturns409Not502() {
         assertThatThrownBy(() -> clientService.create(
-                        TENANT, new ClientId("account"), "Account Spoof", TenantClientType.SERVICE_M2M, List.of()))
+                        TENANT,
+                        new ClientId("account"),
+                        "Account Spoof",
+                        TenantClientType.SERVICE_M2M,
+                        List.of(),
+                        List.of()))
                 .isInstanceOf(ClientAlreadyExistsException.class)
                 .hasMessageContaining("account");
+    }
+
+    @Test
+    @DisplayName(
+            "Post-logout redirect URIs are stored as Keycloak's '##'-joined attribute, survive rotation, and can be cleared (#95)")
+    void postLogoutRedirectUrisRoundTripThroughKeycloak() {
+        ClientId id = new ClientId("logout-web");
+        RedirectUri home = new RedirectUri("https://portal.acme.com/");
+        RedirectUri goodbye = new RedirectUri("https://portal.acme.com/goodbye");
+        RedirectUri callback = new RedirectUri("https://portal.acme.com/callback");
+
+        clientService.create(
+                TENANT, id, "Logout Web", TenantClientType.WEB_CONFIDENTIAL, List.of(callback), List.of(home, goodbye));
+
+        assertThat(serviceAccountAdmin
+                        .findClient(TENANT.value(), id.value())
+                        .orElseThrow()
+                        .attributes())
+                .containsEntry(
+                        "post.logout.redirect.uris", "https://portal.acme.com/##https://portal.acme.com/goodbye");
+        assertThat(clientService.get(TENANT, id).postLogoutRedirectUris()).containsExactly(home, goodbye);
+
+        // Rotating the secret rebuilds the client payload; the URIs must survive it
+        clientService.rotateSecret(TENANT, id);
+        assertThat(clientService.get(TENANT, id).postLogoutRedirectUris()).containsExactly(home, goodbye);
+
+        // An update without the list clears it in Keycloak too
+        clientService.update(TENANT, id, "Logout Web", true, List.of(callback), List.of());
+        assertThat(clientService.get(TENANT, id).postLogoutRedirectUris()).isEmpty();
     }
 
     private static void assertPasswordGrantRefused(String clientId, String clientSecret) {
@@ -233,7 +268,7 @@ class KeycloakTenantClientStoreIT {
                 .clientSecret();
 
         assertThatThrownBy(() -> clientService.get(OTHER_TENANT, id)).isInstanceOf(ClientNotFoundException.class);
-        assertThatThrownBy(() -> clientService.update(OTHER_TENANT, id, "Hijacked", false, List.of()))
+        assertThatThrownBy(() -> clientService.update(OTHER_TENANT, id, "Hijacked", false, List.of(), List.of()))
                 .isInstanceOf(ClientNotFoundException.class);
         assertThatThrownBy(() -> clientService.rotateSecret(OTHER_TENANT, id))
                 .isInstanceOf(ClientNotFoundException.class);
