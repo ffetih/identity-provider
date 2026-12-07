@@ -116,11 +116,8 @@ class KeycloakTenantUserStore implements TenantUserStore {
         try {
             return Optional.of(toTenantUser(user));
         } catch (InvalidUserException ex) {
-            log.warn(
-                    "Skipping malformed user '{}' in tenant '{}': {}",
-                    user.username(),
-                    tenantId.value(),
-                    ex.getMessage());
+            // The user ID, not the username: usernames are often e-mail addresses (ADR-0016).
+            log.warn("Skipping malformed user {} in tenant '{}': {}", user.id(), tenantId.value(), ex.getMessage());
             return Optional.empty();
         }
     }

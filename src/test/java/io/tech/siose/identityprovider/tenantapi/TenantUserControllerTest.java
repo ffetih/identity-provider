@@ -163,12 +163,15 @@ class TenantUserControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.type").value(ProblemTypes.USER_NOT_FOUND.toString()));
 
-        // Passwords never appear in logs (I10); logs identify users by ID and username, not email
+        // Passwords never appear in logs (I10); logs identify users by ID only, never by username,
+        // e-mail or name (ADR-0016, data minimisation)
         assertThat(output.getAll())
                 .doesNotContain(FIRST_PASSWORD)
                 .doesNotContain(SECOND_PASSWORD)
                 .doesNotContain("alice@acme.com")
-                .doesNotContain("alicia@acme.com");
+                .doesNotContain("alicia@acme.com")
+                .doesNotContain("'alice'")
+                .doesNotContain("Smith");
     }
 
     @Test

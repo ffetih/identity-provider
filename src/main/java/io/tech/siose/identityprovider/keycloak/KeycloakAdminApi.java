@@ -25,6 +25,8 @@ class KeycloakAdminApi {
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakAdminApi.class);
     private static final Pattern ERROR_FIELD = Pattern.compile("\"field\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ERROR_KEY =
+            Pattern.compile("\"(?:errorMessage|error)\"\\s*:\\s*\"([A-Za-z0-9 ._-]{1,80})\"");
 
     private final RestClient restClient;
 
@@ -57,10 +59,15 @@ class KeycloakAdminApi {
 
     // 400 and 409 get their own types so stores can map them to domain errors (ADR-0009);
     // everything else stays a generic KeycloakAdminException (502).
+    //
+    // The message keeps the status and Keycloak's error key, never the body: Keycloak echoes rejected
+    // values (an e-mail address, a name) in its error parameters, and these messages end up in error
+    // logs (ADR-0016, data minimisation).
     private static void throwAdminError(String operation, ClientHttpResponse response) throws IOException {
         String body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
         int status = response.getStatusCode().value();
-        String message = operation + " failed (HTTP " + status + "): " + body;
+        String key = errorKey(body);
+        String message = operation + " failed (HTTP " + status + ")" + (key == null ? "" : ": " + key);
         if (status == 400) {
             throw new KeycloakBadRequestException(message, errorField(body));
         }
@@ -77,6 +84,16 @@ class KeycloakAdminApi {
             return null;
         }
         Matcher matcher = ERROR_FIELD.matcher(body);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    // Keycloak's error key, e.g. "error-invalid-email" or "User exists with same username": a fixed
+    // text without the rejected value. Anything longer or with other characters is left out.
+    static String errorKey(String body) {
+        if (body == null) {
+            return null;
+        }
+        Matcher matcher = ERROR_KEY.matcher(body);
         return matcher.find() ? matcher.group(1) : null;
     }
 

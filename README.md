@@ -33,7 +33,7 @@ flowchart LR
 | **Phase 3** | Tenant Management API (`/v1/tenants/{id}/...`), strict cross-tenant isolation, Users/Roles/Clients CRUD, ADR-0006..0009 | ✅ Done ([`v0.3.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.3.0)) |
 | **Phase 4** | End-user OIDC verification (PKCE login, JWKS validation, custom login theme, I6, ADR-0010..0011) | ✅ Done ([`v0.4.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.4.0)) |
 | **Phase 5** | Kubernetes (k3d), GitOps (Argo CD), SOPS secrets, Ingress allowlist (I1–I3), NetworkPolicies, structured and audit logging, ADR-0012..0016 | ✅ Done ([`v0.5.0`](https://github.com/ffetih/identity-provider/releases/tag/v0.5.0)) |
-| **Phase 6** | Log redaction (PII, secrets), observability (Prometheus, Grafana, Loki) & documentation site | 🔜 Next |
+| **Phase 6** | Observability (Prometheus, Grafana, Loki) & documentation site | 🔜 Next |
 
 ## Documentation
 
