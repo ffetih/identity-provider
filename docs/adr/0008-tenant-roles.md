@@ -100,5 +100,5 @@ not refuse to delete a role that is still assigned.
   them.
 - A role an administrator creates by hand in Keycloak is invisible to the
   tenant until it carries the marker.
-- That roles really appear in access tokens is verified end to end in Phase 4,
-  together with the sign-in flow.
+- That roles really appear in access tokens is verified end to end in
+  `EndUserOidcIT#authorizationCodePkceForcedPasswordChangeResourceServerValidationAndI6`.
