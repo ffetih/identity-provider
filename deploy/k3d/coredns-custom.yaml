@@ -1,0 +1,13 @@
+# k3s imports *.override keys into CoreDNS's default server block.
+# Outside the cluster id.localtest.me resolves to 127.0.0.1 (public wildcard
+# DNS); inside a pod that would be the pod itself. This rewrite points the name
+# at the identity-gateway Service instead. For exact matches CoreDNS rewrites
+# the answer back to id.localtest.me automatically.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  identity-provider.override: |
+    rewrite stop name exact id.localtest.me identity-gateway.kube-system.svc.cluster.local

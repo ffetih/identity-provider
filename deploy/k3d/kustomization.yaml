@@ -1,0 +1,10 @@
+# Cluster add-ons for the local k3d cluster (ADR-0013), applied once per cluster:
+#   kubectl apply -k deploy/k3d
+# They live in kube-system, outside the application's namespace, so they are
+# kept apart from deploy/base and deploy/overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - identity-gateway.yaml
+  - coredns-custom.yaml

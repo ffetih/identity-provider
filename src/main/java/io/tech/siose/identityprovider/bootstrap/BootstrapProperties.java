@@ -12,7 +12,9 @@ record BootstrapProperties(
         @NotBlank String adminPassword,
         @NotBlank String serviceAccountSecret,
         @NotBlank String operatorUsername,
-        @NotBlank String operatorTemporaryPassword) {
+        @NotBlank String operatorTemporaryPassword,
+        // Optional: public base URL of the operator's own door to Keycloak (ADR-0013). Unset in Compose.
+        String platformFrontendUrl) {
 
     // Never expose passwords or secrets if properties are logged (invariant I10).
     @Override
@@ -23,6 +25,8 @@ record BootstrapProperties(
                 + adminUsername
                 + ", operatorUsername="
                 + operatorUsername
+                + ", platformFrontendUrl="
+                + platformFrontendUrl
                 + "]";
     }
 }

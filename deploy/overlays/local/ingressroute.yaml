@@ -1,0 +1,59 @@
+# Public Ingress allowlist (plan §4.3, ADR-0013). Default-deny: Traefik answers
+# "404 page not found" for every request that no route below matches.
+#
+# Not routed, on purpose (I1-I3):
+#   - /admin/** and the Admin Console                          (I1)
+#   - /realms/master/**, /realms/platform/**                   (I2)
+#   - /v1/operator/**, /actuator/**                            (I3)
+#   - every other Keycloak path: account console, device flow,
+#     client registration, introspection, revocation, ...
+#
+# Traefik regexes are Go RE2 (no lookahead), so master/platform are excluded
+# with a negated matcher (!PathRegexp) instead of inside the realm pattern.
+# "\.\." is rejected everywhere as defence in depth; Traefik >= 3.3.6 already
+# collapses dot segments before matching.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: identity-provider-tenant-api
+  namespace: identity-provider
+spec:
+  entryPoints:
+    - web
+  routes:
+    # Tenant Management API. Authentication and tenant isolation are enforced
+    # by the facade itself (ADR-0006); the Ingress only decides reachability.
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathPrefix(`/v1/tenants/`) && !PathRegexp(`\.\.`)'
+      services:
+        - name: identity-provider
+          port: 8080
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: keycloak-tenant-oidc
+  namespace: identity-provider
+spec:
+  entryPoints:
+    - web
+  routes:
+    # OIDC protocol endpoints and discovery for tenant realms.
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/(protocol/openid-connect/(auth|token|userinfo|certs|logout|logout/logout-confirm)|\.well-known/openid-configuration)$`) && !PathRegexp(`^/realms/(master|platform)/`)'
+      services:
+        - name: keycloak
+          port: 8080
+    # The login form posts back here (sign-in, required actions such as
+    # UPDATE_PASSWORD, restart).
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/login-actions/[A-Za-z0-9_/-]*$`) && !PathRegexp(`^/realms/(master|platform)/`)'
+      services:
+        - name: keycloak
+          port: 8080
+    # Static files of the login theme (ADR-0010) and the shared resources it uses.
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathRegexp(`^/resources/[A-Za-z0-9]+/(login|common)/[A-Za-z0-9._/-]+$`) && !PathRegexp(`\.\.`)'
+      services:
+        - name: keycloak
+          port: 8080

@@ -4,9 +4,10 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
 
 ## Local `k3d` quickstart
 
-1. Create the local cluster:
+1. Create the local cluster and its add-ons (in-cluster DNS for `id.localtest.me`, ADR-0013):
    ```bash
    k3d cluster create --config deploy/k3d-config.yaml
+   kubectl apply -k deploy/k3d
    ```
 
 2. Create the local secret (kept out of Git until SOPS + age is added):
@@ -30,11 +31,26 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
 
-5. Reach the facade health endpoint via port-forward (Operator API and Keycloak Admin stay internal-only):
+5. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/adr/0013-ingress-allowlist.md)), from the host and from inside the cluster:
    ```bash
-   kubectl -n identity-provider port-forward svc/identity-provider 18080:8080
-   curl -fsS http://localhost:18080/actuator/health
+   deploy/verify-ingress.sh
+   kubectl run ingress-probe --rm -i --restart=Never --image=curlimages/curl \
+     --command -- sh -s < deploy/verify-ingress.sh
    ```
+
+6. Use the two doors:
+   - Public (Ingress): `http://id.localtest.me:8080` — Tenant API (`/v1/tenants/**`) and tenant OIDC endpoints, e.g.
+     `curl -s http://id.localtest.me:8080/realms/acme/.well-known/openid-configuration`.
+   - Operator (port-forward): the `platform` realm on `localhost:8180` and the facade on `localhost:8081`; see the
+     [Operator Runbook](../docs/operator-runbook.md#on-the-local-k3d-cluster).
+     ```bash
+     kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
+     kubectl -n identity-provider port-forward svc/identity-provider 8081:8080
+     curl -fsS http://localhost:8081/actuator/health
+     ```
+
+The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster
+bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster delete identity-provider`).
 
 ## Clean up
 

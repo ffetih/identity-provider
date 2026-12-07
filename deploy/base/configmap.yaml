@@ -10,11 +10,14 @@ data:
   KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap
   KC_HTTP_ENABLED: "true"
   KC_PROXY_HEADERS: xforwarded
-  KC_HOSTNAME: http://localhost:8080
-  IDENTITY_PROVIDER_ISSUER_BASE_URL: http://localhost:8080
+  # Public door (Ingress, ADR-0013): tenants, end users, and their apps.
+  KC_HOSTNAME: http://id.localtest.me:8080
+  IDENTITY_PROVIDER_ISSUER_BASE_URL: http://id.localtest.me:8080
   IDENTITY_PROVIDER_KEYCLOAK_BASE_URL: http://keycloak:8080
-  IDENTITY_PROVIDER_OPERATOR_ISSUER: http://localhost:8080/realms/platform
+  # Operator door (kubectl port-forward on 8180): the platform realm only.
+  IDENTITY_PROVIDER_OPERATOR_ISSUER: http://localhost:8180/realms/platform
   IDENTITY_PROVIDER_OPERATOR_JWK_SET_URI: http://keycloak:8080/realms/platform/protocol/openid-connect/certs
   BOOTSTRAP_KEYCLOAK_URL: http://keycloak:8080
   BOOTSTRAP_ADMIN_USERNAME: bootstrap
   BOOTSTRAP_OPERATOR_USERNAME: operator
+  BOOTSTRAP_PLATFORM_FRONTEND_URL: http://localhost:8180
