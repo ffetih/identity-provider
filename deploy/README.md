@@ -8,6 +8,9 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    ```bash
    k3d cluster create --config deploy/k3d-config.yaml
    kubectl apply -k deploy/k3d
+   # k3s installs Traefik (and its IngressRoute CRD) a minute after the cluster starts
+   until kubectl get crd ingressroutes.traefik.io >/dev/null 2>&1; do sleep 3; done
+   kubectl wait --for=condition=established crd/ingressroutes.traefik.io --timeout=60s
    ```
 
 2. Create the local secret (kept out of Git until SOPS + age is added):
