@@ -25,10 +25,11 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -46,8 +47,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -58,25 +57,28 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("End-user OIDC verification: PKCE, JWKS resource server (I6), M2M, and suspend (Phase 4)")
 class EndUserOidcIT {
 
     private static final String SERVICE_ACCOUNT_SECRET = "it-service-account-secret";
     private static final String SPA_REDIRECT_URI = "http://localhost:3000/callback";
     private static final String PKCE_VERIFIER = "phase4-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz";
-    private static final Pattern FORM_ACTION_PATTERN = Pattern.compile("action=\"([^\"]+)\"");
+    private static final Pattern FORM_TAG_PATTERN = Pattern.compile("<form\\b[^>]*>");
+    private static final Pattern FORM_ACTION_PATTERN = Pattern.compile("\\baction=\"([^\"]+)\"");
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
-    @Container
-    static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
+    private static final GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
 
-    private static OperatorTestTokens operatorTokens;
-    private static boolean provisioned;
-    private static String tenantAIssuer;
-    private static String tenantADiscoveryUrl;
-    private static String tenantBIssuer;
-    private static String billingWorkerSecret;
+    static {
+        keycloak.start();
+    }
+
+    private OperatorTestTokens operatorTokens;
+    private String tenantAIssuer;
+    private String tenantADiscoveryUrl;
+    private String tenantBIssuer;
+    private String billingWorkerSecret;
 
     @Autowired
     private MockMvc mockMvc;
@@ -94,15 +96,8 @@ class EndUserOidcIT {
     }
 
     @BeforeAll
-    static void bootstrapKeycloak() {
+    void provisionTenantsThroughPublicApis() throws Exception {
         operatorTokens = KeycloakTestSetup.setupOperatorSecurityTokens(KeycloakContainers.baseUrl(keycloak));
-    }
-
-    @BeforeEach
-    void provisionTenantsThroughPublicApisOnce() throws Exception {
-        if (provisioned) {
-            return;
-        }
         String opToken = operatorTokens.validOperatorToken();
 
         // 1. Onboard tenant-a and tenant-b exclusively via Operator API
@@ -180,8 +175,11 @@ class EndUserOidcIT {
         mockMvc.perform(put("/v1/tenants/tenant-a/users/{userId}/roles/billing:read", aliceId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tenantAMgmtToken))
                 .andExpect(status().isNoContent());
+    }
 
-        provisioned = true;
+    @AfterAll
+    void stopKeycloak() {
+        keycloak.stop();
     }
 
     @Test
@@ -197,7 +195,7 @@ class EndUserOidcIT {
                 .build();
         Map<String, String> cookies = new LinkedHashMap<>();
 
-        // 1. PKCE-less authorization request to PUBLIC_PKCE client is rejected
+        // 1. PKCE-less and plain-PKCE authorization requests to PUBLIC_PKCE client are both rejected (S256 only)
         String noPkceUrl = authEndpoint
                 + "?client_id=acme-spa&response_type=code&scope=openid&redirect_uri="
                 + urlEncode(SPA_REDIRECT_URI);
@@ -205,6 +203,15 @@ class EndUserOidcIT {
                 HttpRequest.newBuilder(URI.create(noPkceUrl)).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(noPkceResp.statusCode()).isEqualTo(302);
         assertThat(noPkceResp.headers().firstValue("Location").orElse(""))
+                .startsWith(SPA_REDIRECT_URI)
+                .contains("error=invalid_request");
+
+        String plainPkceUrl =
+                noPkceUrl + "&code_challenge=" + urlEncode(PKCE_VERIFIER) + "&code_challenge_method=plain";
+        HttpResponse<String> plainPkceResp = http.send(
+                HttpRequest.newBuilder(URI.create(plainPkceUrl)).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(plainPkceResp.statusCode()).isEqualTo(302);
+        assertThat(plainPkceResp.headers().firstValue("Location").orElse(""))
                 .startsWith(SPA_REDIRECT_URI)
                 .contains("error=invalid_request");
 
@@ -222,7 +229,7 @@ class EndUserOidcIT {
         captureCookies(loginPage, cookies);
 
         // 3. Submit temporary password -> Keycloak redirects to forced UPDATE_PASSWORD required action (plan §4.4)
-        String loginAction = extractFormAction(loginPage.body());
+        String loginAction = extractFormAction(loginPage.body(), "kc-form-login");
         HttpResponse<String> loginSubmit =
                 postForm(http, loginAction, Map.of("username", "alice", "password", "TempUserPass1!"), cookies);
         assertThat(loginSubmit.statusCode())
@@ -240,7 +247,7 @@ class EndUserOidcIT {
         captureCookies(updatePasswordPage, cookies);
 
         // 4. Set permanent password -> redirects to redirect_uri with authorization code
-        String updateAction = extractFormAction(updatePasswordPage.body());
+        String updateAction = extractFormAction(updatePasswordPage.body(), "kc-passwd-update-form");
         HttpResponse<String> callbackRedirect = postForm(
                 http,
                 updateAction,
@@ -326,11 +333,19 @@ class EndUserOidcIT {
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
 
+        // Issue an M2M token before suspend to pin the documented stateless-JWT window (ADR-0004)
+        String preSuspendToken = clientCredentialsToken("tenant-a", "billing-worker", billingWorkerSecret);
+        JwtDecoder tenantAResourceServer = JwtDecoders.fromOidcIssuerLocation(tenantAIssuer);
+
         mockMvc.perform(post("/v1/operator/tenants/tenant-a/suspend")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + operatorTokens.validOperatorToken()))
                 .andExpect(status().isOk());
 
         try {
+            // Existing unexpired access token still validates against the resource server until its 300 s TTL
+            assertThat(tenantAResourceServer.decode(preSuspendToken).getClaimAsString("azp"))
+                    .isEqualTo("billing-worker");
+
             HttpResponse<String> suspendedLogin = http.send(
                     HttpRequest.newBuilder(URI.create(authUrl)).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(suspendedLogin.statusCode()).isEqualTo(400);
@@ -450,12 +465,20 @@ class EndUserOidcIT {
         }
     }
 
-    private static String extractFormAction(String html) {
-        Matcher matcher = FORM_ACTION_PATTERN.matcher(html);
-        assertThat(matcher.find())
-                .as("Expected HTML form action in Keycloak page")
-                .isTrue();
-        return matcher.group(1).replace("&amp;", "&");
+    private static String extractFormAction(String html, String formId) {
+        String idAttr = "id=\"" + formId + "\"";
+        Matcher formMatcher = FORM_TAG_PATTERN.matcher(html);
+        while (formMatcher.find()) {
+            String formTag = formMatcher.group();
+            if (formTag.contains(idAttr)) {
+                Matcher actionMatcher = FORM_ACTION_PATTERN.matcher(formTag);
+                assertThat(actionMatcher.find())
+                        .as("Expected action attribute on form id='%s'", formId)
+                        .isTrue();
+                return actionMatcher.group(1).replace("&amp;", "&");
+            }
+        }
+        throw new AssertionError("Expected <form id=\"" + formId + "\"> in Keycloak page");
     }
 
     private static String extractQueryParam(String url, String name) {
