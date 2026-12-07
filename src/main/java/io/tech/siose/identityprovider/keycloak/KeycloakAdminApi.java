@@ -680,14 +680,16 @@ class KeycloakAdminApi {
                         "Protocol mapper '" + mapperName + "' not found after ensure on client '" + clientId + "'"));
     }
 
-    void updateRealmPolicies(String realmName, boolean bruteForceProtected, int accessTokenLifespan) {
+    void updateRealmPolicies(
+            String realmName, boolean bruteForceProtected, int accessTokenLifespan, String loginTheme) {
         requireNotBlank(realmName, "realmName");
+        requireNotBlank(loginTheme, "loginTheme");
 
         restClient
                 .put()
                 .uri("/admin/realms/{realm}", realmName)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new UpdateRealmPoliciesPayload(bruteForceProtected, accessTokenLifespan))
+                .body(new UpdateRealmPoliciesPayload(bruteForceProtected, accessTokenLifespan, loginTheme))
                 .retrieve()
                 .toBodilessEntity();
     }
@@ -873,7 +875,8 @@ class KeycloakAdminApi {
     private record UpdateProtocolMapperPayload(
             String id, String name, String protocol, String protocolMapper, Map<String, String> config) {}
 
-    private record UpdateRealmPoliciesPayload(boolean bruteForceProtected, int accessTokenLifespan) {}
+    private record UpdateRealmPoliciesPayload(
+            boolean bruteForceProtected, int accessTokenLifespan, String loginTheme) {}
 
     private record UpdateRealmPayload(boolean enabled, Map<String, String> attributes) {}
 

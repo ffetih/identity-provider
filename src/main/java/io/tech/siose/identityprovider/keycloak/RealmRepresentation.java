@@ -11,6 +11,7 @@ record RealmRepresentation(
         boolean enabled,
         boolean bruteForceProtected,
         int accessTokenLifespan,
+        String loginTheme,
         Map<String, String> attributes) {
     RealmRepresentation {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);

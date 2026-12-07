@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -66,6 +67,8 @@ class EndUserOidcIT {
     private static final String PKCE_VERIFIER = "phase4-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz";
     private static final Pattern FORM_TAG_PATTERN = Pattern.compile("<form\\b[^>]*>");
     private static final Pattern FORM_ACTION_PATTERN = Pattern.compile("\\baction=\"([^\"]+)\"");
+    private static final Pattern THEME_CSS_PATTERN =
+            Pattern.compile("href=\"([^\"]+/login/identity-provider/css/login\\.css)\"");
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private static final GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
@@ -215,7 +218,7 @@ class EndUserOidcIT {
                 .startsWith(SPA_REDIRECT_URI)
                 .contains("error=invalid_request");
 
-        // 2. Authorization Code + PKCE (S256): load login page (shows tenant displayName)
+        // 2. Authorization Code + PKCE (S256): load custom themed login page (tenant displayName, no Keycloak branding)
         String authUrl = authEndpoint
                 + "?client_id=acme-spa&response_type=code&scope=openid&redirect_uri="
                 + urlEncode(SPA_REDIRECT_URI)
@@ -226,6 +229,15 @@ class EndUserOidcIT {
                 HttpRequest.newBuilder(URI.create(authUrl)).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(loginPage.statusCode()).isEqualTo(200);
         assertThat(loginPage.body()).contains("Acme Corp");
+        assertThat(loginPage.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
+        String themeCssHref = extractThemeCssHref(loginPage.body());
+        URI themeCssUri = URI.create(KeycloakContainers.baseUrl(keycloak)).resolve(themeCssHref);
+        HttpResponse<String> themeCss =
+                http.send(HttpRequest.newBuilder(themeCssUri).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(themeCss.statusCode()).isEqualTo(200);
+        assertThat(themeCss.headers().firstValue(HttpHeaders.CONTENT_TYPE).orElse(""))
+                .contains("text/css");
+        assertThat(themeCss.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
         captureCookies(loginPage, cookies);
 
         // 3. Submit temporary password -> Keycloak redirects to forced UPDATE_PASSWORD required action (plan §4.4)
@@ -463,6 +475,14 @@ class EndUserOidcIT {
                 }
             }
         }
+    }
+
+    private static String extractThemeCssHref(String html) {
+        Matcher matcher = THEME_CSS_PATTERN.matcher(html);
+        assertThat(matcher.find())
+                .as("Expected identity-provider theme stylesheet link in login page HTML")
+                .isTrue();
+        return matcher.group(1);
     }
 
     private static String extractFormAction(String html, String formId) {

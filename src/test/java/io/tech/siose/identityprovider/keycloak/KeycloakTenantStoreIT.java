@@ -102,6 +102,7 @@ class KeycloakTenantStoreIT {
         assertThat(realm.displayName()).isEqualTo("Acme Corp");
         assertThat(realm.bruteForceProtected()).isTrue();
         assertThat(realm.accessTokenLifespan()).isEqualTo(300);
+        assertThat(realm.loginTheme()).isEqualTo("identity-provider");
         // Proves markReady's read-modify-write preserved all other custom attributes
         assertThat(realm.attributes())
                 .containsEntry("identity-provider.tenant", "true")
