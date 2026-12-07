@@ -1,0 +1,4 @@
+creation_rules:
+  - path_regex: deploy/.*\.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1erzy4z9e0wunmn4crcp8p5fftsla5g02l2kauagnhg7ym23kae2qf6sqfl

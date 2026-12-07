@@ -5,6 +5,9 @@ resources:
   - ../../base
   - ingressroute.yaml
 
+generators:
+  - ksops-generator.yaml
+
 images:
   - name: ghcr.io/ffetih/identity-provider
     newTag: "sha-864cfa2"

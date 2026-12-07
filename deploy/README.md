@@ -2,7 +2,9 @@
 
 Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0012-kubernetes-deployment.md)).
 
-## Local `k3d` quickstart
+## Local `k3d` quickstart (GitOps with Argo CD + SOPS)
+
+See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` + KSOPS design.
 
 1. Create the local cluster and its add-ons (in-cluster DNS for `id.localtest.me`, ADR-0013):
    ```bash
@@ -13,26 +15,40 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    kubectl wait --for=condition=established crd/ingressroutes.traefik.io --timeout=60s
    ```
 
-2. Create the local secret (kept out of Git until SOPS + age is added):
+2. Install Argo CD (patched with KSOPS) and load your `age` private key into the `argocd` namespace:
    ```bash
-   cp deploy/overlays/local/secret.example.yaml deploy/overlays/local/secret.yaml
-   # Replace placeholder passwords in deploy/overlays/local/secret.yaml
-   kubectl apply -f deploy/base/namespace.yaml
-   kubectl apply -f deploy/overlays/local/secret.yaml
+   kubectl create namespace argocd
+   kubectl -n argocd create secret generic sops-age \
+     --from-file=keys.txt="${HOME}/.config/sops/age/keys.txt"
+   kubectl apply -k deploy/argocd
+   kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
+   kubectl -n argocd rollout status deployment/argocd-server --timeout=5m
    ```
 
-3. Apply the Kustomize overlay (when updating image tags, delete the immutable bootstrap Job first — bootstrap is idempotent per ADR-0002):
+3. Register the GitOps `Application` (Argo CD decrypts `deploy/overlays/local/secret.enc.yaml`, syncs all manifests, and runs the `PostSync` bootstrap Job):
    ```bash
-   kubectl -n identity-provider delete job identity-provider-bootstrap --ignore-not-found
-   kubectl apply -k deploy/overlays/local
+   kubectl apply -f deploy/argocd/application.yaml
    ```
 
-4. Wait for Postgres, Keycloak, the idempotent bootstrap Job, and the facade to become ready (the Job's init container waits for Keycloak, so on a fresh cluster the bootstrap pod shows `0` restarts):
+4. Watch Argo CD sync and wait for Postgres, Keycloak, the `PostSync` bootstrap Job, and the facade to become ready:
    ```bash
+   kubectl -n argocd get application identity-provider -w
    kubectl -n identity-provider get pods -w
-   kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=3m
+   kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=5m
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
+
+### Encrypting or editing secrets locally
+
+```bash
+# Encrypt a new secret file using .sops.yaml
+cp deploy/overlays/local/secret.example.yaml deploy/overlays/local/secret.enc.yaml
+# Edit placeholder passwords in secret.enc.yaml, then encrypt in place:
+sops -e -i deploy/overlays/local/secret.enc.yaml
+
+# Edit an already-encrypted secret (requires ~/.config/sops/age/keys.txt):
+sops deploy/overlays/local/secret.enc.yaml
+```
 
 5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/adr/0014-in-cluster-isolation.md)):
    ```bash
