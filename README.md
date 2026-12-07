@@ -111,6 +111,7 @@ CI builds two images on every pull request and publishes them to GHCR from
 Build them locally from the repository root:
 
 ```bash
+./mvnw -B package -DskipTests      # the facade image packages target/identity-provider-*.jar
 docker build -t identity-provider:dev .
 docker build -t identity-provider-keycloak:dev -f docker/keycloak/Dockerfile .
 ```
