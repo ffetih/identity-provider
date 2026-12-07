@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-provider
+  namespace: identity-provider
+spec:
+  selector:
+    app: identity-provider
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-provider
+  namespace: identity-provider
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-provider
+  template:
+    metadata:
+      labels:
+        app: identity-provider
+    spec:
+      containers:
+        - name: identity-provider
+          image: ghcr.io/ffetih/identity-provider
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: IDENTITY_PROVIDER_ISSUER_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: IDENTITY_PROVIDER_ISSUER_BASE_URL
+            - name: IDENTITY_PROVIDER_KEYCLOAK_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: IDENTITY_PROVIDER_KEYCLOAK_BASE_URL
+            - name: IDENTITY_PROVIDER_OPERATOR_ISSUER
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: IDENTITY_PROVIDER_OPERATOR_ISSUER
+            - name: IDENTITY_PROVIDER_OPERATOR_JWK_SET_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: IDENTITY_PROVIDER_OPERATOR_JWK_SET_URI
+            - name: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: identity-provider-secrets
+                  key: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            failureThreshold: 24
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

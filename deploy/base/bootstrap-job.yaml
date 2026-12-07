@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: identity-provider-bootstrap
+  namespace: identity-provider
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: identity-provider-bootstrap
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: bootstrap
+          image: ghcr.io/ffetih/identity-provider
+          args:
+            - --spring.profiles.active=bootstrap
+          env:
+            - name: BOOTSTRAP_KEYCLOAK_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: BOOTSTRAP_KEYCLOAK_URL
+            - name: BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: BOOTSTRAP_ADMIN_USERNAME
+            - name: BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: identity-provider-secrets
+                  key: KC_BOOTSTRAP_ADMIN_PASSWORD
+            - name: BOOTSTRAP_SERVICE_ACCOUNT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: identity-provider-secrets
+                  key: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+            - name: BOOTSTRAP_OPERATOR_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: BOOTSTRAP_OPERATOR_USERNAME
+            - name: BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: identity-provider-secrets
+                  key: BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

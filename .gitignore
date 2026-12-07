@@ -7,3 +7,4 @@ target/
 *.key
 keys.txt
 docs/developer-book/dist/
+deploy/overlays/local/secret.yaml
