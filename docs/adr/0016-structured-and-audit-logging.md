@@ -83,7 +83,7 @@ To stdout, like all application logs. In Kubernetes the container runtime
 writes stdout to a file on the node, which `kubectl logs` reads:
 
 ```bash
-kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.audit)'
+kubectl -n identity-provider logs deploy/identity-provider | jq -cR 'fromjson? | select(.audit)'
 ```
 
 ## Alternatives considered

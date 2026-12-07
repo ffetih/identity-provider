@@ -16,6 +16,10 @@ Wiring is proven only by integration tests with real tokens.
 - All: `./mvnw verify`
 - One unit test: `./mvnw test -Dtest='Class#method'`
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
+- Integration tests run in parallel JVMs (`it.forkCount`, default 2, which fits a GitHub runner). Every IT class
+  starts its own Keycloak, so container start-up dominates the run; with more memory, use more forks:
+  `./mvnw verify -Dit.forkCount=4`. `-T` doesn't help here: it parallelises Maven modules, and this is one module.
+- Slowest integration test classes: `grep -h "Time elapsed" target/failsafe-reports/*.txt | sort -t: -k3 -rn | head`
 - Coverage: `./mvnw verify` writes the combined unit + integration JaCoCo report to `target/site/jacoco/index.html`.
   CI uploads it as the `jacoco-report` artifact and adds a summary table to the run page.
 - Cluster checks (against a running local k3d cluster, see [deploy/README.md](../deploy/README.md)):

@@ -21,6 +21,9 @@
         <jacoco-plugin.version>0.8.16</jacoco-plugin.version>
         <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
+        <!-- Integration-test JVMs running in parallel; each IT class starts its own Keycloak.
+             Override locally, e.g. ./mvnw verify -Dit.forkCount=4 -->
+        <it.forkCount>2</it.forkCount>
     </properties>
 
     <dependencyManagement>
@@ -132,6 +135,11 @@
                     <!-- Use target/classes, not the repackaged Spring Boot jar
                          (its classes live under BOOT-INF/classes and are invisible to failsafe). -->
                     <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                    <!-- IT classes are independent (own container, random ports), so they can run in
+                         parallel JVMs. Forks are reused: one JVM runs several classes in turn and keeps
+                         its Spring test contexts cached. -->
+                    <forkCount>${it.forkCount}</forkCount>
+                    <reuseForks>true</reuseForks>
                     <statelessTestsetReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
                         <usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
                     </statelessTestsetReporter>
