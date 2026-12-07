@@ -1,0 +1,11 @@
+# Keep build contexts small: only src/, pom.xml, the Maven wrapper and themes/ are needed.
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+target/
+docs/
+.env
+*.key
+keys.txt

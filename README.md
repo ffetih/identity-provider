@@ -38,7 +38,7 @@ flowchart LR
 ## Documentation
 
 - **Plan & Invariants:** [docs/plan.md](docs/plan.md)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md)
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md)
@@ -98,6 +98,21 @@ For the operator's first sign-in, open
 `http://localhost:8180/realms/platform/account` and log in with
 `BOOTSTRAP_OPERATOR_USERNAME` and `BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD` —
 Keycloak will require setting a new password immediately.
+
+## Container images
+
+CI builds two images on every pull request and publishes them to GHCR from
+`main` and release tags ([ADR-0012](docs/adr/0012-kubernetes-deployment.md)):
+
+- `ghcr.io/ffetih/identity-provider`: the facade (`Dockerfile`)
+- `ghcr.io/ffetih/identity-provider-keycloak`: Keycloak with the login theme (`docker/keycloak/Dockerfile`)
+
+Build them locally from the repository root:
+
+```bash
+docker build -t identity-provider:dev .
+docker build -t identity-provider-keycloak:dev -f docker/keycloak/Dockerfile .
+```
 
 ## Code formatting
 
