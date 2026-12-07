@@ -29,11 +29,14 @@ clusters) without introducing a heavyweight secret server like Vault in v1.
   operator's workstation (`~/.config/sops/age/keys.txt`) and is loaded once into
   the `argocd` namespace as a Secret named `sops-age`.
 - `deploy/overlays/local/secret.enc.yaml` replaces the manual `secret.yaml`
-  workflow.
+  workflow. Plaintext values are never written under a `*.enc.yaml` name;
+  `deploy/check-secrets-encrypted.sh` runs in CI and fails on any committed
+  `*.enc.yaml` that has no `sops` block or holds a value that isn't `ENC[...]`.
 
 ### 2. KSOPS inside Argo CD's `repo-server`
 
-- `deploy/argocd/` installs pinned upstream Argo CD (`v2.14.11`) patched with:
+- `deploy/argocd/` installs pinned upstream Argo CD (`v3.6.4`, a supported 3.x
+  release) patched with:
   - `argocd-cm`: `kustomize.buildOptions: --enable-alpha-plugins --enable-exec`
   - `argocd-repo-server`: an init container (`viaductoss/ksops:v4.3.2`) that
     copies `ksops` and `kustomize` into `/custom-tools`, and mounts the
@@ -58,6 +61,17 @@ clusters) without introducing a heavyweight secret server like Vault in v1.
 - `deploy/argocd/application.yaml` defines the `identity-provider` `Application`
   watching `deploy/overlays/local` on `main` with `prune: true`,
   `selfHeal: true`, and `CreateNamespace=true`.
+- Automated sync does not retry a failed sync of the same commit, so the
+  Application sets `retry` (5 attempts, 10 s doubling to 3 min). A first sync on
+  a fresh cluster can fail while Traefik's CRDs are still being installed.
+
+### 5. One Application, Argo CD installed by hand (for now)
+
+The plan mentions app-of-apps. With one application and one cluster, a single
+`Application` applied with `kubectl` is enough, and Argo CD itself is installed
+with `kubectl apply -k deploy/argocd`, not managed by Argo CD. App-of-apps (and
+Argo CD managing its own installation) becomes worth it once there is a second
+application, for example a tenant demo app, or a second cluster.
 
 ## Consequences
 
@@ -73,3 +87,10 @@ clusters) without introducing a heavyweight secret server like Vault in v1.
   renderer.
 - Rotating the `age` key requires re-encrypting `secret.enc.yaml` (`sops
   updatekeys`) and updating the `sops-age` Secret in the `argocd` namespace.
+- `kustomize.buildOptions: --enable-alpha-plugins --enable-exec` lets every
+  repository this Argo CD renders run executables inside the repo-server, which
+  also holds the `age` key. Acceptable while Argo CD renders only this
+  repository; with untrusted repositories it would need a separate Argo CD or a
+  config management plugin restricted to this repository.
+- Argo CD is pinned to a release; supported 3.x lines move every three months,
+  so the pin needs a deliberate bump a few times a year.

@@ -20,7 +20,8 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
    kubectl create namespace argocd
    kubectl -n argocd create secret generic sops-age \
      --from-file=keys.txt="${HOME}/.config/sops/age/keys.txt"
-   kubectl apply -k deploy/argocd
+   # Server-side apply: Argo CD 3.x CRDs are too large for client-side apply's annotation
+   kubectl apply -k deploy/argocd --server-side --force-conflicts
    kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
    kubectl -n argocd rollout status deployment/argocd-server --timeout=5m
    ```
@@ -28,6 +29,12 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
 3. Register the GitOps `Application` (Argo CD decrypts `deploy/overlays/local/secret.enc.yaml`, syncs all manifests, and runs the `PostSync` bootstrap Job):
    ```bash
    kubectl apply -f deploy/argocd/application.yaml
+   ```
+   The Application tracks `main`. To try a pull request's branch before merging, point it there temporarily
+   (and back afterwards):
+   ```bash
+   kubectl -n argocd patch application identity-provider --type merge \
+     -p '{"spec":{"source":{"targetRevision":"<branch>"}}}'
    ```
 
 4. Watch Argo CD sync and wait for Postgres, Keycloak, the `PostSync` bootstrap Job, and the facade to become ready:
@@ -37,18 +44,6 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
    kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=5m
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
-
-### Encrypting or editing secrets locally
-
-```bash
-# Encrypt a new secret file using .sops.yaml
-cp deploy/overlays/local/secret.example.yaml deploy/overlays/local/secret.enc.yaml
-# Edit placeholder passwords in secret.enc.yaml, then encrypt in place:
-sops -e -i deploy/overlays/local/secret.enc.yaml
-
-# Edit an already-encrypted secret (requires ~/.config/sops/age/keys.txt):
-sops deploy/overlays/local/secret.enc.yaml
-```
 
 5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/adr/0014-in-cluster-isolation.md)):
    ```bash
@@ -75,6 +70,27 @@ sops deploy/overlays/local/secret.enc.yaml
 
 The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster
 bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster delete identity-provider`).
+
+## Encrypting or editing secrets
+
+Plaintext secret values never live under a `*.enc.yaml` name, not even for a minute: one early `git add`
+would publish them. `deploy/check-secrets-encrypted.sh` (also run in CI) fails if a committed `*.enc.yaml`
+contains a plaintext value.
+
+```bash
+# Edit the existing encrypted secret in place (needs ~/.config/sops/age/keys.txt).
+# sops decrypts into a temporary file, opens $EDITOR, and re-encrypts on save.
+sops deploy/overlays/local/secret.enc.yaml
+
+# Create it from scratch: write the plaintext outside the repository, then encrypt into place.
+cp deploy/overlays/local/secret.example.yaml /tmp/secret.yaml   # edit the passwords in /tmp/secret.yaml
+sops encrypt --filename-override deploy/overlays/local/secret.enc.yaml /tmp/secret.yaml \
+  > deploy/overlays/local/secret.enc.yaml
+shred -u /tmp/secret.yaml
+
+# Check before committing
+deploy/check-secrets-encrypted.sh
+```
 
 ## Clean up
 

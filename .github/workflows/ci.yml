@@ -23,6 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check SOPS secrets are encrypted
+        run: deploy/check-secrets-encrypted.sh
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

@@ -18,3 +18,12 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+    # Automated sync does not retry a failed sync of the same commit on its own.
+    # A first sync can fail on a fresh cluster (e.g. Traefik's IngressRoute CRD
+    # not installed yet), so retry with backoff instead of waiting for a new commit.
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

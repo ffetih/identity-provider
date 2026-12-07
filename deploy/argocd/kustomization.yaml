@@ -4,7 +4,8 @@ kind: Kustomization
 namespace: argocd
 
 resources:
-  - https://raw.githubusercontent.com/argoproj/argo-cd/v2.14.11/manifests/install.yaml
+  # Pinned upstream release; bump deliberately (supported lines: the latest three 3.x minors).
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
 
 patches:
   - path: argocd-cm-patch.yaml
