@@ -80,6 +80,29 @@ retrying the same request is unlikely to help. A `503` means the engine did
 not answer at all; the same request will probably work once it is back, and
 `Retry-After` says when to try.
 
+### 5. Timeouts on every call to the engine (amendment, Phase 5)
+
+"Did not answer" needs a clock. Without timeouts, a connection whose packets
+are dropped (a NetworkPolicy without the right rule, a firewall, a frozen
+node) waits for the operating system's TCP timeout, about two minutes, and a
+frozen engine can hold a request forever. A local build showed it: on WSL's
+mirrored network a closed port drops packets instead of refusing them, and the
+two "dead port" test classes took over five minutes.
+
+Every client that calls Keycloak now uses `EngineHttpClients`: the Admin API
+client, the client-credentials token client, both JWKS fetches, and the
+bootstrap client. Settings, under `identity-provider.keycloak`:
+
+| Setting | Default | Why |
+|---|---|---|
+| `connect-timeout` | `2s` | Inside the cluster a connection takes milliseconds; anything longer is an outage, so answer `503` fast |
+| `read-timeout` | `30s` | A ceiling for a frozen engine, not a target: realm creation on a busy Keycloak takes seconds, and a short limit would turn slow successes into failures |
+
+Both become `503` through the same path as a refused connection: the JDK
+client's timeout exceptions are `IOException`s. The clients speak HTTP/1.1:
+the engine is plain `http` inside the cluster, where an HTTP/2 upgrade gains
+nothing and some proxies mishandle it.
+
 ## Alternatives considered
 
 1. **Map Spring's `ResourceAccessException` in the web layer:** catches more
@@ -100,8 +123,10 @@ not answer at all; the same request will probably work once it is back, and
   safely on `503` alone.
 - A Keycloak outage no longer makes clients discard valid tokens.
 - The mapping is pinned without a container: `KeycloakAdminApiErrorMappingTest`
-  (mock server and a dead port), `KeycloakAdminTokenSupplierTest`, and
-  `IdentityBackendUnavailableSecurityTest` (dead port, both API planes).
+  (mock server, a dead port, and a silent socket for the read timeout),
+  `KeycloakAdminTokenSupplierTest`, and `IdentityBackendUnavailableSecurityTest`
+  (dead port, both API planes). The tests use sub-second timeouts, so they run
+  in milliseconds whether the dead port refuses or drops packets.
 - The OpenAPI specs document these answers on every operation, from one
   explicit table in `OpenApiErrorResponses`. An operation missing from the
   table fails spec generation, so a new endpoint can't ship undocumented
@@ -113,6 +138,8 @@ not answer at all; the same request will probably work once it is back, and
   `BadJwtException` contract. A future Spring change that reports a bad token
   as a plain `JwtException` would turn that `401` into a `503`; the tenant
   security tests would catch it.
+- A Keycloak call that is merely slow past `read-timeout` is reported as
+  unavailable. Raise the setting if large admin operations ever need longer.
 - The field in a validation error is read from Keycloak's error body with a
   small pattern. If Keycloak changes that body, the field falls back to `user`
   and `KeycloakTenantUserStoreIT` fails.

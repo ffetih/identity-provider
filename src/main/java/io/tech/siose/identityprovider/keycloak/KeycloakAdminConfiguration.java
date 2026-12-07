@@ -2,6 +2,7 @@ package io.tech.siose.identityprovider.keycloak;
 
 import io.tech.siose.identityprovider.client.TenantClientStore;
 import io.tech.siose.identityprovider.role.TenantRoleStore;
+import io.tech.siose.identityprovider.shared.EngineHttpClients;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import io.tech.siose.identityprovider.user.TenantUserStore;
 import java.io.IOException;
@@ -11,14 +12,18 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.ClientCredentialsOAuth2AuthorizedClientProvider;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.endpoint.RestClientClientCredentialsTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -32,12 +37,14 @@ class KeycloakAdminConfiguration {
     @Bean
     OAuth2AuthorizedClientManager keycloakAuthorizedClientManager(
             ClientRegistrationRepository clientRegistrationRepository,
-            OAuth2AuthorizedClientService authorizedClientService) {
+            OAuth2AuthorizedClientService authorizedClientService,
+            KeycloakAdminProperties properties) {
         // Keycloak's master realm defaults to a 60s access-token lifespan, which equals Spring's
         // default 60s clock skew and would prevent caching altogether. Refresh 10s before expiry.
         ClientCredentialsOAuth2AuthorizedClientProvider clientCredentialsProvider =
                 new ClientCredentialsOAuth2AuthorizedClientProvider();
         clientCredentialsProvider.setClockSkew(Duration.ofSeconds(10));
+        clientCredentialsProvider.setAccessTokenResponseClient(tokenResponseClient(properties));
 
         AuthorizedClientServiceOAuth2AuthorizedClientManager manager =
                 new AuthorizedClientServiceOAuth2AuthorizedClientManager(
@@ -55,8 +62,32 @@ class KeycloakAdminConfiguration {
                 .build();
 
         return new KeycloakAdminApi(
-                RestClient.create(properties.baseUrl()),
+                RestClient.builder()
+                        .baseUrl(properties.baseUrl())
+                        .requestFactory(
+                                EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
+                        .build(),
                 accessTokenSupplier(keycloakAuthorizedClientManager, authorizeRequest));
+    }
+
+    /**
+     * Spring Security's default token client, with the engine timeouts (ADR-0009). The converters and
+     * error handler are the ones Spring Security documents as its default setup.
+     */
+    private static RestClientClientCredentialsTokenResponseClient tokenResponseClient(
+            KeycloakAdminProperties properties) {
+        RestClient restClient = RestClient.builder()
+                .requestFactory(EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
+                .messageConverters(converters -> {
+                    converters.clear();
+                    converters.add(new FormHttpMessageConverter());
+                    converters.add(new OAuth2AccessTokenResponseHttpMessageConverter());
+                })
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .build();
+        RestClientClientCredentialsTokenResponseClient client = new RestClientClientCredentialsTokenResponseClient();
+        client.setRestClient(restClient);
+        return client;
     }
 
     /**

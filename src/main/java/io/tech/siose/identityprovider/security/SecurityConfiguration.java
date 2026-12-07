@@ -1,6 +1,7 @@
 package io.tech.siose.identityprovider.security;
 
 import io.tech.siose.identityprovider.audit.AuditLog;
+import io.tech.siose.identityprovider.shared.EngineHttpClients;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -20,6 +21,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
@@ -100,15 +102,22 @@ class SecurityConfiguration implements WebMvcConfigurer {
     TenantAuthenticationManagerResolver tenantAuthenticationManagerResolver(
             TenantStore tenantStore, TenantSecurityProperties properties) {
         return new TenantAuthenticationManagerResolver(
-                tenantStore, properties.issuerBaseUrl(), properties.keycloak().baseUrl());
+                tenantStore, properties.issuerBaseUrl(), properties.keycloak().baseUrl(), jwksClient(properties));
     }
 
     @Bean
-    JwtDecoder operatorJwtDecoder(OperatorSecurityProperties properties) {
-        NimbusJwtDecoder decoder =
-                NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build();
+    JwtDecoder operatorJwtDecoder(OperatorSecurityProperties properties, TenantSecurityProperties engine) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri())
+                .restOperations(jwksClient(engine))
+                .build();
         decoder.setJwtValidator(operatorJwtValidator(properties.issuer(), properties.audience()));
         return new BackendAwareJwtDecoder(decoder);
+    }
+
+    /** Fetches signing keys (JWKS) with the engine timeouts, so a dead engine answers 503 fast (ADR-0009). */
+    private static RestTemplate jwksClient(TenantSecurityProperties properties) {
+        return EngineHttpClients.restTemplate(
+                properties.keycloak().connectTimeout(), properties.keycloak().readTimeout());
     }
 
     static OAuth2TokenValidator<Jwt> operatorJwtValidator(String issuer, String audience) {

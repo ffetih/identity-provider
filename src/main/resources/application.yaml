@@ -18,6 +18,9 @@ identity-provider:
   issuer-base-url: http://localhost:8180
   keycloak:
     base-url: http://localhost:8180
+    # Fail fast to 503 when the engine can't be reached or doesn't answer (ADR-0009).
+    connect-timeout: 2s
+    read-timeout: 30s
   operator:
     issuer: http://localhost:8180/realms/platform
     jwk-set-uri: http://localhost:8180/realms/platform/protocol/openid-connect/certs

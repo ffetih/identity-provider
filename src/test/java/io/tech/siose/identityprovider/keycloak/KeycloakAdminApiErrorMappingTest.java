@@ -8,6 +8,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
+import io.tech.siose.identityprovider.shared.EngineHttpClients;
+import java.net.ServerSocket;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,14 +96,40 @@ class KeycloakAdminApiErrorMappingTest {
     }
 
     @Test
-    @DisplayName("An unreachable Keycloak (connection refused) becomes KeycloakUnavailableException")
+    @DisplayName("An unreachable Keycloak (refused or dropped connection) becomes KeycloakUnavailableException")
     void connectionRefusedBecomesUnavailable() {
-        // Nothing listens on port 1, so the connection is refused at once.
-        KeycloakAdminApi unreachable = new KeycloakAdminApi(RestClient.create("http://127.0.0.1:1"), "test-token");
+        // Nothing listens on port 1. Linux refuses at once; a firewall (or WSL's mirrored network)
+        // drops the packets instead, and then the connect timeout decides how long this takes.
+        KeycloakAdminApi unreachable = new KeycloakAdminApi(engineClient("http://127.0.0.1:1"), "test-token");
 
         assertThatThrownBy(() -> unreachable.deleteUser("acme", "u1"))
                 .isInstanceOf(KeycloakUnavailableException.class)
                 .hasMessageContaining("DELETE /admin/realms/acme/users/u1");
+    }
+
+    @Test
+    @DisplayName("A Keycloak that accepts the connection but never answers becomes unavailable after the read timeout")
+    void silentKeycloakBecomesUnavailableAfterReadTimeout() throws Exception {
+        // The socket listens but never accepts or answers: the OS completes the handshake from its
+        // backlog, the request is sent, and no response ever comes, like a frozen engine.
+        try (ServerSocket silent = new ServerSocket(0)) {
+            KeycloakAdminApi frozen =
+                    new KeycloakAdminApi(engineClient("http://127.0.0.1:" + silent.getLocalPort()), "test-token");
+            long start = System.nanoTime();
+
+            assertThatThrownBy(() -> frozen.deleteUser("acme", "u1"))
+                    .isInstanceOf(KeycloakUnavailableException.class)
+                    .hasMessageContaining("DELETE /admin/realms/acme/users/u1");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+        }
+    }
+
+    /** A client with the production factory but short timeouts, so failures show up in milliseconds. */
+    private static RestClient engineClient(String baseUrl) {
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(EngineHttpClients.requestFactory(Duration.ofMillis(500), Duration.ofMillis(500)))
+                .build();
     }
 
     @Test

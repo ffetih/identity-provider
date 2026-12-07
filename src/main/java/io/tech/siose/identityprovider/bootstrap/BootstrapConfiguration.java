@@ -3,6 +3,7 @@ package io.tech.siose.identityprovider.bootstrap;
 import io.tech.siose.identityprovider.keycloak.BootstrapCredentials;
 import io.tech.siose.identityprovider.keycloak.BootstrapResult;
 import io.tech.siose.identityprovider.keycloak.KeycloakBootstrap;
+import io.tech.siose.identityprovider.shared.EngineHttpClients;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationRunner;
@@ -30,7 +31,13 @@ class BootstrapConfiguration {
                     properties.operatorTemporaryPassword());
 
             BootstrapResult result = new KeycloakBootstrap(
-                            RestClient.create(properties.keycloakUrl()), properties.platformFrontendUrl())
+                            RestClient.builder()
+                                    .baseUrl(properties.keycloakUrl())
+                                    .requestFactory(EngineHttpClients.requestFactory(
+                                            EngineHttpClients.DEFAULT_CONNECT_TIMEOUT,
+                                            EngineHttpClients.DEFAULT_READ_TIMEOUT))
+                                    .build(),
+                            properties.platformFrontendUrl())
                     .run(credentials);
 
             switch (result) {
