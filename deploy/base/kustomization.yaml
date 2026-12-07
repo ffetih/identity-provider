@@ -1,6 +1,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# Shared labels on every resource and pod template. Per-component
+# app.kubernetes.io/name and /component are set in each manifest. Selectors
+# keep the original "app" label: a Deployment's selector is immutable.
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: identity-provider
+    includeSelectors: false
+    includeTemplates: true
+
 resources:
   - namespace.yaml
   - configmap.yaml
@@ -8,3 +17,4 @@ resources:
   - keycloak.yaml
   - bootstrap-job.yaml
   - identity-provider.yaml
+  - networkpolicies.yaml

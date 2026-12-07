@@ -3,17 +3,65 @@ kind: Job
 metadata:
   name: identity-provider-bootstrap
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: identity-provider-bootstrap
+    app.kubernetes.io/component: bootstrap
 spec:
   backoffLimit: 6
   template:
     metadata:
       labels:
         app: identity-provider-bootstrap
+        app.kubernetes.io/name: identity-provider-bootstrap
+        app.kubernetes.io/component: bootstrap
     spec:
       restartPolicy: OnFailure
+      securityContext:
+        # The image's "app" user is a name, which the kubelet can't check against
+        # runAsNonRoot; pin its numeric id (999 in eclipse-temurin:25-jre).
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Keycloak's Deployment can be "Available" before Keycloak can serve the
+        # Admin API. Waiting for its readiness endpoint lets bootstrap succeed in
+        # one run instead of crash-looping until Keycloak is up. Gives up after
+        # 5 minutes so the Job's backoff and kubectl wait still report a failure.
+        - name: wait-for-keycloak
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              for i in $(seq 1 150); do
+                if wget -q -T 2 -O /dev/null http://keycloak:9000/health/ready; then
+                  echo "Keycloak is ready"
+                  exit 0
+                fi
+                echo "Waiting for Keycloak readiness ($i/150)"
+                sleep 2
+              done
+              echo "Keycloak not ready after 5 minutes" >&2
+              exit 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
       containers:
         - name: bootstrap
           image: ghcr.io/ffetih/identity-provider
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           args:
             - --spring.profiles.active=bootstrap
           env:

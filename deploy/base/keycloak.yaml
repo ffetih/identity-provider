@@ -3,6 +3,9 @@ kind: Service
 metadata:
   name: keycloak
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: identity-engine
 spec:
   selector:
     app: keycloak
@@ -19,6 +22,9 @@ kind: Deployment
 metadata:
   name: keycloak
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: identity-engine
 spec:
   replicas: 1
   strategy:
@@ -30,6 +36,8 @@ spec:
     metadata:
       labels:
         app: keycloak
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: identity-engine
     spec:
       containers:
         - name: keycloak

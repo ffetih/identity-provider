@@ -1,0 +1,110 @@
+# Inner wall (ADR-0014): who may open a connection to whom inside the namespace.
+# Ingress rules only; egress stays open. k3s enforces NetworkPolicies with its
+# embedded kube-router controller.
+#
+# Not affected by these rules:
+#   - kubelet health probes: traffic from the pod's own node is always allowed.
+#   - kubectl port-forward: it connects to the pod from inside its own network
+#     namespace, so the operator door (ADR-0013) keeps working.
+#
+# Peers are matched by the "app" label, the same label the Services select on.
+# Anyone allowed to create pods in this namespace can set that label, so these
+# policies rely on RBAC to limit who can create pods here.
+
+# Baseline: every pod in the namespace accepts no connections unless a policy
+# below allows them. New workloads start closed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: identity-provider
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# Postgres: only Keycloak talks to the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+  namespace: identity-provider
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# Keycloak:
+#   8080  the facade (Admin API, JWKS), bootstrap, and Traefik (public allowlist)
+#   9000  management (health, metrics): only bootstrap's readiness wait
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak
+  namespace: identity-provider
+spec:
+  podSelector:
+    matchLabels:
+      app: keycloak
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: identity-provider
+        - podSelector:
+            matchLabels:
+              app: identity-provider-bootstrap
+        # Traefik pods in kube-system (namespace AND pod selector in one peer).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app: identity-provider-bootstrap
+      ports:
+        - protocol: TCP
+          port: 9000
+---
+# Facade: only Traefik (the public allowlist). Probes come from the node and
+# need no rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: identity-provider
+  namespace: identity-provider
+spec:
+  podSelector:
+    matchLabels:
+      app: identity-provider
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080

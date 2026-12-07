@@ -3,6 +3,9 @@ kind: Service
 metadata:
   name: identity-provider
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: identity-provider
+    app.kubernetes.io/component: api
 spec:
   selector:
     app: identity-provider
@@ -16,6 +19,9 @@ kind: Deployment
 metadata:
   name: identity-provider
   namespace: identity-provider
+  labels:
+    app.kubernetes.io/name: identity-provider
+    app.kubernetes.io/component: api
 spec:
   replicas: 1
   selector:
@@ -25,10 +31,24 @@ spec:
     metadata:
       labels:
         app: identity-provider
+        app.kubernetes.io/name: identity-provider
+        app.kubernetes.io/component: api
     spec:
+      securityContext:
+        # The image's "app" user is a name, which the kubelet can't check against
+        # runAsNonRoot; pin its numeric id (999 in eclipse-temurin:25-jre).
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: identity-provider
           image: ghcr.io/ffetih/identity-provider
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 8080
               name: http

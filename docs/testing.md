@@ -18,6 +18,12 @@ Wiring is proven only by integration tests with real tokens.
 - One integration test: `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='Class#method'`
 - Coverage: `./mvnw verify` writes the combined unit + integration JaCoCo report to `target/site/jacoco/index.html`.
   CI uploads it as the `jacoco-report` artifact and adds a summary table to the run page.
+- Cluster checks (against a running local k3d cluster, see [deploy/README.md](../deploy/README.md)):
+  - `deploy/verify-ingress.sh`: public Ingress allowlist, I1–I3 (ADR-0013). Run it from the host and from a pod:
+    `kubectl run ingress-probe --rm -i --restart=Never --image=curlimages/curl --command -- sh -s < deploy/verify-ingress.sh`
+  - `deploy/verify-networkpolicies.sh`: NetworkPolicies inside the namespace (ADR-0014).
+
+  They are not part of `./mvnw verify`: they need the deployed cluster, not Testcontainers.
 
 ## Conventions
 
@@ -235,8 +241,22 @@ Wiring is proven only by integration tests with real tokens.
 | #95 (logout) | `KeycloakTenantClientStoreIT#postLogoutRedirectUrisRoundTripThroughKeycloak` | The URIs are stored as Keycloak's `##`-joined `post.logout.redirect.uris` attribute, survive secret rotation, and can be cleared | (expected) not passing the existing URIs in `KeycloakTenantClientStore#rotateSecret` |
 | #95 (logout), I11 | `EndUserOidcIT#authorizationCodePkceForcedPasswordChangeResourceServerValidationAndI6` (step 7) | RP-initiated logout with `id_token_hint` redirects to a registered post-logout URI and refuses any other with an unbranded 400 page | (expected) not writing `post.logout.redirect.uris` in `KeycloakTenantClientStore#buildPayload` |
 
+| ADR-0013 §3 | `KeycloakBootstrapIT#bootstrapsKeycloakEnforcesI4AndSecondRunIsAlreadyBootstrapped` | The `platform` realm gets the configured frontend URL, and its discovery `issuer` uses it whatever URL the request came in on | (expected) not calling `ensureRealmAttribute` in `KeycloakBootstrap#run` |
+
+### Cluster checks
+
+These run against the live k3d cluster (see "How to run"). Each line of the scripts' output is one check.
+
+| Requirement | Check | Proves | Breaks when (mutation check) |
+|---|---|---|---|
+| I1 | `verify-ingress.sh`, section "I1" | `/admin/**`, the Admin Console and the admin theme files get Traefik's own 404 | (expected) adding a `PathPrefix(/admin)` route to `ingressroute.yaml` |
+| I2 | `verify-ingress.sh`, section "I2" | Every OIDC, login and account path of `master` and `platform` is blocked, including encoded (`%6Daster`), upper-case and `../` variants | (expected) removing `!PathRegexp(^/realms/(master\|platform)/)` from a Keycloak route |
+| I3 | `verify-ingress.sh`, section "I3" | `/v1/operator/**` and `/actuator/**` have no route, also through `/v1/tenants/../` | (expected) widening the Tenant API route to `PathPrefix(/v1/)` |
+| ADR-0013 | `verify-ingress.sh`, sections "Allowed" and "Everything else" | Tenant API and the tenant OIDC endpoints are routed; device flow, introspection, client registration, account console and a wrong `Host` are not | (expected) dropping the `$` anchor from the OIDC endpoint regex |
+| ADR-0013 §2 | `verify-ingress.sh` run from a pod | Pods reach the public issuer through CoreDNS → `identity-gateway` → Traefik and get the same allowlist | (expected) deleting the `coredns-custom` ConfigMap |
+| ADR-0014 | `verify-networkpolicies.sh` | Postgres accepts only Keycloak; Keycloak 8080 only the facade, bootstrap and Traefik, 9000 only bootstrap; the facade only Traefik. Each blocked case has an open positive control | (expected) deleting the `postgres` NetworkPolicy's `from` clause |
+| ADR-0014 | `kubectl -n identity-provider get pods` after a fresh deploy | The bootstrap Job completes with 0 restarts because its init container waits for Keycloak's readiness | (expected) removing the `wait-for-keycloak` init container |
+
 ## Not yet covered
 
-| Invariant | Planned in |
-|---|---|
-| I1, I2, I3 (no public route to Keycloak admin, `master`/`platform`, Operator API) | Phase 5 (Kubernetes, Ingress allowlist) |
+None of I1–I11 is uncovered. I1–I3 are checked by the cluster scripts above, which run by hand, not in CI.

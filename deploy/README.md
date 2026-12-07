@@ -8,6 +8,9 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    ```bash
    k3d cluster create --config deploy/k3d-config.yaml
    kubectl apply -k deploy/k3d
+   # k3s installs Traefik (and its IngressRoute CRD) a minute after the cluster starts
+   until kubectl get crd ingressroutes.traefik.io >/dev/null 2>&1; do sleep 3; done
+   kubectl wait --for=condition=established crd/ingressroutes.traefik.io --timeout=60s
    ```
 
 2. Create the local secret (kept out of Git until SOPS + age is added):
@@ -24,21 +27,26 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    kubectl apply -k deploy/overlays/local
    ```
 
-4. Wait for Postgres, Keycloak, the idempotent bootstrap Job, and the facade to become ready:
+4. Wait for Postgres, Keycloak, the idempotent bootstrap Job, and the facade to become ready (the Job's init container waits for Keycloak, so on a fresh cluster the bootstrap pod shows `0` restarts):
    ```bash
    kubectl -n identity-provider get pods -w
    kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=3m
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
 
-5. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/adr/0013-ingress-allowlist.md)), from the host and from inside the cluster:
+5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/adr/0014-in-cluster-isolation.md)):
+   ```bash
+   deploy/verify-networkpolicies.sh
+   ```
+
+6. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/adr/0013-ingress-allowlist.md)), from the host and from inside the cluster:
    ```bash
    deploy/verify-ingress.sh
    kubectl run ingress-probe --rm -i --restart=Never --image=curlimages/curl \
      --command -- sh -s < deploy/verify-ingress.sh
    ```
 
-6. Use the two doors:
+7. Use the two doors:
    - Public (Ingress): `http://id.localtest.me:8080` — Tenant API (`/v1/tenants/**`) and tenant OIDC endpoints, e.g.
      `curl -s http://id.localtest.me:8080/realms/acme/.well-known/openid-configuration`.
    - Operator (port-forward): the `platform` realm on `localhost:8180` and the facade on `localhost:8081`; see the
