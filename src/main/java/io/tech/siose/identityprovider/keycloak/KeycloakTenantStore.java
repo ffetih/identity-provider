@@ -30,6 +30,7 @@ class KeycloakTenantStore implements TenantStore {
     static final String AUDIENCE_MAPPER_NAME = "tenant-api-audience";
     static final String TENANT_API_AUDIENCE = "identity-provider-tenant-api";
     static final int ACCESS_TOKEN_LIFESPAN_SECONDS = 300;
+    static final String LOGIN_THEME = "identity-provider";
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakTenantStore.class);
     private static final int SECRET_BYTES = 32;
@@ -78,7 +79,7 @@ class KeycloakTenantStore implements TenantStore {
     @Override
     public ManagementCredential configure(TenantId id) {
         Objects.requireNonNull(id, "id must not be null");
-        adminApi.updateRealmPolicies(id.value(), true, ACCESS_TOKEN_LIFESPAN_SECONDS);
+        adminApi.updateRealmPolicies(id.value(), true, ACCESS_TOKEN_LIFESPAN_SECONDS, LOGIN_THEME);
         return ensureManagementClient(id, generateSecret());
     }
 

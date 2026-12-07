@@ -29,6 +29,8 @@ services:
       KC_HEALTH_ENABLED: "true"
     ports:
       - "127.0.0.1:8180:8080"
+    volumes:
+      - ./themes/identity-provider:/opt/keycloak/themes/identity-provider:ro
     depends_on:
       postgres:
         condition: service_healthy
