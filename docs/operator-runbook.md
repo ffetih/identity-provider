@@ -100,6 +100,8 @@ curl -fsS -X POST http://localhost:8180/realms/acme/protocol/openid-connect/toke
   -d 'client_secret=<CLIENT_SECRET>' | jq '{token_type, expires_in}'
 ```
 
+From here the tenant backend takes over: see the [Tenant API Guide](tenant-api-guide.md).
+
 ## 4. List and inspect tenants
 
 List all managed tenants (sorted by `tenantId`, no secrets):
