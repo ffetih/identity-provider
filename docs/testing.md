@@ -242,6 +242,18 @@ Wiring is proven only by integration tests with real tokens.
 | #95 (logout), I11 | `EndUserOidcIT#authorizationCodePkceForcedPasswordChangeResourceServerValidationAndI6` (step 7) | RP-initiated logout with `id_token_hint` redirects to a registered post-logout URI and refuses any other with an unbranded 400 page | (expected) not writing `post.logout.redirect.uris` in `KeycloakTenantClientStore#buildPayload` |
 
 | ADR-0013 §3 | `KeycloakBootstrapIT#bootstrapsKeycloakEnforcesI4AndSecondRunIsAlreadyBootstrapped` | The `platform` realm gets the configured frontend URL, and its discovery `issuer` uses it whatever URL the request came in on | (expected) not calling `ensureRealmAttribute` in `KeycloakBootstrap#run` |
+| ADR-0016 | `AuditInterceptorTest#recordsSuccessfulOnboardingWithOperatorAndTenantFromLocation` | Successful onboarding records the operator, the new tenant from Location, and success | (expected) reading the actor from `sub` instead of `preferred_username` in `AuditActor#from` |
+| ADR-0016 | `AuditInterceptorTest#recordsDeniedTenantCallWithClientAndPathTenant` | A refused tenant API call records the tenant client (azp), the path tenant, and denied | (expected) mapping 403 to `FAILURE` in `AuditOutcome#fromStatus` |
+| ADR-0016 | `AuditInterceptorTest#unmappedExceptionIsRecordedAsFailure` | An exception nobody mapped is recorded as a 500 failure | (expected) ignoring the `ex` argument in `AuditInterceptor#afterCompletion` |
+| ADR-0016 | `AuditInterceptorTest#unannotatedMethodWritesNothing` | Methods without @Audited (reads) write nothing | (expected) dropping the `@Audited` check in `AuditInterceptor#afterCompletion` |
+| ADR-0016 | `AuditInterceptorTest#controlCharactersAreNeutralised` | Control characters in path values can't forge an extra log line | (expected) removing the `\p{Cntrl}` replacement in `AuditLog#safe` |
+| ADR-0016, I5 | `AuditSecurityEventsTest#invalidTokenIsAuditedAsAuthRejected` | A presented but invalid token is audited as auth.rejected (401) with the response's correlation id | (expected) removing the `audit(...)` call from `ProblemDetailSecurityHandlers#bearerAuthenticationEntryPoint` |
+| ADR-0016 | `AuditSecurityEventsTest#missingRoleIsAuditedAsAccessDenied` | A token without the operator role is audited as access.denied (403) with the operator as actor | (expected) removing the `audit(...)` call from `ProblemDetailSecurityHandlers#bearerAccessDeniedHandler` |
+| ADR-0016 | `AuditSecurityEventsTest#requestWithoutTokenIsNotAudited` | A request without any token gets 401 but no audit line (scanner noise) | (expected) dropping the `Bearer` header check in `bearerAuthenticationEntryPoint` |
+| ADR-0016 | `AuditSecurityEventsTest#callerCorrelationIdIsKeptOnlyWhenSafe` | A safe caller-supplied X-Correlation-Id is kept; an unsafe one is replaced | (expected) accepting any header value in `CorrelationIdFilter` |
+| ADR-0016, I10 | `AuditSecurityEventsTest#auditFieldsNeverContainTheToken` | Audit fields hold identifiers only, never the token (I10) | (expected) adding the `Authorization` header as a key-value in `AuditLog#record` |
+| ADR-0016, I10 | `OperatorTenantControllerTest#onboardingAndRotationAreAuditedWithoutTheSecret` | Onboarding and rotation each write one audit line with operator and tenant, never the secret | (expected) logging the response body in `AuditInterceptor` |
+| ADR-0016 | `OperatorTenantControllerTest#failedOnboardingIsAuditedAsFailure` | A failed onboarding is audited as a failure with its status | (expected) writing audit lines only for 2xx responses |
 
 ### Cluster checks
 

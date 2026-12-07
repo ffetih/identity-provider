@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.tech.siose.identityprovider.api.ProblemTypes;
+import io.tech.siose.identityprovider.audit.AuditCapture;
 import io.tech.siose.identityprovider.tenant.IdentityBackendException;
 import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.Tenant;
@@ -473,6 +474,69 @@ class OperatorTenantControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_viewer"))))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName(
+            "Onboarding and rotation each write one audit line with operator and tenant, never the secret (ADR-0016, I10)")
+    void onboardingAndRotationAreAuditedWithoutTheSecret() throws Exception {
+        try (AuditCapture audit = AuditCapture.start()) {
+            MvcResult created = mockMvc.perform(post("/v1/operator/tenants")
+                            .with(operatorJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"tenantId":"acme","displayName":"Acme Corp"}
+                                    """))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            MvcResult rotated = mockMvc.perform(
+                            post("/v1/operator/tenants/acme/credentials/rotate").with(operatorJwt()))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            String firstSecret = extractSecret(created.getResponse().getContentAsString());
+            String rotatedSecret = (String) JSON_MAPPER
+                    .readValue(rotated.getResponse().getContentAsString(), Map.class)
+                    .get("clientSecret");
+
+            assertThat(audit.events()).hasSize(2);
+            assertThat(audit.events().get(0))
+                    .containsEntry("auditAction", "tenant.onboard")
+                    .containsEntry("auditOutcome", "success")
+                    .containsEntry("actorType", "operator")
+                    .containsEntry("actor", "operator-1")
+                    .containsEntry("tenantId", "acme")
+                    .containsEntry("resource", "/v1/operator/tenants/acme");
+            assertThat(audit.events().get(1))
+                    .containsEntry("auditAction", "tenant.credentials.rotate")
+                    .containsEntry("tenantId", "acme");
+            for (String secret : List.of(firstSecret, rotatedSecret)) {
+                assertThat(audit.messages()).noneMatch(message -> message.contains(secret));
+                assertThat(audit.events())
+                        .allSatisfy(event -> assertThat(event.values())
+                                .noneMatch(value -> String.valueOf(value).contains(secret)));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("A failed onboarding is audited as a failure with its status (ADR-0016)")
+    void failedOnboardingIsAuditedAsFailure() throws Exception {
+        try (AuditCapture audit = AuditCapture.start()) {
+            mockMvc.perform(post("/v1/operator/tenants")
+                            .with(operatorJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"tenantId":"master","displayName":"Nope"}
+                                    """))
+                    .andExpect(status().isBadRequest());
+
+            assertThat(audit.single())
+                    .containsEntry("auditAction", "tenant.onboard")
+                    .containsEntry("auditOutcome", "failure")
+                    .containsEntry("httpStatus", 400)
+                    .containsEntry("resource", "/v1/operator/tenants");
+        }
     }
 
     private static SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor operatorJwt() {

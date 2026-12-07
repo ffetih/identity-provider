@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.audit.Audited;
 import io.tech.siose.identityprovider.client.ClientId;
 import io.tech.siose.identityprovider.client.ClientSecret;
 import io.tech.siose.identityprovider.client.CreatedTenantClient;
@@ -54,6 +55,7 @@ class TenantClientController {
         this.clientService = Objects.requireNonNull(clientService, "clientService must not be null");
     }
 
+    @Audited("client.create")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
@@ -132,6 +134,7 @@ class TenantClientController {
         return toClientResponse(clientService.get(tenant.id(), new ClientId(clientId)));
     }
 
+    @Audited("client.update")
     @PutMapping("/{clientId}")
     @Operation(
             operationId = "updateTenantClient",
@@ -165,6 +168,7 @@ class TenantClientController {
         return toClientResponse(updated);
     }
 
+    @Audited("client.delete")
     @DeleteMapping("/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
@@ -188,6 +192,7 @@ class TenantClientController {
                 tenant.id().value());
     }
 
+    @Audited("client.secret.rotate")
     @PostMapping("/{clientId}/credentials/rotate")
     @Operation(
             operationId = "rotateTenantClientSecret",

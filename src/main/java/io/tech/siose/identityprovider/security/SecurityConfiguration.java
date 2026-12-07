@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.security;
 
+import io.tech.siose.identityprovider.audit.AuditLog;
 import io.tech.siose.identityprovider.tenant.TenantStore;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -34,8 +35,8 @@ class SecurityConfiguration implements WebMvcConfigurer {
     }
 
     @Bean
-    ProblemDetailSecurityHandlers problemDetailSecurityHandlers(JsonMapper jsonMapper) {
-        return new ProblemDetailSecurityHandlers(jsonMapper);
+    ProblemDetailSecurityHandlers problemDetailSecurityHandlers(JsonMapper jsonMapper, AuditLog auditLog) {
+        return new ProblemDetailSecurityHandlers(jsonMapper, auditLog);
     }
 
     @Bean

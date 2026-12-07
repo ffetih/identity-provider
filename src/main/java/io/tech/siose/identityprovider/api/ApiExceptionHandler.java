@@ -11,7 +11,6 @@ import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -107,7 +106,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IdentityBackendUnavailableException.class)
     ResponseEntity<ProblemDetail> handleIdentityBackendUnavailable(
             IdentityBackendUnavailableException ex, HttpServletRequest request) {
-        String correlationId = UUID.randomUUID().toString();
+        String correlationId = CorrelationIdFilter.current();
         log.error("Identity backend unavailable (correlationId={}): {}", correlationId, ex.getMessage(), ex);
 
         ProblemDetail problem = problem(
@@ -125,7 +124,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(IdentityBackendException.class)
     ProblemDetail handleIdentityBackendError(IdentityBackendException ex, HttpServletRequest request) {
-        String correlationId = UUID.randomUUID().toString();
+        String correlationId = CorrelationIdFilter.current();
         log.error("Identity backend error (correlationId={}): {}", correlationId, ex.getMessage(), ex);
 
         ProblemDetail problem = problem(
@@ -143,7 +142,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException) {
             throw ex;
         }
-        String correlationId = UUID.randomUUID().toString();
+        String correlationId = CorrelationIdFilter.current();
         log.error("Unexpected error (correlationId={})", correlationId, ex);
 
         ProblemDetail problem = problem(

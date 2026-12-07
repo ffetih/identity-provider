@@ -68,6 +68,11 @@ spec:
           args:
             - --spring.profiles.active=bootstrap
           env:
+            - name: LOGGING_STRUCTURED_FORMAT_CONSOLE
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: LOGGING_STRUCTURED_FORMAT_CONSOLE
             - name: BOOTSTRAP_KEYCLOAK_URL
               valueFrom:
                 configMapKeyRef:

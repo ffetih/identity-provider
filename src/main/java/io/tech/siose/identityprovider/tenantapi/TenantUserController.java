@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.audit.Audited;
 import io.tech.siose.identityprovider.security.AuthenticatedTenant;
 import io.tech.siose.identityprovider.tenant.Tenant;
 import io.tech.siose.identityprovider.user.TenantUser;
@@ -54,6 +55,7 @@ class TenantUserController {
         this.userService = Objects.requireNonNull(userService, "userService must not be null");
     }
 
+    @Audited("user.create")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
@@ -123,6 +125,7 @@ class TenantUserController {
         return toUserResponse(userService.get(tenant.id(), new UserId(userId)));
     }
 
+    @Audited("user.update")
     @PutMapping("/{userId}")
     @Operation(
             operationId = "updateTenantUser",
@@ -155,6 +158,7 @@ class TenantUserController {
         return toUserResponse(updated);
     }
 
+    @Audited("user.password.set")
     @PutMapping("/{userId}/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
@@ -179,6 +183,7 @@ class TenantUserController {
                 tenant.id().value());
     }
 
+    @Audited("user.delete")
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
