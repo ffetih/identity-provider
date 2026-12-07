@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.audit.Audited;
 import io.tech.siose.identityprovider.role.RoleName;
 import io.tech.siose.identityprovider.role.TenantRoleService;
 import io.tech.siose.identityprovider.security.AuthenticatedTenant;
@@ -59,6 +60,7 @@ class TenantUserRoleController {
         return TenantRoleController.toRoleListResponse(roleService.userRoles(tenant.id(), new UserId(userId)));
     }
 
+    @Audited("user.role.assign")
     @PutMapping("/{roleName}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
@@ -86,6 +88,7 @@ class TenantUserRoleController {
                 tenant.id().value());
     }
 
+    @Audited("user.role.unassign")
     @DeleteMapping("/{roleName}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(

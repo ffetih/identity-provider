@@ -1,11 +1,17 @@
 package io.tech.siose.identityprovider.security;
 
 import io.tech.siose.identityprovider.api.ProblemTypes;
+import io.tech.siose.identityprovider.audit.AuditActor;
+import io.tech.siose.identityprovider.audit.AuditEvent;
+import io.tech.siose.identityprovider.audit.AuditLog;
+import io.tech.siose.identityprovider.audit.AuditOutcome;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -26,12 +32,16 @@ class ProblemDetailSecurityHandlers {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailSecurityHandlers.class);
 
+    private static final Pattern TENANT_PATH = Pattern.compile("^/v1/tenants/([^/]+)");
+
     private final JsonMapper jsonMapper;
+    private final AuditLog auditLog;
     private final AuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final AccessDeniedHandler bearerAccessDeniedHandler = new BearerTokenAccessDeniedHandler();
 
-    ProblemDetailSecurityHandlers(JsonMapper jsonMapper) {
+    ProblemDetailSecurityHandlers(JsonMapper jsonMapper, AuditLog auditLog) {
         this.jsonMapper = jsonMapper;
+        this.auditLog = auditLog;
     }
 
     AuthenticationEntryPoint bearerAuthenticationEntryPoint() {
@@ -59,6 +69,12 @@ class ProblemDetailSecurityHandlers {
                 status = HttpStatus.UNAUTHORIZED;
                 response.setStatus(status.value());
             }
+            // A presented but rejected token (expired, forged, another tenant's: I5) is a security
+            // event. A request with no token at all is not: that is mostly scanners (ADR-0016).
+            String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                audit("auth.rejected", status.value(), AuditActor.ANONYMOUS, request);
+            }
             writeProblem(
                     request,
                     response,
@@ -74,6 +90,7 @@ class ProblemDetailSecurityHandlers {
                 HttpServletResponse response,
                 AccessDeniedException accessDeniedException) -> {
             bearerAccessDeniedHandler.handle(request, response, accessDeniedException);
+            audit("access.denied", HttpStatus.FORBIDDEN.value(), AuditActor.current(request), request);
             writeProblem(
                     request, response, HttpStatus.FORBIDDEN, ProblemTypes.FORBIDDEN, "Forbidden", "Access is denied.");
         };
@@ -89,6 +106,11 @@ class ProblemDetailSecurityHandlers {
                     && authentication.getAuthorities().stream()
                             .anyMatch(a ->
                                     TenantAuthenticationManagerResolver.ROLE_TENANT_SUSPENDED.equals(a.getAuthority()));
+            audit(
+                    suspended ? "access.denied.tenant-suspended" : "access.denied",
+                    HttpStatus.FORBIDDEN.value(),
+                    AuditActor.current(request),
+                    request);
             if (suspended) {
                 writeProblem(
                         request,
@@ -115,6 +137,13 @@ class ProblemDetailSecurityHandlers {
             writeProblem(
                     request, response, HttpStatus.FORBIDDEN, ProblemTypes.FORBIDDEN, "Forbidden", "Access is denied.");
         };
+    }
+
+    private void audit(String action, int status, AuditActor actor, HttpServletRequest request) {
+        String path = request.getRequestURI();
+        Matcher tenant = TENANT_PATH.matcher(path);
+        auditLog.record(new AuditEvent(
+                action, AuditOutcome.fromStatus(status), status, actor, tenant.find() ? tenant.group(1) : null, path));
     }
 
     private void writeProblem(

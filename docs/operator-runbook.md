@@ -183,3 +183,29 @@ curl -i -sS -X POST http://localhost:8080/v1/operator/tenants/acme/credentials/r
   valid for up to 300 s. Deploy the new secret to the tenant backend right away.
 - Allowed for both `ACTIVE` and `SUSPENDED` tenants (so a leaked secret can be
   rotated before reactivating); returns `409 Conflict` for `PROVISIONING`.
+
+## Reading the audit log
+
+Every state-changing call to the Operator and Tenant APIs, and every refused
+token or missing permission, writes one audit line (ADR-0016). In the cluster
+the facade logs JSON, so `jq` can filter it:
+
+```bash
+# All audit lines
+kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.audit)'
+
+# One tenant, only refusals
+kubectl -n identity-provider logs deploy/identity-provider \
+  | jq -c 'select(.audit and .tenantId == "acme" and .auditOutcome == "denied")'
+
+# Everything about one request: the correlationId from an error response or X-Correlation-Id header
+kubectl -n identity-provider logs deploy/identity-provider | jq -c 'select(.correlationId == "<id>")'
+```
+
+Fields: `auditAction`, `auditOutcome` (`success` / `denied` / `failure`),
+`httpStatus`, `actorType` and `actor`, `tenantId`, `resource`, `correlationId`.
+Audit lines never contain passwords, client secrets, or tokens.
+
+The node keeps only recent log files, and they disappear with the pod. Until
+logs are shipped to a central store (Loki, Phase 6), export anything you need
+to keep.

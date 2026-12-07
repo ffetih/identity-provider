@@ -2,6 +2,7 @@ package io.tech.siose.identityprovider.operator;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.audit.Audited;
 import io.tech.siose.identityprovider.tenant.ManagementCredential;
 import io.tech.siose.identityprovider.tenant.OnboardingResult;
 import io.tech.siose.identityprovider.tenant.Tenant;
@@ -52,6 +53,7 @@ class OperatorTenantController {
         this.lifecycleService = Objects.requireNonNull(lifecycleService, "lifecycleService must not be null");
     }
 
+    @Audited("tenant.onboard")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "onboardTenant")
@@ -94,6 +96,7 @@ class OperatorTenantController {
         return toTenantResponse(queryService.get(new TenantId(tenantId)));
     }
 
+    @Audited("tenant.suspend")
     @PostMapping("/{tenantId}/suspend")
     @Operation(operationId = "suspendTenant")
     TenantResponse suspend(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
@@ -105,6 +108,7 @@ class OperatorTenantController {
         return toTenantResponse(summary);
     }
 
+    @Audited("tenant.activate")
     @PostMapping("/{tenantId}/activate")
     @Operation(operationId = "activateTenant")
     TenantResponse activate(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {
@@ -116,6 +120,7 @@ class OperatorTenantController {
         return toTenantResponse(summary);
     }
 
+    @Audited("tenant.credentials.rotate")
     @PostMapping("/{tenantId}/credentials/rotate")
     @Operation(operationId = "rotateTenantCredentials")
     ManagementClientDto rotateCredentials(@PathVariable String tenantId, @AuthenticationPrincipal Jwt jwt) {

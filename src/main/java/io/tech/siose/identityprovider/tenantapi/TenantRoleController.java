@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.tech.siose.identityprovider.audit.Audited;
 import io.tech.siose.identityprovider.role.RoleName;
 import io.tech.siose.identityprovider.role.TenantRole;
 import io.tech.siose.identityprovider.role.TenantRoleService;
@@ -45,6 +46,7 @@ class TenantRoleController {
         this.roleService = Objects.requireNonNull(roleService, "roleService must not be null");
     }
 
+    @Audited("role.create")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
@@ -99,6 +101,7 @@ class TenantRoleController {
         return toRoleResponse(roleService.get(tenant.id(), new RoleName(roleName)));
     }
 
+    @Audited("role.delete")
     @DeleteMapping("/{roleName}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(
