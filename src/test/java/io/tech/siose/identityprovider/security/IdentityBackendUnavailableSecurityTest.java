@@ -41,7 +41,11 @@ import org.springframework.test.web.servlet.ResultActions;
 @SpringBootTest(
         properties = {
             "identity-provider.keycloak.base-url=http://127.0.0.1:1",
-            "identity-provider.operator.jwk-set-uri=http://127.0.0.1:1/realms/platform/protocol/openid-connect/certs"
+            "identity-provider.operator.jwk-set-uri=http://127.0.0.1:1/realms/platform/protocol/openid-connect/certs",
+            // Short timeouts: where the dead port drops packets instead of refusing (a firewall, WSL's
+            // mirrored network), the defaults would make every request here wait 2 s.
+            "identity-provider.keycloak.connect-timeout=300ms",
+            "identity-provider.keycloak.read-timeout=300ms"
         })
 @AutoConfigureMockMvc
 @DisplayName("Authentication while the identity engine is down answers 503, not 401 (ADR-0009)")

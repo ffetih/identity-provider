@@ -30,6 +30,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.client.RestOperations;
 
 /**
  * Resolves a path-bound {@link AuthenticationManager} for {@code /v1/tenants/{tenantId}/**}
@@ -50,11 +51,13 @@ class TenantAuthenticationManagerResolver implements AuthenticationManagerResolv
     private final Function<TenantId, JwtDecoder> decoderFactory;
     private final ConcurrentMap<String, JwtDecoder> decoders = new ConcurrentHashMap<>();
 
-    TenantAuthenticationManagerResolver(TenantStore tenantStore, String issuerBaseUrl, String keycloakBaseUrl) {
+    TenantAuthenticationManagerResolver(
+            TenantStore tenantStore, String issuerBaseUrl, String keycloakBaseUrl, RestOperations jwksClient) {
         this(
                 tenantStore,
                 issuerBaseUrl,
-                id -> buildJwtDecoder(id, stripTrailingSlashes(issuerBaseUrl), stripTrailingSlashes(keycloakBaseUrl)));
+                id -> buildJwtDecoder(
+                        id, stripTrailingSlashes(issuerBaseUrl), stripTrailingSlashes(keycloakBaseUrl), jwksClient));
     }
 
     TenantAuthenticationManagerResolver(
@@ -131,10 +134,13 @@ class TenantAuthenticationManagerResolver implements AuthenticationManagerResolv
         return new DelegatingOAuth2TokenValidator<>(withIssuer, withAudience, withAzp, withTyp);
     }
 
-    private static JwtDecoder buildJwtDecoder(TenantId tenantId, String issuerBaseUrl, String keycloakBaseUrl) {
+    private static JwtDecoder buildJwtDecoder(
+            TenantId tenantId, String issuerBaseUrl, String keycloakBaseUrl, RestOperations jwksClient) {
         String jwkSetUri = keycloakBaseUrl + "/realms/" + tenantId.value() + "/protocol/openid-connect/certs";
         String expectedIssuer = issuerBaseUrl + "/realms/" + tenantId.value();
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+                .restOperations(jwksClient)
+                .build();
         decoder.setJwtValidator(tenantJwtValidator(expectedIssuer, TENANT_API_AUDIENCE, MANAGEMENT_CLIENT_ID));
         return decoder;
     }
