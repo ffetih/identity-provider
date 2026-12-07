@@ -13,6 +13,37 @@ Operator API (`/v1/operator/**`).
   password.
 - `curl` and `jq` are installed.
 
+## On the local k3d cluster
+
+The cluster has two doors (ADR-0013):
+
+- **Public door**, `http://id.localtest.me:8080` through the Ingress: the
+  Tenant API and tenant sign-in only. `/v1/operator/**`, `/admin/**`, and the
+  `master` and `platform` realms answer `404` there.
+- **Operator door**, `kubectl port-forward`: the `platform` realm and the
+  Operator API.
+
+Open the operator door in a separate terminal and keep it running:
+
+```bash
+kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
+kubectl -n identity-provider port-forward svc/identity-provider 8081:8080
+```
+
+Then skip section 1 and follow sections 2–6 with two substitutions:
+
+- Keycloak stays `http://localhost:8180` (the `platform` realm's frontend URL),
+  so the device login in section 2 works unchanged.
+- The facade is `http://localhost:8081` instead of `http://localhost:8080`
+  (port 8080 belongs to the k3d load balancer).
+
+Tenant-facing URLs use the public door, for example the token check in
+section 3:
+`http://id.localtest.me:8080/realms/acme/protocol/openid-connect/token`.
+
+To confirm the public door hides the operator plane, run
+`deploy/verify-ingress.sh` (see [deploy/README.md](../deploy/README.md)).
+
 ## 1. Start the facade
 
 `source .env` sets `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET`, and bootstrap

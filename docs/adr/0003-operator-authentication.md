@@ -1,6 +1,6 @@
 # ADR-0003: Operator authentication for the operator plane
 
-Status: Accepted
+Status: Accepted (operator issuer refined by ADR-0013 §3)
 Date: 2026-12-03
 
 ## Context

@@ -36,11 +36,13 @@ class BootstrapProfileTest {
                 "secret-bootstrap-pass",
                 "secret-sa-key",
                 "operator",
-                "secret-operator-temp");
+                "secret-operator-temp",
+                "http://localhost:8180");
 
         assertThat(properties.toString())
                 .doesNotContain("secret-bootstrap-pass")
                 .doesNotContain("secret-sa-key")
-                .doesNotContain("secret-operator-temp");
+                .doesNotContain("secret-operator-temp")
+                .contains("platformFrontendUrl=http://localhost:8180");
     }
 }

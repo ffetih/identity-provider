@@ -14,13 +14,25 @@ public class KeycloakBootstrap {
     static final String OPERATOR_CLI_CLIENT_ID = "operator-cli";
     static final String OPERATOR_API_AUDIENCE_MAPPER = "operator-api-audience";
     static final String OPERATOR_API_AUDIENCE = "identity-provider-operator-api";
+    static final String FRONTEND_URL_ATTRIBUTE = "frontendUrl";
 
     private final RestClient restClient;
     private final MasterTokenClient tokenClient;
+    private final String platformFrontendUrl;
 
     public KeycloakBootstrap(RestClient restClient) {
+        this(restClient, null);
+    }
+
+    /**
+     * @param platformFrontendUrl optional base URL (scheme, host, port) the operator uses to reach the
+     *     {@code platform} realm when it differs from Keycloak's public hostname (ADR-0013); {@code null}
+     *     or blank keeps the global hostname.
+     */
+    public KeycloakBootstrap(RestClient restClient, String platformFrontendUrl) {
         this.restClient = Objects.requireNonNull(restClient, "restClient must not be null");
         this.tokenClient = new MasterTokenClient(this.restClient);
+        this.platformFrontendUrl = normalizeFrontendUrl(platformFrontendUrl);
     }
 
     public BootstrapResult run(BootstrapCredentials credentials) {
@@ -52,6 +64,9 @@ public class KeycloakBootstrap {
 
         // Step 4: Ensure platform realm, operator role, and operator user with temporary password
         admin.ensureRealm(PLATFORM_REALM);
+        if (platformFrontendUrl != null) {
+            admin.ensureRealmAttribute(PLATFORM_REALM, FRONTEND_URL_ATTRIBUTE, platformFrontendUrl);
+        }
         admin.ensureRealmRole(PLATFORM_REALM, OPERATOR_ROLE);
         UserRepresentation operator = admin.ensureUserWithTemporaryPassword(
                 PLATFORM_REALM, credentials.operatorUsername(), credentials.operatorTemporaryPassword());
@@ -70,6 +85,17 @@ public class KeycloakBootstrap {
         admin.deleteUser(MASTER_REALM, bootstrapUser.id());
 
         return BootstrapResult.BOOTSTRAPPED;
+    }
+
+    private static String normalizeFrontendUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String trimmed = url.strip();
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+            throw new IllegalArgumentException("platformFrontendUrl must be an absolute http(s) URL");
+        }
+        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
     }
 
     private boolean canServiceAccountAuthenticate(String serviceAccountSecret) {

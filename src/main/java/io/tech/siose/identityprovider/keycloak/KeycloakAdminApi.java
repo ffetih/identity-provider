@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -110,6 +111,22 @@ class KeycloakAdminApi {
         createRealm(realmName);
         return findRealm(realmName)
                 .orElseThrow(() -> new KeycloakAdminException("Realm '" + realmName + "' not found after create"));
+    }
+
+    // Merges one attribute into the realm's existing map: Keycloak replaces the whole map on PUT.
+    void ensureRealmAttribute(String realmName, String key, String value) {
+        requireNotBlank(realmName, "realmName");
+        requireNotBlank(key, "key");
+        requireNotBlank(value, "value");
+
+        RealmRepresentation realm = findRealm(realmName)
+                .orElseThrow(() -> new KeycloakAdminException("Realm '" + realmName + "' not found"));
+        if (value.equals(realm.attributes().get(key))) {
+            return;
+        }
+        Map<String, String> merged = new HashMap<>(realm.attributes());
+        merged.put(key, value);
+        updateRealm(realmName, realm.enabled(), merged);
     }
 
     void createRealm(String realmName) {

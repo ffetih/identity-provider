@@ -47,6 +47,11 @@ spec:
                 secretKeyRef:
                   name: identity-provider-secrets
                   key: BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD
+            - name: BOOTSTRAP_PLATFORM_FRONTEND_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: BOOTSTRAP_PLATFORM_FRONTEND_URL
           resources:
             requests:
               cpu: 100m

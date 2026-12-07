@@ -29,8 +29,9 @@ class BootstrapConfiguration {
                     properties.operatorUsername(),
                     properties.operatorTemporaryPassword());
 
-            BootstrapResult result =
-                    new KeycloakBootstrap(RestClient.create(properties.keycloakUrl())).run(credentials);
+            BootstrapResult result = new KeycloakBootstrap(
+                            RestClient.create(properties.keycloakUrl()), properties.platformFrontendUrl())
+                    .run(credentials);
 
             switch (result) {
                 case BOOTSTRAPPED ->

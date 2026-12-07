@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - ingressroute.yaml
 
 images:
   - name: ghcr.io/ffetih/identity-provider

@@ -3,6 +3,7 @@ package io.tech.siose.identityprovider.keycloak;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
@@ -16,6 +17,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @DisplayName("KeycloakBootstrap end to end (ADR-0002)")
 class KeycloakBootstrapIT {
+
+    // The operator's own door to the platform realm (ADR-0013), distinct from the container's URL.
+    private static final String PLATFORM_FRONTEND_URL = "http://localhost:18180";
 
     @Container
     static GenericContainer<?> keycloak = KeycloakContainers.newKeycloak();
@@ -41,7 +45,7 @@ class KeycloakBootstrapIT {
                 "platform-operator",
                 "TempOperatorPass1!");
 
-        KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient);
+        KeycloakBootstrap bootstrap = new KeycloakBootstrap(restClient, PLATFORM_FRONTEND_URL + "/");
 
         // First run: executes steps 1–6
         assertThat(bootstrap.run(credentials)).isEqualTo(BootstrapResult.BOOTSTRAPPED);
@@ -97,6 +101,18 @@ class KeycloakBootstrapIT {
                 .satisfies(mapper -> assertThat(mapper.config())
                         .containsEntry("included.custom.audience", KeycloakBootstrap.OPERATOR_API_AUDIENCE));
 
+        // Platform realm uses the operator's frontend URL as issuer, independent of the request URL (ADR-0013)
+        assertThat(auditor.findRealm(KeycloakBootstrap.PLATFORM_REALM)
+                        .orElseThrow()
+                        .attributes())
+                .containsEntry(KeycloakBootstrap.FRONTEND_URL_ATTRIBUTE, PLATFORM_FRONTEND_URL);
+        assertThat(restClient
+                        .get()
+                        .uri("/realms/{realm}/.well-known/openid-configuration", KeycloakBootstrap.PLATFORM_REALM)
+                        .retrieve()
+                        .body(Map.class))
+                .containsEntry("issuer", PLATFORM_FRONTEND_URL + "/realms/" + KeycloakBootstrap.PLATFORM_REALM);
+
         // Second run: bootstrap admin is gone, service account still authenticates -> ALREADY_BOOTSTRAPPED
         assertThat(bootstrap.run(credentials)).isEqualTo(BootstrapResult.ALREADY_BOOTSTRAPPED);
         assertThat(auditor.listUsers(KeycloakBootstrap.MASTER_REALM)).isEmpty();
@@ -120,6 +136,16 @@ class KeycloakBootstrapIT {
                 .hasMessageContaining("invalid_grant")
                 .hasMessageNotContaining("wrong-bootstrap-password")
                 .hasMessageNotContaining("wrong-service-account-secret");
+    }
+
+    @Test
+    @DisplayName("Rejects a platform frontend URL that is not an absolute http(s) URL")
+    void rejectsRelativePlatformFrontendUrl() {
+        RestClient restClient = RestClient.create(KeycloakContainers.baseUrl(keycloak));
+
+        assertThatThrownBy(() -> new KeycloakBootstrap(restClient, "localhost:8180"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("platformFrontendUrl");
     }
 
     @Test
