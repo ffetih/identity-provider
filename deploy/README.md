@@ -17,8 +17,9 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    kubectl apply -f deploy/overlays/local/secret.yaml
    ```
 
-3. Apply the Kustomize overlay:
+3. Apply the Kustomize overlay (when updating image tags, delete the immutable bootstrap Job first — bootstrap is idempotent per ADR-0002):
    ```bash
+   kubectl -n identity-provider delete job identity-provider-bootstrap --ignore-not-found
    kubectl apply -k deploy/overlays/local
    ```
 
