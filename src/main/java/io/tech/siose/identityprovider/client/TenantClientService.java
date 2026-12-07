@@ -36,21 +36,29 @@ public class TenantClientService {
             ClientId clientId,
             String displayName,
             TenantClientType type,
-            List<RedirectUri> redirectUris) {
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris) {
         Objects.requireNonNull(tenantId, "tenantId must not be null");
         guardNotProtected(clientId);
         requireNotBlank(displayName, "displayName");
         Objects.requireNonNull(type, "type must not be null");
         List<RedirectUri> validatedUris = validateRedirectUris(type, redirectUris);
+        List<RedirectUri> validatedLogoutUris = validatePostLogoutRedirectUris(type, postLogoutRedirectUris);
 
         if (store.find(tenantId, clientId).isPresent()) {
             throw new ClientAlreadyExistsException(clientId.value());
         }
-        return store.create(tenantId, clientId, displayName, type, validatedUris);
+        return store.create(tenantId, clientId, displayName, type, validatedUris, validatedLogoutUris);
     }
 
+    /** Replaces the display name, enabled flag, and both URI lists (a missing list clears it). */
     public TenantClient update(
-            TenantId tenantId, ClientId clientId, String displayName, boolean enabled, List<RedirectUri> redirectUris) {
+            TenantId tenantId,
+            ClientId clientId,
+            String displayName,
+            boolean enabled,
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris) {
         Objects.requireNonNull(tenantId, "tenantId must not be null");
         guardNotProtected(clientId);
         requireNotBlank(displayName, "displayName");
@@ -58,7 +66,8 @@ public class TenantClientService {
         TenantClient existing =
                 store.find(tenantId, clientId).orElseThrow(() -> new ClientNotFoundException(clientId.value()));
         List<RedirectUri> validatedUris = validateRedirectUris(existing.type(), redirectUris);
-        return store.update(tenantId, clientId, displayName, enabled, validatedUris);
+        List<RedirectUri> validatedLogoutUris = validatePostLogoutRedirectUris(existing.type(), postLogoutRedirectUris);
+        return store.update(tenantId, clientId, displayName, enabled, validatedUris, validatedLogoutUris);
     }
 
     public void delete(TenantId tenantId, ClientId clientId) {
@@ -95,6 +104,17 @@ public class TenantClientService {
         }
         if (!type.requiresRedirectUris() && !safe.isEmpty()) {
             throw new InvalidRedirectUriException("Client type " + type + " does not accept redirectUris");
+        }
+        return safe;
+    }
+
+    // Only clients that sign users in (redirect-based types) can send them anywhere after logout.
+    private static List<RedirectUri> validatePostLogoutRedirectUris(
+            TenantClientType type, List<RedirectUri> postLogoutRedirectUris) {
+        List<RedirectUri> safe = postLogoutRedirectUris == null ? List.of() : List.copyOf(postLogoutRedirectUris);
+        if (!type.requiresRedirectUris() && !safe.isEmpty()) {
+            throw new InvalidRedirectUriException(
+                    "postLogoutRedirectUris", "Client type " + type + " does not accept postLogoutRedirectUris", null);
         }
         return safe;
     }

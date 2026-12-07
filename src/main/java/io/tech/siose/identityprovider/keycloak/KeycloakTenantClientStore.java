@@ -14,12 +14,14 @@ import io.tech.siose.identityprovider.client.TenantClientType;
 import io.tech.siose.identityprovider.keycloak.KeycloakAdminApi.TenantClientPayload;
 import io.tech.siose.identityprovider.tenant.TenantId;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +34,10 @@ class KeycloakTenantClientStore implements TenantClientStore {
     static final String ATTR_MANAGED = "identity-provider.managed";
     static final String ATTR_CLIENT_TYPE = "identity-provider.client-type";
     static final String ATTR_PKCE_METHOD = "pkce.code.challenge.method";
+    // Keycloak stores multi-valued client attributes joined by "##". RedirectUri forbids fragments,
+    // so a valid URI can never contain '#' and splitting on "##" is safe.
+    static final String ATTR_POST_LOGOUT_REDIRECT_URIS = "post.logout.redirect.uris";
+    private static final String MULTI_VALUE_SEPARATOR = "##";
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakTenantClientStore.class);
     private static final int SECRET_BYTES = 32;
@@ -70,9 +76,11 @@ class KeycloakTenantClientStore implements TenantClientStore {
             ClientId clientId,
             String displayName,
             TenantClientType type,
-            List<RedirectUri> redirectUris) {
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris) {
         String secret = type.isConfidential() ? generateSecret() : null;
-        TenantClientPayload payload = buildPayload(clientId, displayName, type, true, redirectUris, secret, Map.of());
+        TenantClientPayload payload =
+                buildPayload(clientId, displayName, type, true, redirectUris, postLogoutRedirectUris, secret, Map.of());
         ClientRepresentation created;
         try {
             created = adminApi.createTenantClient(tenantId.value(), payload);
@@ -84,12 +92,24 @@ class KeycloakTenantClientStore implements TenantClientStore {
 
     @Override
     public TenantClient update(
-            TenantId tenantId, ClientId clientId, String displayName, boolean enabled, List<RedirectUri> redirectUris) {
+            TenantId tenantId,
+            ClientId clientId,
+            String displayName,
+            boolean enabled,
+            List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris) {
         ClientRepresentation existing = requireManagedClient(tenantId, clientId);
         TenantClientType type = parseClientType(clientId, existing.attributes().get(ATTR_CLIENT_TYPE));
         // secret=null is omitted from JSON so Keycloak preserves the existing client secret.
-        TenantClientPayload payload =
-                buildPayload(clientId, displayName, type, enabled, redirectUris, null, existing.attributes());
+        TenantClientPayload payload = buildPayload(
+                clientId,
+                displayName,
+                type,
+                enabled,
+                redirectUris,
+                postLogoutRedirectUris,
+                null,
+                existing.attributes());
         ClientRepresentation updated = adminApi.updateTenantClient(tenantId.value(), existing.id(), payload);
         return toTenantClient(clientId, updated);
     }
@@ -111,7 +131,14 @@ class KeycloakTenantClientStore implements TenantClientStore {
                 (existing.name() == null || existing.name().isBlank()) ? clientId.value() : existing.name();
 
         TenantClientPayload payload = buildPayload(
-                clientId, displayName, type, existing.enabled(), redirectUris, newSecret, existing.attributes());
+                clientId,
+                displayName,
+                type,
+                existing.enabled(),
+                redirectUris,
+                postLogoutRedirectUris(existing),
+                newSecret,
+                existing.attributes());
         adminApi.updateTenantClient(tenantId.value(), existing.id(), payload);
         return new ClientSecret(clientId, newSecret);
     }
@@ -134,11 +161,17 @@ class KeycloakTenantClientStore implements TenantClientStore {
             TenantClientType type,
             boolean enabled,
             List<RedirectUri> redirectUris,
+            List<RedirectUri> postLogoutRedirectUris,
             String secret,
             Map<String, String> existingAttributes) {
         Map<String, String> attributes = new HashMap<>(existingAttributes);
         attributes.put(ATTR_MANAGED, "true");
         attributes.put(ATTR_CLIENT_TYPE, type.name());
+        // Always sent, empty when there are none, so an update can clear the list.
+        String joinedLogoutUris = postLogoutRedirectUris.stream()
+                .map(RedirectUri::value)
+                .collect(Collectors.joining(MULTI_VALUE_SEPARATOR));
+        attributes.put(ATTR_POST_LOGOUT_REDIRECT_URIS, joinedLogoutUris);
         if (type == TenantClientType.PUBLIC_PKCE) {
             attributes.put(ATTR_PKCE_METHOD, "S256");
         }
@@ -183,7 +216,19 @@ class KeycloakTenantClientStore implements TenantClientStore {
         TenantClientType type = parseClientType(clientId, client.attributes().get(ATTR_CLIENT_TYPE));
         List<RedirectUri> uris =
                 client.redirectUris().stream().map(RedirectUri::new).toList();
-        return new TenantClient(clientId, displayName, type, client.enabled(), uris);
+        return new TenantClient(clientId, displayName, type, client.enabled(), uris, postLogoutRedirectUris(client));
+    }
+
+    private static List<RedirectUri> postLogoutRedirectUris(ClientRepresentation client) {
+        String raw = client.attributes().get(ATTR_POST_LOGOUT_REDIRECT_URIS);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split(MULTI_VALUE_SEPARATOR))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .map(RedirectUri::new)
+                .toList();
     }
 
     private static TenantClientType parseClientType(ClientId clientId, String raw) {

@@ -275,6 +275,75 @@ class TenantClientControllerTest {
     }
 
     @Test
+    @DisplayName("Accepts, returns, validates and clears postLogoutRedirectUris (#95)")
+    void handlesPostLogoutRedirectUris() throws Exception {
+        mockMvc.perform(post("/v1/tenants/acme/clients")
+                        .with(tenantAuth(ACME))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clientId": "portal",
+                                  "displayName": "Portal",
+                                  "type": "WEB_CONFIDENTIAL",
+                                  "redirectUris": ["http://localhost:8081/login/oauth2/code/acme"],
+                                  "postLogoutRedirectUris": ["http://localhost:8081/"]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.postLogoutRedirectUris[0]").value("http://localhost:8081/"));
+
+        mockMvc.perform(get("/v1/tenants/acme/clients/portal").with(tenantAuth(ACME)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.postLogoutRedirectUris[0]").value("http://localhost:8081/"));
+
+        // An invalid URI is reported against postLogoutRedirectUris, not redirectUris
+        mockMvc.perform(post("/v1/tenants/acme/clients")
+                        .with(tenantAuth(ACME))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clientId": "bad-logout",
+                                  "displayName": "Bad Logout",
+                                  "type": "WEB_CONFIDENTIAL",
+                                  "redirectUris": ["https://ok.acme.com/cb"],
+                                  "postLogoutRedirectUris": ["http://evil.example.com/"]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(ProblemTypes.VALIDATION_FAILED.toString()))
+                .andExpect(jsonPath("$.errors[0].field").value("postLogoutRedirectUris"));
+
+        // Machine clients have no users to sign out
+        mockMvc.perform(post("/v1/tenants/acme/clients")
+                        .with(tenantAuth(ACME))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clientId": "worker",
+                                  "displayName": "Worker",
+                                  "type": "SERVICE_M2M",
+                                  "postLogoutRedirectUris": ["https://ok.acme.com/"]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("postLogoutRedirectUris"));
+
+        // PUT replaces the lists: leaving postLogoutRedirectUris out clears it
+        mockMvc.perform(put("/v1/tenants/acme/clients/portal")
+                        .with(tenantAuth(ACME))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Portal",
+                                  "enabled": true,
+                                  "redirectUris": ["http://localhost:8081/login/oauth2/code/acme"]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.postLogoutRedirectUris.length()").value(0));
+    }
+
+    @Test
     @DisplayName("Requires authentication (401) and rejects mismatched tenant path (403)")
     void enforcesAuthenticationAndTenantPathBinding() throws Exception {
         mockMvc.perform(get("/v1/tenants/acme/clients"))
@@ -339,8 +408,10 @@ class TenantClientControllerTest {
                 ClientId clientId,
                 String displayName,
                 TenantClientType type,
-                List<RedirectUri> redirectUris) {
-            TenantClient client = new TenantClient(clientId, displayName, type, true, redirectUris);
+                List<RedirectUri> redirectUris,
+                List<RedirectUri> postLogoutRedirectUris) {
+            TenantClient client =
+                    new TenantClient(clientId, displayName, type, true, redirectUris, postLogoutRedirectUris);
             clients.put(clientId, client);
             String secret = type.isConfidential() ? "client-secret-" + (++secretCounter) : null;
             return new CreatedTenantClient(client, secret);
@@ -352,9 +423,11 @@ class TenantClientControllerTest {
                 ClientId clientId,
                 String displayName,
                 boolean enabled,
-                List<RedirectUri> redirectUris) {
+                List<RedirectUri> redirectUris,
+                List<RedirectUri> postLogoutRedirectUris) {
             TenantClient existing = clients.get(clientId);
-            TenantClient updated = new TenantClient(clientId, displayName, existing.type(), enabled, redirectUris);
+            TenantClient updated = new TenantClient(
+                    clientId, displayName, existing.type(), enabled, redirectUris, postLogoutRedirectUris);
             clients.put(clientId, updated);
             return updated;
         }

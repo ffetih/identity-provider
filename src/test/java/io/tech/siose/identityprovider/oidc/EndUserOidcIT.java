@@ -134,7 +134,8 @@ class EndUserOidcIT {
                                   "clientId": "acme-spa",
                                   "displayName": "Acme SPA",
                                   "type": "PUBLIC_PKCE",
-                                  "redirectUris": ["http://localhost:3000/callback"]
+                                  "redirectUris": ["http://localhost:3000/callback"],
+                                  "postLogoutRedirectUris": ["http://localhost:3000/"]
                                 }
                                 """))
                 .andExpect(status().isCreated());
@@ -290,6 +291,7 @@ class EndUserOidcIT {
         assertThat(callbackRedirect.statusCode())
                 .as("Update password POST failed (action=%s): %s", updateAction, callbackRedirect.body())
                 .isEqualTo(302);
+        captureCookies(callbackRedirect, cookies);
         String location = callbackRedirect.headers().firstValue("Location").orElseThrow();
         assertThat(location).startsWith(SPA_REDIRECT_URI);
         String authCode = extractQueryParam(location, "code");
@@ -307,8 +309,11 @@ class EndUserOidcIT {
                         "code_verifier", PKCE_VERIFIER),
                 Map.of());
         assertThat(tokenResponse.statusCode()).isEqualTo(200);
-        String endUserAccessToken = (String) readJsonMap(tokenResponse.body()).get("access_token");
+        Map<String, Object> tokens = readJsonMap(tokenResponse.body());
+        String endUserAccessToken = (String) tokens.get("access_token");
+        String endUserIdToken = (String) tokens.get("id_token");
         assertThat(endUserAccessToken).isNotBlank();
+        assertThat(endUserIdToken).isNotBlank();
 
         // 6. Resource Server JWKS validation via OIDC discovery + I6 cross-tenant rejection
         JwtDecoder tenantAResourceServer = JwtDecoders.fromOidcIssuerLocation(tenantAIssuer);
@@ -327,6 +332,23 @@ class EndUserOidcIT {
         mockMvc.perform(get("/v1/tenants/tenant-a/configuration")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + endUserAccessToken))
                 .andExpect(status().isUnauthorized());
+
+        // 7. RP-initiated logout (#95): only a registered postLogoutRedirectUri is honoured.
+        // id_token_hint lets Keycloak skip its "Do you want to log out?" confirmation page.
+        String endSessionEndpoint = (String) discovery.get("end_session_endpoint");
+        String unregisteredLogout = endSessionEndpoint + "?id_token_hint=" + urlEncode(endUserIdToken)
+                + "&post_logout_redirect_uri=" + urlEncode("http://localhost:3000/elsewhere");
+        HttpResponse<String> refusedLogout = getWithCookies(http, unregisteredLogout, cookies);
+        assertThat(refusedLogout.statusCode()).isEqualTo(400);
+        assertThat(refusedLogout.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
+
+        String registeredLogout = endSessionEndpoint + "?id_token_hint=" + urlEncode(endUserIdToken)
+                + "&post_logout_redirect_uri=" + urlEncode("http://localhost:3000/");
+        HttpResponse<String> logout = getWithCookies(http, registeredLogout, cookies);
+        assertThat(logout.statusCode())
+                .as("Logout failed (url=%s): %s", registeredLogout, logout.body())
+                .isEqualTo(302);
+        assertThat(logout.headers().firstValue("Location").orElse("")).startsWith("http://localhost:3000/");
     }
 
     @Test
