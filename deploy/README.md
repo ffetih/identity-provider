@@ -2,7 +2,9 @@
 
 Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0012-kubernetes-deployment.md)).
 
-## Local `k3d` quickstart
+## Local `k3d` quickstart (GitOps with Argo CD + SOPS)
+
+See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` + KSOPS design.
 
 1. Create the local cluster and its add-ons (in-cluster DNS for `id.localtest.me`, ADR-0013):
    ```bash
@@ -13,24 +15,33 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
    kubectl wait --for=condition=established crd/ingressroutes.traefik.io --timeout=60s
    ```
 
-2. Create the local secret (kept out of Git until SOPS + age is added):
+2. Install Argo CD (patched with KSOPS) and load your `age` private key into the `argocd` namespace:
    ```bash
-   cp deploy/overlays/local/secret.example.yaml deploy/overlays/local/secret.yaml
-   # Replace placeholder passwords in deploy/overlays/local/secret.yaml
-   kubectl apply -f deploy/base/namespace.yaml
-   kubectl apply -f deploy/overlays/local/secret.yaml
+   kubectl create namespace argocd
+   kubectl -n argocd create secret generic sops-age \
+     --from-file=keys.txt="${HOME}/.config/sops/age/keys.txt"
+   # Server-side apply: Argo CD 3.x CRDs are too large for client-side apply's annotation
+   kubectl apply -k deploy/argocd --server-side --force-conflicts
+   kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=5m
+   kubectl -n argocd rollout status deployment/argocd-server --timeout=5m
    ```
 
-3. Apply the Kustomize overlay (when updating image tags, delete the immutable bootstrap Job first — bootstrap is idempotent per ADR-0002):
+3. Register the GitOps `Application` (Argo CD decrypts `deploy/overlays/local/secret.enc.yaml`, syncs all manifests, and runs the `PostSync` bootstrap Job):
    ```bash
-   kubectl -n identity-provider delete job identity-provider-bootstrap --ignore-not-found
-   kubectl apply -k deploy/overlays/local
+   kubectl apply -f deploy/argocd/application.yaml
+   ```
+   The Application tracks `main`. To try a pull request's branch before merging, point it there temporarily
+   (and back afterwards):
+   ```bash
+   kubectl -n argocd patch application identity-provider --type merge \
+     -p '{"spec":{"source":{"targetRevision":"<branch>"}}}'
    ```
 
-4. Wait for Postgres, Keycloak, the idempotent bootstrap Job, and the facade to become ready (the Job's init container waits for Keycloak, so on a fresh cluster the bootstrap pod shows `0` restarts):
+4. Watch Argo CD sync and wait for Postgres, Keycloak, the `PostSync` bootstrap Job, and the facade to become ready:
    ```bash
+   kubectl -n argocd get application identity-provider -w
    kubectl -n identity-provider get pods -w
-   kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=3m
+   kubectl -n identity-provider wait --for=condition=complete job/identity-provider-bootstrap --timeout=5m
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
 
@@ -59,6 +70,27 @@ Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0
 
 The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster
 bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster delete identity-provider`).
+
+## Encrypting or editing secrets
+
+Plaintext secret values never live under a `*.enc.yaml` name, not even for a minute: one early `git add`
+would publish them. `deploy/check-secrets-encrypted.sh` (also run in CI) fails if a committed `*.enc.yaml`
+contains a plaintext value.
+
+```bash
+# Edit the existing encrypted secret in place (needs ~/.config/sops/age/keys.txt).
+# sops decrypts into a temporary file, opens $EDITOR, and re-encrypts on save.
+sops deploy/overlays/local/secret.enc.yaml
+
+# Create it from scratch: write the plaintext outside the repository, then encrypt into place.
+cp deploy/overlays/local/secret.example.yaml /tmp/secret.yaml   # edit the passwords in /tmp/secret.yaml
+sops encrypt --filename-override deploy/overlays/local/secret.enc.yaml /tmp/secret.yaml \
+  > deploy/overlays/local/secret.enc.yaml
+shred -u /tmp/secret.yaml
+
+# Check before committing
+deploy/check-secrets-encrypted.sh
+```
 
 ## Clean up
 

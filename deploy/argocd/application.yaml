@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: identity-provider
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ffetih/identity-provider.git
+    targetRevision: main
+    path: deploy/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: identity-provider
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    # Automated sync does not retry a failed sync of the same commit on its own.
+    # A first sync can fail on a fresh cluster (e.g. Traefik's IngressRoute CRD
+    # not installed yet), so retry with backoff instead of waiting for a new commit.
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
