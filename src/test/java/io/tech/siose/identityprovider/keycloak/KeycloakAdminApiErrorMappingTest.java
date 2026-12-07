@@ -57,6 +57,37 @@ class KeycloakAdminApiErrorMappingTest {
     }
 
     @Test
+    @DisplayName("The exception message keeps the status and Keycloak's error key, never the rejected value (ADR-0016)")
+    void messageNeverCarriesTheRejectedValue() {
+        server.expect(requestTo(USER_URL))
+                .andExpect(method(HttpMethod.PUT))
+                .andRespond(
+                        withBadRequest().contentType(MediaType.APPLICATION_JSON).body("""
+                                {"field":"email","errorMessage":"invalidEmailMessage","params":["email","alice.private@example.com"]}
+                                """));
+
+        assertThatThrownBy(() -> adminApi.updateUser("acme", "u1", "alice.private@example.com", null, null, true))
+                .isInstanceOf(KeycloakBadRequestException.class)
+                .hasMessageContaining("HTTP 400")
+                .hasMessageContaining("invalidEmailMessage")
+                .hasMessageNotContaining("alice.private@example.com");
+    }
+
+    @Test
+    @DisplayName("errorKey keeps only short, plain error keys")
+    void errorKeyKeepsOnlyShortPlainKeys() {
+        assertThat(KeycloakAdminApi.errorKey("{\"errorMessage\":\"User exists with same email\"}"))
+                .isEqualTo("User exists with same email");
+        assertThat(KeycloakAdminApi.errorKey(
+                        "{\"error\":\"invalidPasswordMinLengthMessage\",\"error_description\":\"x\"}"))
+                .isEqualTo("invalidPasswordMinLengthMessage");
+        assertThat(KeycloakAdminApi.errorKey("{\"errorMessage\":\"bad value: a@b.c\"}"))
+                .isNull();
+        assertThat(KeycloakAdminApi.errorKey("not json")).isNull();
+        assertThat(KeycloakAdminApi.errorKey(null)).isNull();
+    }
+
+    @Test
     @DisplayName("A 400 naming no field (e.g. password policy) becomes KeycloakBadRequestException without a field")
     void badRequestWithoutFieldHasNullField() {
         server.expect(requestTo(USER_URL + "/reset-password"))

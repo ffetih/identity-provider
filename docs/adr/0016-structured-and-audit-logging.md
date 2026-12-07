@@ -77,7 +77,20 @@ request bodies, tokens, passwords, or client secrets (I10). Path values arrive
 URL-decoded, so control characters are replaced before logging; a crafted path
 can't forge an extra line in the readable format.
 
-### 4. Where the lines go
+### 4. Personal data: minimise at the source
+
+The facade's logs identify people and clients by opaque IDs, not by what they
+typed. Usernames (often e-mail addresses), e-mails, and names are never
+logged, and engine error messages keep the HTTP status and Keycloak's error
+key (`invalidEmailMessage`) but not the response body, because Keycloak
+echoes rejected values in its error parameters. `TenantUserControllerTest`
+and `KeycloakAdminApiErrorMappingTest` check both.
+
+The audit log does name the acting operator (`preferred_username`) and tenant
+client (`azp`): "who did it" is the purpose of an audit trail. How long those
+lines are kept is decided where they are stored (Phase 6).
+
+### 5. Where the lines go
 
 To stdout, like all application logs. In Kubernetes the container runtime
 writes stdout to a file on the node, which `kubectl logs` reads:
@@ -115,13 +128,12 @@ kubectl -n identity-provider logs deploy/identity-provider | jq -cR 'fromjson? |
   log collector and a central, append-only store outside the reach of the
   audited system. That is the next step: Grafana Loki with Grafana (next to
   Prometheus), delivered by Argo CD in Phase 6 (plan §6.2).
-- **Only audit lines are sanitised.** Other log lines can still carry what a
-  developer passes in, for example an engine error message or a username.
-  Redacting secrets and personal data (PII) in *all* output, for KVKK/GDPR, is
-  planned as the first step of Phase 6, before logs are shipped to Loki: a
-  central masking layer (`StructuredLoggingJsonMembersCustomizer` for JSON, a
-  Logback converter for plain text) plus tests that write a token or an e-mail
-  address on purpose and expect it masked.
+- **No central masking layer.** Personal data stays out of the logs because
+  the code doesn't write it (§ 4), not because a filter removes it. A new log
+  statement that prints a username would get through until a test or a
+  reviewer catches it. A pattern-based masking layer on all output
+  (`StructuredLoggingJsonMembersCustomizer` for JSON, a Logback converter for
+  plain text) is out of scope for v1.
 - A new state-changing endpoint is audited only if someone adds `@Audited`.
   The tests cover today's endpoints; a reviewer has to check new ones.
 - Keycloak's own events (sign-ins, failed logins, admin events) are separate

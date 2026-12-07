@@ -76,9 +76,9 @@ class TenantUserController {
                 request.firstName(),
                 request.lastName(),
                 request.temporaryPassword());
+        // Logs identify users by ID only: usernames are often e-mail addresses (ADR-0016).
         log.info(
-                "Created user '{}' ({}) in tenant '{}'",
-                created.username().value(),
+                "Created user {} in tenant '{}'",
                 created.id().value(),
                 tenant.id().value());
         URI location = URI.create(
@@ -150,8 +150,7 @@ class TenantUserController {
                 request.lastName(),
                 request.enabled());
         log.info(
-                "Updated user '{}' ({}, enabled={}) in tenant '{}'",
-                updated.username().value(),
+                "Updated user {} (enabled={}) in tenant '{}'",
                 updated.id().value(),
                 updated.enabled(),
                 tenant.id().value());
