@@ -101,3 +101,9 @@ can't pass as a working policy.
   missing rule shows up as a timeout, not an error message.
 - The numeric user id is duplicated between the image and the manifests until
   the Dockerfile pins it.
+- Kustomize also puts the shared label on Postgres's `volumeClaimTemplates`,
+  a field that can't be changed on an existing StatefulSet. Changing that label
+  later means recreating the StatefulSet (the data volume survives).
+- A pod that starts and immediately makes a request can fail its first DNS
+  lookup while its network is still being set up. `verify-ingress.sh` waits for
+  the entry point before its checks; applications should retry at start-up.
