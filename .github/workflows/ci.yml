@@ -57,6 +57,15 @@ jobs:
               printf "| Lines | %d | %d | %.1f%% |\n", lc, lc + lm, 100 * lc / (lc + lm)
             }' target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
 
+      # The images job puts this exact jar, the one the tests just passed, into the facade image.
+      - name: Upload application jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: application-jar
+          path: target/identity-provider-*.jar
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload coverage report
         if: ${{ !cancelled() && hashFiles('target/site/jacoco/index.html') != '' }}
         uses: actions/upload-artifact@v7
@@ -67,6 +76,7 @@ jobs:
 
   # Container images (ADR-0012): built on every PR to prove the Dockerfiles work,
   # pushed to GHCR only from main and from version tags, and only after the build job passed.
+  # The facade image packages the jar from the build job; it doesn't run Maven again.
   images:
     needs: build
     runs-on: ubuntu-latest
@@ -84,6 +94,13 @@ jobs:
             dockerfile: docker/keycloak/Dockerfile
     steps:
       - uses: actions/checkout@v7
+
+      - name: Download application jar
+        if: matrix.name == 'identity-provider'
+        uses: actions/download-artifact@v8
+        with:
+          name: application-jar
+          path: target/
 
       - uses: docker/setup-buildx-action@v4
 

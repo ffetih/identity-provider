@@ -1,10 +1,11 @@
-# Keep build contexts small: only src/, pom.xml, the Maven wrapper and themes/ are needed.
+# Keep build contexts small: the facade image needs only the packaged jar, the Keycloak image only themes/.
 .git/
 .github/
 .idea/
 .vscode/
 *.iml
-target/
+target/*
+!target/identity-provider-*.jar
 docs/
 .env
 *.key

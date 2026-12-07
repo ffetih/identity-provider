@@ -41,6 +41,11 @@ pushing) and pushes them only from `main` and `v*` tags, and only after the
 build and test job passed. Tags: the short commit SHA (what manifests pin), the
 branch name, and the release version for tags.
 
+The facade image packages the jar that the build job just tested (passed on as
+a workflow artifact) instead of compiling it again inside Docker. The image
+then holds exactly the tested bytes, and the image build needs no Maven Central,
+which rate-limits busy CI runners (HTTP 429).
+
 Baking the theme into the Keycloak image answers ADR-0010's open question for
 Kubernetes: no volume or ConfigMap is needed, and the theme version always
 matches the image.
