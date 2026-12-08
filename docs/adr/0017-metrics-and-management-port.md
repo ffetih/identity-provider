@@ -88,6 +88,19 @@ the Services' `management` ports.
 
 Traces (OpenTelemetry, Tempo) are left to an optional Phase 6b.
 
+### 6. Latency histograms with fixed buckets (amendment, PR 3 of Phase 6)
+
+Micrometer publishes only a count, a sum and a max per timer by default: an
+average, but no percentile. Its built-in histogram adds about 70 buckets per
+series, multiplied by every route, method and status. Instead,
+`http.server.requests` and `http.client.requests` get eight fixed buckets
+(`management.metrics.distribution.slo`): 50 ms, 100 ms, 250 ms, 500 ms, 1 s,
+2.5 s, 5 s, 10 s, plus `+Inf`.
+
+That is enough for a coarse p95 (`histogram_quantile`) and for exact "share of
+requests under 1 s" alerts, at nine series per route. The buckets match the
+engine timeouts (ADR-0009 §5): 2 s to connect, 30 s to read.
+
 ## Alternatives considered
 
 1. **Keep Actuator on 8080 and protect `/actuator/prometheus` with a token or

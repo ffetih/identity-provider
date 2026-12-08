@@ -6,7 +6,8 @@ kind: Kustomization
 #   -2  the namespace
 #   -1  Grafana's admin secret (decrypted by KSOPS)
 #    0  one Argo CD Application per Helm chart (values under values/)
-#    1  the ServiceMonitors, once the Prometheus Operator's CRDs exist
+#    1  the ServiceMonitors and the alert rules, once the Prometheus Operator's CRDs exist
+# The dashboard is a ConfigMap that Grafana's sidecar picks up by its label.
 
 resources:
   - namespace.yaml
@@ -14,6 +15,18 @@ resources:
   - applications/loki.yaml
   - applications/alloy.yaml
   - servicemonitors.yaml
+  - alerts.yaml
+
+configMapGenerator:
+  - name: identity-provider-dashboard
+    namespace: monitoring
+    files:
+      - dashboards/identity-provider.json
+    options:
+      # A stable name: the sidecar reads every ConfigMap with the label, whatever its name.
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
 
 generators:
   - ksops-generator.yaml

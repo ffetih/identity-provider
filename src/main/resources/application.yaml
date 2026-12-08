@@ -40,6 +40,13 @@ management:
       # Liveness and readiness groups everywhere, not only when Kubernetes is detected.
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # Latency histograms with a few fixed buckets (ADR-0017 §6): enough for p95 and for
+      # "share of requests under 1 s" alerts, at 9 series per URI template instead of ~70.
+      slo:
+        "[http.server.requests]": &latency-buckets [50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s, 10s]
+        "[http.client.requests]": *latency-buckets
 
 springdoc:
   api-docs:

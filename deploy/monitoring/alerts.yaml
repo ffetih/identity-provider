@@ -1,0 +1,121 @@
+# Alerts for the facade and its identity engine (ADR-0018 §7). Each links to a
+# section of docs/operator-runbook.md ("Alerts"). Thresholds are first guesses
+# for a small installation; tune them from what the dashboard shows.
+#
+# Wave 1 and SkipDryRunOnMissingResource, like the ServiceMonitors: the
+# PrometheusRule CRD comes with kube-prometheus-stack in wave 0.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: identity-provider
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: identity-provider.availability
+      rules:
+        - alert: IdentityProviderDown
+          expr: up{job="identity-provider"} == 0 or absent(up{job="identity-provider"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: The facade is not answering on its management port
+            description: Prometheus has not scraped identity-provider:9000 for 2 minutes. Tenants get errors or no answer.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityproviderdown
+
+        - alert: KeycloakDown
+          expr: up{job="keycloak"} == 0 or absent(up{job="keycloak"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Keycloak is not answering on its management port
+            description: Prometheus has not scraped keycloak:9000 for 2 minutes. Sign-ins fail and the facade answers 503.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#keycloakdown
+
+    - name: identity-provider.engine
+      rules:
+        - alert: IdentityEngineFailing
+          expr: |
+            sum(rate(http_client_requests_seconds_count{job="identity-provider", outcome=~"SERVER_ERROR|UNKNOWN"}[5m]))
+              / sum(rate(http_client_requests_seconds_count{job="identity-provider"}[5m]))
+              > 0.1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of the facade's Keycloak calls fail"
+            description: Keycloak calls end in 5xx or get no answer (timeout, refused). API callers see 502/503 (ADR-0009).
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityenginefailing
+
+    - name: identity-provider.api
+      rules:
+        - alert: IdentityProviderHighErrorRate
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_count{job="identity-provider", status=~"5..", uri!~"/actuator.*"}[5m]))
+                / sum(rate(http_server_requests_seconds_count{job="identity-provider", uri!~"/actuator.*"}[5m]))
+            ) > 0.05
+            and sum(rate(http_server_requests_seconds_count{job="identity-provider", uri!~"/actuator.*"}[5m])) > 0.1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of API answers are 5xx"
+            description: More than 5 % of Operator and Tenant API answers are 5xx, with at least 6 requests a minute.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityproviderhigherrorrate
+
+        - alert: IdentityProviderSlowResponses
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_bucket{job="identity-provider", uri!~"/actuator.*", le=~"1|1.0"}[10m]))
+                / sum(rate(http_server_requests_seconds_count{job="identity-provider", uri!~"/actuator.*"}[10m]))
+            ) < 0.9
+            and sum(rate(http_server_requests_seconds_count{job="identity-provider", uri!~"/actuator.*"}[10m])) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Fewer than 90 % of API requests finish within 1 s
+            description: "Only {{ $value | humanizePercentage }} of API requests finished within 1 s over the last 10 minutes."
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityproviderslowresponses
+
+    - name: identity-provider.security
+      rules:
+        - alert: IdentityProviderAuthRejectedBurst
+          expr: sum(increase(identity_provider_audit_events_total{action="auth.rejected"}[5m])) > 20
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanize }} rejected tokens in 5 minutes"
+            description: Many presented tokens are rejected (expired, forged, or another tenant's). A client is misconfigured, or someone is guessing.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityproviderauthrejectedburst
+
+        - alert: IdentityProviderAccessDeniedBurst
+          expr: sum(increase(identity_provider_audit_events_total{action=~"access.denied.*"}[5m])) > 20
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value | humanize }} denied requests in 5 minutes"
+            description: Valid tokens are refused for missing roles or a suspended tenant. A tenant may be suspended while its apps keep calling, or a client probes paths it has no right to.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityprovideraccessdeniedburst
+
+    - name: identity-provider.runtime
+      rules:
+        - alert: IdentityProviderMemoryNearLimit
+          expr: |
+            sum(container_memory_working_set_bytes{namespace="identity-provider", container="identity-provider"})
+              / sum(kube_pod_container_resource_limits{namespace="identity-provider", container="identity-provider", resource="memory"})
+              > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The facade uses {{ $value | humanizePercentage }} of its memory limit"
+            description: Close to the limit the kernel kills the container (OOMKilled) and the pod restarts.
+            runbook_url: https://github.com/ffetih/identity-provider/blob/main/docs/operator-runbook.md#identityprovidermemorynearlimit
