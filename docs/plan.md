@@ -176,7 +176,9 @@ Each invariant is checked by an automated test.
 5. **Phase 5 — Kubernetes, GitOps & Hardening:** k3d cluster, Kubernetes manifests delivered by Argo CD, SOPS-encrypted secrets, Ingress allowlist verification (confirming `/admin/**`, `master`, `platform`, and `/v1/operator/**` are unreachable externally), and structured audit logging.
    - **Phase 5b — Progressive delivery (optional):** Argo Rollouts canary for the facade; Argo Workflows running the cluster checks (I1–I3, NetworkPolicies) after each sync, triggered by Argo Events.
 6. **Phase 6 — Observability & Documentation:** Metrics and logs with a dashboard (Prometheus, Grafana, and Grafana Loki fed by Grafana Alloy, installed from their Helm charts as Argo CD Applications; Loki keeps the ADR-0016 audit log off the node), alerts linked to operational runbooks (onboarding, credential rotation, break-glass recovery), and the documentation site. Facade metrics on a separate management port (ADR-0017).
-   - **Phase 6b — Traces (optional):** OpenTelemetry traces from the facade into Grafana Tempo.
+   - **Phase 6b — Traces:** OpenTelemetry traces from the facade and Keycloak into Grafana Tempo, carried by Alloy; log ↔ trace links in Grafana. `deploy/monitoring` moves to a base + components + profiles layout, with Tempo as its first component.
+   - **Phase 6c — Swappable observability profiles:** a second profile next to the Grafana one (Alloy, Loki, Tempo): Fluent Bit and Jaeger, optionally with OpenSearch. Switching is one Git change to the `monitoring` Application's path. The facade stays untouched: its contract is JSON on stdout, Prometheus metrics on the management port, and OTLP traces.
+   - Order: runbooks, 6b, 6c, then the documentation site (with screenshots of the dashboards, the stack and the recovery drill), then the v0.6.0 close-out.
 
 ---
 

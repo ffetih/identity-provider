@@ -4,6 +4,10 @@ Step-by-step commands to start the facade locally, sign in as an operator using
 the Device Authorization Grant (`operator-cli`), and manage tenants through the
 Operator API (`/v1/operator/**`).
 
+Lost access, or a platform secret to rotate (the operator's password, the
+facade's service-account secret, Grafana's admin, the `age` key): see the
+[Recovery and Rotation Runbook](recovery-runbook.md).
+
 ## Prerequisites
 
 - PostgreSQL and Keycloak are running (`docker compose up -d`) and bootstrapped
