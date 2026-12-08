@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,7 +62,7 @@ class ManagementPortTest {
     }
 
     @Test
-    @DisplayName("Prometheus scrape counts audit events by action and outcome, without tenant or actor labels")
+    @DisplayName("Prometheus scrape counts audit events without tenant or actor labels, and has SLO latency buckets")
     void prometheusScrapeCountsAuditEvents() throws Exception {
         HttpResponse<String> rejected = get(serverPort, "/v1/operator/tenants", "Bearer not-a-jwt");
         assertThat(rejected.statusCode()).isEqualTo(401);
@@ -79,6 +80,16 @@ class ManagementPortTest {
                 .contains("outcome=\"denied\"")
                 .doesNotContain("tenant")
                 .doesNotContain("actor");
+
+        // Latency histogram with the configured SLO buckets (ADR-0017 §6), not Micrometer's ~70 defaults.
+        List<String> buckets = scrape.body()
+                .lines()
+                .filter(line -> line.startsWith("http_server_requests_seconds_bucket{"))
+                .filter(line -> line.contains("status=\"401\""))
+                .toList();
+        assertThat(buckets).anyMatch(line -> line.contains("le=\"0.25\""));
+        assertThat(buckets).anyMatch(line -> line.contains("le=\"+Inf\""));
+        assertThat(buckets).hasSizeLessThanOrEqualTo(9);
     }
 
     private HttpResponse<String> get(int port, String path, String authorization)

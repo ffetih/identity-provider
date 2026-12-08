@@ -230,3 +230,133 @@ sum(count_over_time({app="identity-provider", audit="true"} | json | auditAction
 
 Loki is not an archive: it lives in the cluster it audits. Export anything you
 need to keep longer.
+
+## Alerts
+
+The alert rules live in `deploy/monitoring/alerts.yaml` (ADR-0018 §7). Each
+alert links to its section below. Firing alerts show in Prometheus
+(`http://localhost:9090/alerts`) and Alertmanager; no notification channel is
+configured locally. The `identity-provider` dashboard in Grafana has a panel
+for each of them.
+
+Open the doors first (operator access, like Argo CD):
+
+```bash
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80 &
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090 &
+```
+
+### IdentityProviderDown
+
+**Means:** Prometheus can't scrape the facade's management port for 2 minutes.
+Tenants get errors or no answer at all.
+
+**First look:**
+
+```bash
+kubectl -n identity-provider get pods -l app=identity-provider
+kubectl -n identity-provider describe pod -l app=identity-provider | tail -20   # events: probes, OOMKilled, image pull
+kubectl -n identity-provider logs deploy/identity-provider --previous | tail -50
+```
+
+**Likely causes:** the pod crash-loops (bad config or secret, OOMKilled), a
+new image can't be pulled, or the pod runs but Prometheus can't reach port
+9000 (a NetworkPolicy change: run `deploy/verify-networkpolicies.sh`).
+
+### KeycloakDown
+
+**Means:** Keycloak's management port doesn't answer. Sign-ins fail, and the
+facade answers `503` for every call that needs the engine.
+
+**First look:**
+
+```bash
+kubectl -n identity-provider get pods -l app=keycloak
+kubectl -n identity-provider logs deploy/keycloak | tail -50
+kubectl -n identity-provider get pods -l app=postgres    # Keycloak can't start without its database
+```
+
+**Likely causes:** Postgres is down or its password changed, Keycloak ran out
+of memory, or a start-up option is wrong after an image bump.
+
+### IdentityEngineFailing
+
+**Means:** more than 10 % of the facade's calls to Keycloak end in `5xx` or get
+no answer (connect or read timeout). API callers see `502` or `503` (ADR-0009).
+
+**First look:** dashboard row "Identity engine", panel "Keycloak calls by
+outcome": `UNKNOWN` means no answer (network, timeouts), `SERVER_ERROR` means
+Keycloak answered `5xx`. Then:
+
+```logql
+{app="identity-provider", level=~"WARN|ERROR"}
+```
+
+**Likely causes:** Keycloak is overloaded or restarting (see KeycloakDown),
+Postgres is slow, or a NetworkPolicy blocks facade → Keycloak 8080.
+
+### IdentityProviderHighErrorRate
+
+**Means:** more than 5 % of API answers are `5xx`, with real traffic (at least
+6 requests a minute).
+
+**First look:** dashboard row "API", panel "Answers by status". `503` points
+to the engine (IdentityEngineFailing); `500` is a bug in the facade:
+
+```logql
+{app="identity-provider", level="ERROR"}
+```
+
+Every error response carries a `correlationId`; follow one request with
+`{app="identity-provider"} | json | correlationId="<id>"`.
+
+### IdentityProviderSlowResponses
+
+**Means:** fewer than 90 % of API requests finish within 1 s over 10 minutes.
+
+**First look:** dashboard panels "p95 duration by route" and "p95 Keycloak
+call duration by route". If the Keycloak calls are slow too, the engine is the
+cause; if only one route is slow, look at that operation (realm creation during
+onboarding is slow by nature and takes seconds).
+
+### IdentityProviderAuthRejectedBurst
+
+**Means:** more than 20 presented tokens were rejected in 5 minutes: expired,
+forged, or issued for another tenant (ADR-0016).
+
+**First look:**
+
+```logql
+{app="identity-provider", audit="true"} | json | auditAction="auth.rejected"
+```
+
+Group by `tenantId` and `resource`. One tenant and one path: that tenant's app
+probably uses an expired or wrong token (contact the tenant). Many tenants or
+random paths: someone is guessing. The caller's address is not in the facade's
+log; Traefik's access log (off by default in k3s) would show it.
+
+### IdentityProviderAccessDeniedBurst
+
+**Means:** more than 20 requests with a valid token were refused in 5 minutes:
+a missing role, or a suspended tenant (`access.denied.tenant-suspended`).
+
+**First look:**
+
+```logql
+{app="identity-provider", audit="true"} | json | auditAction=~"access.denied.*"
+```
+
+A suspended tenant whose apps keep calling is expected and harmless; tell the
+tenant. Denials for a missing role usually mean a client lost its
+`tenant_management` role, or a client tries paths it isn't meant to.
+
+### IdentityProviderMemoryNearLimit
+
+**Means:** the facade's container uses more than 90 % of its memory limit for
+10 minutes. At the limit the kernel kills it (`OOMKilled`).
+
+**First look:** dashboard row "Runtime": is the heap growing steadily (a leak)
+or does the working set sit just above heap max (metaspace, threads, buffers)?
+The JVM takes 75 % of the limit for heap (`-XX:MaxRAMPercentage=75`). Raise
+`resources.limits.memory` in `deploy/base/identity-provider.yaml` if the load
+is real.

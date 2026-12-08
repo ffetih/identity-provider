@@ -88,6 +88,26 @@ are queried with LogQL's `| json`:
 {app="identity-provider", audit="true"} | json | tenantId="acme"
 ```
 
+### 7. Dashboard and alerts as code (PR 3 of Phase 6)
+
+Both live in `deploy/monitoring` and reach the cluster through the same parent
+Application:
+
+- **Dashboard:** `dashboards/identity-provider.json`, turned into a ConfigMap
+  labelled `grafana_dashboard: "1"`, which Grafana's sidecar loads. Rows: an
+  overview of stats, the API (rate, errors, duration), the identity engine
+  (Keycloak calls by outcome and duration), the audit (counter and Loki log
+  panel), and the runtime (heap, pod memory against its limit, CPU). Edits
+  made in Grafana's UI are lost on the next sync: change the JSON instead.
+- **Alerts:** a `PrometheusRule` (`alerts.yaml`, wave 1). Each alert has a
+  `runbook_url` that points to its section in the Operator Runbook, so the
+  person who gets the alert gets the first steps with it. Alerts: facade or
+  Keycloak down; engine calls failing; API 5xx ratio; slow responses;
+  bursts of `auth.rejected` and of `access.denied`; memory near the limit.
+
+No notification channel is configured locally; Alertmanager collects the
+alerts and Prometheus and Grafana show them.
+
 ## Alternatives considered
 
 1. **The Prometheus Operator alone, plus hand-written manifests.** Fewer

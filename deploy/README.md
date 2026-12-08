@@ -104,7 +104,15 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    `http://localhost:9090/targets` should list `serviceMonitor/monitoring/identity-provider` and
    `serviceMonitor/monitoring/keycloak` as UP.
 
-4. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
+4. Dashboard and alerts: Grafana → Dashboards → `identity-provider`; Prometheus →
+   `http://localhost:9090/alerts` lists the `identity-provider.*` rule groups. Check the rules
+   before a pull request with `promtool` (from the Prometheus image):
+   ```bash
+   docker run --rm -i mikefarah/yq '.spec' < deploy/monitoring/alerts.yaml > /tmp/rules.yaml
+   docker run --rm -v /tmp/rules.yaml:/rules.yaml --entrypoint promtool prom/prometheus check rules /rules.yaml
+   ```
+
+5. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
    positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).
 
 ## Encrypting or editing secrets
