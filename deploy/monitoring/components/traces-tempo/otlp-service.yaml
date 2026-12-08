@@ -1,0 +1,21 @@
+# The one address applications send traces to (ADR-0019 §1):
+#   http://otlp.monitoring.svc.cluster.local:4318   (OTLP over HTTP)
+#   otlp.monitoring.svc.cluster.local:4317          (OTLP over gRPC)
+# Every observability profile provides a Service with this name; in this
+# component it selects Tempo's pods. Applications never name the backend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: otlp
+  namespace: monitoring
+spec:
+  selector:
+    app.kubernetes.io/name: tempo
+    app.kubernetes.io/instance: tempo
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318

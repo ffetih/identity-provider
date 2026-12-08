@@ -1,0 +1,32 @@
+# Tempo as one process with its traces on a local volume (ADR-0019). Enough for
+# one node; not highly available, not an archive.
+tempo:
+  # Keep three days of traces. Traces are for "why was this request slow or
+  # failing", not for audit (that is the log, ADR-0016).
+  retention: 72h
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+  # OTLP only. Since Tempo 2.7 the receivers listen on localhost unless told
+  # otherwise, which would make them unreachable from other pods.
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+persistence:
+  enabled: true
+  size: 5Gi

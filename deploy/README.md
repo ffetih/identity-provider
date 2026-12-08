@@ -112,7 +112,21 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    docker run --rm -v /tmp/rules.yaml:/rules.yaml --entrypoint promtool prom/prometheus check rules /rules.yaml
    ```
 
-5. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
+5. Traces (ADR-0019): send a test span to the `otlp` Service and find it in Grafana → Explore → Tempo
+   by its trace id:
+   ```bash
+   TRACE_ID=$(openssl rand -hex 16); NOW=$(date +%s%N)
+   kubectl run otlp-test --rm -i --restart=Never --image=curlimages/curl -- \
+     -s -o /dev/null -w '%{http_code}\n' -X POST http://otlp.monitoring.svc.cluster.local:4318/v1/traces \
+     -H 'Content-Type: application/json' -d '{"resourceSpans":[{"resource":{"attributes":[
+       {"key":"service.name","value":{"stringValue":"otlp-test"}}]},"scopeSpans":[{"spans":[{
+       "traceId":"'"$TRACE_ID"'","spanId":"'"$(openssl rand -hex 8)"'","name":"hello","kind":1,
+       "startTimeUnixNano":"'"$NOW"'","endTimeUnixNano":"'"$((NOW+50000000))"'"}]}]}]}'
+   echo "$TRACE_ID"
+   ```
+   `200` means Tempo took it.
+
+6. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
    positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).
 
 ## Encrypting or editing secrets

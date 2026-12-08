@@ -5,3 +5,12 @@ datasources:
     uid: loki
     url: http://loki.monitoring.svc.cluster.local:3100
     access: proxy
+    jsonData:
+      # A log line that carries a trace id links to the trace. The link works in
+      # profiles whose traces backend has the uid "tempo" (ADR-0019).
+      derivedFields:
+        - name: TraceID
+          datasourceUid: tempo
+          matcherRegex: '"trace(?:Id|\.id|_id)"\s*:\s*"(\w+)"'
+          url: "$${__value.raw}"
+          urlDisplayLabel: View trace
