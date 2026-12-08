@@ -62,7 +62,11 @@ add-ons in `deploy/k3d/` (kube-system, applied once per cluster) fix that:
 
 - `identity-gateway`: a Service on port 8080 targeting Traefik's `web` port,
   the in-cluster twin of the host's load balancer.
-- `coredns-custom`: a CoreDNS `rewrite` of `id.localtest.me` to that Service.
+- `coredns-custom`: a CoreDNS `rewrite` of `id.localtest.me` to that Service,
+  and an empty authoritative `local.` zone. The host's DNS search list may end
+  in `local` (a Windows/WSL DNS suffix); without the zone, lookups such as
+  `otlp.monitoring.svc.cluster.local.local` go upstream, where `.local` never
+  answers, and every uncached name stalls for seconds before it resolves.
 
 A workload such as a tenant app running in the cluster then uses the same
 issuer URL as a browser and passes through the same allowlist. The facade
