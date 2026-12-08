@@ -127,7 +127,8 @@ kubectl -n identity-provider logs deploy/identity-provider | jq -cR 'fromjson? |
   container) and disappear with the pod or node. A real audit trail needs a
   log collector and a central, append-only store outside the reach of the
   audited system. That is the next step: Grafana Loki with Grafana (next to
-  Prometheus), delivered by Argo CD in Phase 6 (plan §6.2).
+  Prometheus), delivered by Argo CD in Phase 6 (plan §6.2). Done in ADR-0018,
+  with 7 days of local retention; the archive outside the cluster remains open.
 - **No central masking layer.** Personal data stays out of the logs because
   the code doesn't write it (§ 4), not because a filter removes it. A new log
   statement that prints a username would get through until a test or a

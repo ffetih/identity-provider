@@ -38,7 +38,7 @@ flowchart LR
 ## Documentation
 
 - **Plan & Invariants:** [docs/plan.md](docs/plan.md)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md) · [ADR-0013](docs/adr/0013-ingress-allowlist.md) · [ADR-0014](docs/adr/0014-in-cluster-isolation.md) · [ADR-0015](docs/adr/0015-sops-and-argocd-gitops.md) · [ADR-0016](docs/adr/0016-structured-and-audit-logging.md) · [ADR-0017](docs/adr/0017-metrics-and-management-port.md)
+- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md) · [ADR-0013](docs/adr/0013-ingress-allowlist.md) · [ADR-0014](docs/adr/0014-in-cluster-isolation.md) · [ADR-0015](docs/adr/0015-sops-and-argocd-gitops.md) · [ADR-0016](docs/adr/0016-structured-and-audit-logging.md) · [ADR-0017](docs/adr/0017-metrics-and-management-port.md) · [ADR-0018](docs/adr/0018-monitoring-stack.md)
 - **Verification Matrix & Testing:** [docs/testing.md](docs/testing.md)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/keycloak-behaviour.md](docs/keycloak-behaviour.md)
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md) — includes the k3d operator door and reading the audit log
@@ -138,6 +138,8 @@ flowchart LR
   every state change or refused request.
 - **Metrics** (ADR-0017): health and Prometheus metrics on a separate management port (9000),
   open only to Prometheus in the `monitoring` namespace.
+- **Monitoring stack** (ADR-0018): Prometheus, Grafana, Loki and Alloy from their Helm charts as
+  Argo CD Applications; the audit log is queryable in Grafana.
 - **Proof:** `deploy/verify-ingress.sh` and `deploy/verify-networkpolicies.sh` check the walls on a
   live cluster.
 

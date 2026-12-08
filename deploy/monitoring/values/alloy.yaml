@@ -1,0 +1,78 @@
+# Grafana Alloy: tails the identity-provider namespace's container logs through the
+# Kubernetes API and pushes them to Loki (ADR-0018).
+#
+# One replica as a Deployment: reading logs through the API works from any node, and
+# a single reader means no duplicate lines (a DaemonSet reading files from each node
+# is the larger-cluster alternative).
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  configMap:
+    create: true
+    content: |
+      // Which pods: everything in the identity-provider namespace.
+      discovery.kubernetes "pods" {
+        role = "pod"
+        namespaces {
+          names = ["identity-provider"]
+        }
+      }
+
+      // Stream labels. Only bounded values: namespace, pod, container, app.
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.facade.receiver]
+      }
+
+      // The facade writes ECS JSON (ADR-0016). Two of its fields become labels, both
+      // with a handful of values: "audit" ("true" on audit lines) and the log level.
+      // tenantId, actor and correlationId stay inside the line: query them with
+      // `| json` (unbounded values must not become labels, ADR-0017 §3).
+      loki.process "facade" {
+        stage.match {
+          selector = "{app=\"identity-provider\"}"
+
+          stage.json {
+            expressions = { audit = "audit", level = "log.level" }
+          }
+          stage.labels {
+            values = { audit = "", level = "" }
+          }
+        }
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }
