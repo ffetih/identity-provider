@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The monitoring stack (ADR-0017, ADR-0018), synced by the "monitoring" Argo CD
+# Application (deploy/argocd/monitoring.yaml). Sync waves:
+#   -2  the namespace
+#   -1  Grafana's admin secret (decrypted by KSOPS)
+#    0  one Argo CD Application per Helm chart (values under values/)
+#    1  the ServiceMonitors, once the Prometheus Operator's CRDs exist
+
+resources:
+  - namespace.yaml
+  - applications/kube-prometheus-stack.yaml
+  - applications/loki.yaml
+  - applications/alloy.yaml
+  - servicemonitors.yaml
+
+generators:
+  - ksops-generator.yaml

@@ -1,0 +1,46 @@
+# What Prometheus scrapes (ADR-0017): the management ports of the facade and
+# Keycloak. They live here, next to Prometheus, not in the application's own
+# manifests: the application must sync on a cluster without the monitoring stack.
+#
+# Wave 1 and SkipDryRunOnMissingResource: on a fresh cluster the ServiceMonitor
+# CRD arrives with the kube-prometheus-stack Application in wave 0. Until then
+# this apply fails and the parent Application retries (deploy/argocd/monitoring.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: identity-provider
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  namespaceSelector:
+    matchNames:
+      - identity-provider
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: identity-provider
+  endpoints:
+    - port: management
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: keycloak
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  namespaceSelector:
+    matchNames:
+      - identity-provider
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  endpoints:
+    - port: management
+      path: /metrics
+      interval: 30s

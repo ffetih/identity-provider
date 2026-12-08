@@ -71,6 +71,42 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
 The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster
 bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster delete identity-provider`).
 
+## Monitoring (Prometheus, Grafana, Loki, Alloy)
+
+See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
+[ADR-0018](../docs/adr/0018-monitoring-stack.md). About 2–2.5 GB of memory.
+
+1. Create Grafana's admin secret once (plaintext outside the repository, see
+   [Encrypting or editing secrets](#encrypting-or-editing-secrets)):
+   ```bash
+   cp deploy/monitoring/grafana-admin.example.yaml /tmp/grafana-admin.yaml   # set admin-password
+   sops encrypt --filename-override deploy/monitoring/grafana-admin.enc.yaml /tmp/grafana-admin.yaml \
+     > deploy/monitoring/grafana-admin.enc.yaml
+   shred -u /tmp/grafana-admin.yaml
+   deploy/check-secrets-encrypted.sh
+   ```
+
+2. Register the parent Application; it installs the three charts and the ServiceMonitors:
+   ```bash
+   kubectl apply -f deploy/argocd/monitoring.yaml
+   kubectl -n argocd get applications            # monitoring, kube-prometheus-stack, loki, alloy
+   kubectl -n monitoring get pods
+   ```
+   On a fresh cluster the parent shows a failed sync for a minute or two: the ServiceMonitors wait
+   for the CRD that `kube-prometheus-stack` installs, and the parent retries.
+
+3. Open Grafana and Prometheus (operator door, like Argo CD):
+   ```bash
+   kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80 &
+   kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090 &
+   ```
+   Grafana: `http://localhost:3000` with the user and password from the secret. Prometheus:
+   `http://localhost:9090/targets` should list `serviceMonitor/monitoring/identity-provider` and
+   `serviceMonitor/monitoring/keycloak` as UP.
+
+4. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
+   positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).
+
 ## Encrypting or editing secrets
 
 Plaintext secret values never live under a `*.enc.yaml` name, not even for a minute: one early `git add`

@@ -1,0 +1,34 @@
+# Grafana's admin login (ADR-0018). Never commit this file with real values:
+# copy it outside the repository, set the password, and encrypt it into
+# deploy/monitoring/grafana-admin.enc.yaml (see deploy/README.md, "Monitoring").
+apiVersion: v1
+kind: Secret
+metadata:
+    name: grafana-admin
+    namespace: monitoring
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+    admin-user: ENC[AES256_GCM,data:k2VP2Dg=,iv:lA40RTvqCE2EohyvpzIYrQeLH1SZgvHXKJCnCo1Cc+0=,tag:VDI6IVNF6EivYWP2GjdYrA==,type:str]
+    admin-password: ENC[AES256_GCM,data:XU/L9fxY5Y1TU27hdFPEtuiiuODdnvff2w9U+g2JKDk=,iv:2VwccAND28/kAFkyYIGIh12n8T8ALL7f8GfGsaARmd4=,tag:haOqcTvxoOK1wx7uGZDwrw==,type:str]
+sops:
+    kms: []
+    gcp_kms: []
+    azure_kv: []
+    hc_vault: []
+    age:
+        - recipient: age1erzy4z9e0wunmn4crcp8p5fftsla5g02l2kauagnhg7ym23kae2qf6sqfl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSByU21BdENIeFQwS2l2M29Y
+            MWFnZVpnWWJxd1FOQk96bWU3cnJrNkN5azBnCk0yejRZTlBHVms5N1N3N2FWNjIw
+            eU1wbzZZMVhrN2hocTFtZGpsTHNTY3MKLS0tIHk3SG5BNk5IZWIzQS9OSEk0Tyt2
+            b3dDL2loNWVscHpQTk8zdXh3TFhGaFUKgqTzA91T30uHi6XYiE5z4dSSnczotAuw
+            HzNWP9Ax2sCYVUmgYGlM4opib31bltASzh8I0g4LHe1QoFNSlPJexA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-08T12:16:49Z"
+    mac: ENC[AES256_GCM,data:YFIqh9GfkN8gVzPZ3WeNZuGk/mj36ca0RgcdP+z18j19UgHNB2A6HoWf80wuUd0GwbxE4dBqFAtFdjdhdorNNaanswjoO1awN//NWFb5Gj6PHvywgBo25VE8I5gcJv22xbWjUl8C/bULkk4gmK2cCWfxmnDoHr20gbvK70tnsj4=,iv:ST993a2iIR+qELGE/UOGGoF9EWgXeP29aJa37ACksLE=,tag:xsGqHxqGyuMdy5J5oy1Ukw==,type:str]
+    pgp: []
+    encrypted_regex: ^(data|stringData)$
+    version: 3.9.4

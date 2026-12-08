@@ -210,6 +210,23 @@ Fields: `auditAction`, `auditOutcome` (`success` / `denied` / `failure`),
 `httpStatus`, `actorType` and `actor`, `tenantId`, `resource`, `correlationId`.
 Audit lines never contain passwords, client secrets, or tokens.
 
-The node keeps only recent log files, and they disappear with the pod. Until
-logs are shipped to a central store (Loki, Phase 6), export anything you need
-to keep.
+The node keeps only recent log files, and they disappear with the pod. With
+the monitoring stack installed (ADR-0018), Alloy ships them to Loki, which
+keeps 7 days. In Grafana, Explore → Loki:
+
+```logql
+# All audit lines (audit is a label: cheap to select)
+{app="identity-provider", audit="true"}
+
+# One tenant, only refusals (tenantId and auditOutcome are fields, parsed with | json)
+{app="identity-provider", audit="true"} | json | tenantId="acme" | auditOutcome="denied"
+
+# Everything about one request
+{app="identity-provider"} | json | correlationId="<id>"
+
+# Refused tokens per minute, as a graph
+sum(count_over_time({app="identity-provider", audit="true"} | json | auditAction="auth.rejected" [1m]))
+```
+
+Loki is not an archive: it lives in the cluster it audits. Export anything you
+need to keep longer.

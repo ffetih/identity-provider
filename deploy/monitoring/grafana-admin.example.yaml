@@ -1,0 +1,14 @@
+# Grafana's admin login (ADR-0018). Never commit this file with real values:
+# copy it outside the repository, set the password, and encrypt it into
+# deploy/monitoring/grafana-admin.enc.yaml (see deploy/README.md, "Monitoring").
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-admin
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+  admin-user: admin
+  admin-password: change-me

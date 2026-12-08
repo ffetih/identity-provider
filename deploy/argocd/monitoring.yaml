@@ -1,0 +1,31 @@
+# The monitoring stack as one Argo CD Application (app of apps, ADR-0018): it syncs
+# deploy/monitoring, which holds one child Application per Helm chart, Grafana's
+# encrypted admin secret, and the ServiceMonitors. Register once:
+#   kubectl apply -f deploy/argocd/monitoring.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ffetih/identity-provider.git
+    targetRevision: main
+    path: deploy/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    # The child Applications live in argocd; the other resources name their namespace.
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # On a fresh cluster the ServiceMonitors (wave 1) fail until the chart in wave 0
+    # has installed their CRD; retry instead of waiting for a new commit.
+    retry:
+      limit: 8
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
