@@ -195,7 +195,7 @@ Grafana keeps its users in a database on the pod's own disk (no persistent
 volume), so a restarted pod creates the admin from the Secret again.
 
 ```bash
-sops deploy/monitoring/grafana-admin.enc.yaml            # change admin-password
+sops deploy/monitoring/base/grafana-admin.enc.yaml            # change admin-password
 deploy/check-secrets-encrypted.sh
 # commit, push, pull request, merge; then after Argo CD has synced the Secret:
 kubectl -n monitoring rollout restart deploy/kube-prometheus-stack-grafana
@@ -218,7 +218,7 @@ age-keygen -o ~/.config/sops/age/keys.txt                # prints the new public
 
 # 2. Re-encrypt each secret from its live value, plaintext only in /tmp
 for s in "$NS identity-provider-secrets deploy/overlays/local/secret.enc.yaml" \
-         "monitoring grafana-admin deploy/monitoring/grafana-admin.enc.yaml"; do
+         "monitoring grafana-admin deploy/monitoring/base/grafana-admin.enc.yaml"; do
   set -- $s
   kubectl -n "$1" get secret "$2" -o json \
     | jq '{apiVersion, kind, type, metadata: {name: .metadata.name, namespace: .metadata.namespace},

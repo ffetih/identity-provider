@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Logs: Alloy reads the pods' logs and pushes them to Loki (ADR-0018 §5, §6).
+# The component brings its own Grafana datasource, so a profile without it
+# leaves no dangling "Loki" in Grafana.
+
+resources:
+  - applications/loki.yaml
+  - applications/alloy.yaml
+
+configMapGenerator:
+  - name: grafana-datasource-loki
+    namespace: monitoring
+    files:
+      - datasources/loki.yaml
+    options:
+      disableNameSuffixHash: true
+      # Grafana's datasource sidecar loads every ConfigMap with this label.
+      labels:
+        grafana_datasource: "1"

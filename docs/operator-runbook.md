@@ -237,7 +237,7 @@ need to keep longer.
 
 ## Alerts
 
-The alert rules live in `deploy/monitoring/alerts.yaml` (ADR-0018 §7). Each
+The alert rules live in `deploy/monitoring/base/alerts.yaml` (ADR-0018 §7). Each
 alert links to its section below. Firing alerts show in Prometheus
 (`http://localhost:9090/alerts`) and Alertmanager; no notification channel is
 configured locally. The `identity-provider` dashboard in Grafana has a panel

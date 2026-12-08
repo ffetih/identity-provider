@@ -79,9 +79,9 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
 1. Create Grafana's admin secret once (plaintext outside the repository, see
    [Encrypting or editing secrets](#encrypting-or-editing-secrets)):
    ```bash
-   cp deploy/monitoring/grafana-admin.example.yaml /tmp/grafana-admin.yaml   # set admin-password
-   sops encrypt --filename-override deploy/monitoring/grafana-admin.enc.yaml /tmp/grafana-admin.yaml \
-     > deploy/monitoring/grafana-admin.enc.yaml
+   cp deploy/monitoring/base/grafana-admin.example.yaml /tmp/grafana-admin.yaml   # set admin-password
+   sops encrypt --filename-override deploy/monitoring/base/grafana-admin.enc.yaml /tmp/grafana-admin.yaml \
+     > deploy/monitoring/base/grafana-admin.enc.yaml
    shred -u /tmp/grafana-admin.yaml
    deploy/check-secrets-encrypted.sh
    ```
@@ -108,7 +108,7 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    `http://localhost:9090/alerts` lists the `identity-provider.*` rule groups. Check the rules
    before a pull request with `promtool` (from the Prometheus image):
    ```bash
-   docker run --rm -i mikefarah/yq '.spec' < deploy/monitoring/alerts.yaml > /tmp/rules.yaml
+   docker run --rm -i mikefarah/yq '.spec' < deploy/monitoring/base/alerts.yaml > /tmp/rules.yaml
    docker run --rm -v /tmp/rules.yaml:/rules.yaml --entrypoint promtool prom/prometheus check rules /rules.yaml
    ```
 
