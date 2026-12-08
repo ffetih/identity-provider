@@ -11,3 +11,15 @@ metadata:
 data:
   identity-provider.override: |
     rewrite stop name exact id.localtest.me identity-gateway.kube-system.svc.cluster.local
+  # The host's DNS search list can end in "local" (a Windows/WSL DNS suffix),
+  # so pods try names such as otlp.monitoring.svc.cluster.local.local and
+  # github.com.local before the real one. Forwarded upstream, ".local" (mDNS)
+  # never answers: each lookup stalls for seconds and short client timeouts
+  # fail. An empty "local." zone answers NXDOMAIN at once. cluster.local is not
+  # affected: the kubernetes plugin runs before file and answers it first.
+  local-zone.override: |
+    file /etc/coredns/custom/local.db local
+  local.db: |
+    $ORIGIN local.
+    @ 3600 IN SOA ns.local. hostmaster.local. 1 7200 1800 86400 60
+    @ 3600 IN NS  ns.local.
