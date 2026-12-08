@@ -64,8 +64,8 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
      [Operator Runbook](../docs/operator-runbook.md#on-the-local-k3d-cluster).
      ```bash
      kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
-     kubectl -n identity-provider port-forward svc/identity-provider 8081:8080
-     curl -fsS http://localhost:8081/actuator/health
+     kubectl -n identity-provider port-forward svc/identity-provider 8081:8080 9000:9000
+     curl -fsS http://localhost:9000/actuator/health
      ```
 
 The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster

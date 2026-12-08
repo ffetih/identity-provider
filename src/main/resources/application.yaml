@@ -26,6 +26,21 @@ identity-provider:
     jwk-set-uri: http://localhost:8180/realms/platform/protocol/openid-connect/certs
     audience: identity-provider-operator-api
 
+management:
+  # Health and metrics on their own port (ADR-0017), like Keycloak's 9000: no Ingress route
+  # points at it, and a NetworkPolicy opens it to the monitoring namespace only.
+  server:
+    port: 9000
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  endpoint:
+    health:
+      # Liveness and readiness groups everywhere, not only when Kubernetes is detected.
+      probes:
+        enabled: true
+
 springdoc:
   api-docs:
     enabled: false

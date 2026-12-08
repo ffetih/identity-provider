@@ -27,7 +27,7 @@ Open the operator door in a separate terminal and keep it running:
 
 ```bash
 kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
-kubectl -n identity-provider port-forward svc/identity-provider 8081:8080
+kubectl -n identity-provider port-forward svc/identity-provider 8081:8080 9000:9000
 ```
 
 Then skip section 1 and follow sections 2–6 with two substitutions:
@@ -59,7 +59,7 @@ java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
 In a second terminal, verify the facade is up:
 
 ```bash
-curl -fsS http://localhost:8080/actuator/health | jq .
+curl -fsS http://localhost:9000/actuator/health | jq .
 ```
 
 ## 2. Sign in as an operator (`operator-cli` device flow)

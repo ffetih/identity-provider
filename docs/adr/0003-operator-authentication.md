@@ -40,7 +40,8 @@ four checks:
    `hasRole("operator")`.
 
 All other paths are denied by default, except `/actuator/health`, which stays
-unauthenticated for probes.
+unauthenticated for probes. (Since ADR-0017 Actuator is served on the
+management port 9000 only, together with `/actuator/prometheus`.)
 
 ### 2. How the operator obtains a token
 

@@ -63,14 +63,6 @@ class OperatorSecurityTest {
     }
 
     @Test
-    @DisplayName("Health endpoint is public for probes and reports UP")
-    void actuatorHealthIsPublic() throws Exception {
-        mockMvc.perform(get("/actuator/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
-    }
-
-    @Test
     @DisplayName("Any other path is denied without a token (403)")
     void unmatchedPathIsDeniedWithoutToken() throws Exception {
         mockMvc.perform(get("/v1/other")).andExpect(status().isForbidden());

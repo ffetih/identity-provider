@@ -101,7 +101,12 @@ bootstrap client. Settings, under `identity-provider.keycloak`:
 Both become `503` through the same path as a refused connection: the JDK
 client's timeout exceptions are `IOException`s. The clients speak HTTP/1.1:
 the engine is plain `http` inside the cluster, where an HTTP/2 upgrade gains
-nothing and some proxies mishandle it.
+nothing, and through a proxy it fails outright. Tested on k3d (Phase 6):
+Traefik drops the `HTTP2-Settings` request header as hop-by-hop but keeps
+`Upgrade: h2c`, and Keycloak answers that malformed upgrade with a bare `400`
+before routing. Any client that reaches Keycloak through the gateway with the
+JDK client's default HTTP/2 hits it; the demo tenant app did, on its token
+call.
 
 ## Alternatives considered
 

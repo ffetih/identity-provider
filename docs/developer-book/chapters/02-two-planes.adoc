@@ -105,7 +105,7 @@ In `SecurityConfiguration`:
 
 1. `@Order(1)` → `/v1/operator/**` → platform JWT + `ROLE_operator`
 2. `@Order(2)` → `/v1/tenants/**` → path-bound tenant JWT + `ROLE_tenant_management`
-3. `@Order(3)` → everything else → deny, except `/actuator/health`
+3. `@Order(3)` → everything else → deny, except the actuator paths (served only on the management port 9000)
 
 If a request somehow matches the wrong chain, you'll see 401/403 that feel
 "random." They aren't. Start with the matcher order.

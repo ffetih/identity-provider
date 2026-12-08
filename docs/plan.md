@@ -164,7 +164,7 @@ Each invariant is checked by an automated test.
 - **CI:** GitHub Actions (build, tests, container image)
 - **Deployment:** Kubernetes on a local k3d cluster, delivered by Argo CD (GitOps), with strict Ingress path allowlisting and `kubectl port-forward` for operator access
 - **Secrets:** SOPS + age; operator and service-account secrets are encrypted in Git and decrypted only in the cluster
-- **Observability:** Micrometer metrics (Prometheus) and OpenTelemetry traces from the facade; Keycloak metrics and admin events
+- **Observability:** Micrometer metrics (Prometheus) on a separate management port (ADR-0017); Prometheus, Grafana, Loki and Alloy from their Helm charts as Argo CD Applications; Keycloak metrics; OpenTelemetry traces later (Phase 6b)
 - **Documentation:** this plan and ADRs in `docs/`; an Antora site on GitHub Pages later
 
 ### 6.2 Phased Implementation
@@ -175,7 +175,8 @@ Each invariant is checked by an automated test.
 4. **Phase 4 — End-User OIDC Verification:** Minimal themed login page, end-to-end verification of Authorization Code + PKCE sign-in, Resource Server JWT validation via JWKS, M2M client credentials flow, and suspend-blocks-access verification.
 5. **Phase 5 — Kubernetes, GitOps & Hardening:** k3d cluster, Kubernetes manifests delivered by Argo CD, SOPS-encrypted secrets, Ingress allowlist verification (confirming `/admin/**`, `master`, `platform`, and `/v1/operator/**` are unreachable externally), and structured audit logging.
    - **Phase 5b — Progressive delivery (optional):** Argo Rollouts canary for the facade; Argo Workflows running the cluster checks (I1–I3, NetworkPolicies) after each sync, triggered by Argo Events.
-6. **Phase 6 — Observability & Documentation:** Metrics, traces, and logs with a dashboard (Prometheus, Grafana, and Grafana Loki fed by Grafana Alloy, delivered by Argo CD; Loki keeps the ADR-0016 audit log off the node), operational runbooks (onboarding, credential rotation, break-glass recovery), and the documentation site.
+6. **Phase 6 — Observability & Documentation:** Metrics and logs with a dashboard (Prometheus, Grafana, and Grafana Loki fed by Grafana Alloy, installed from their Helm charts as Argo CD Applications; Loki keeps the ADR-0016 audit log off the node), alerts linked to operational runbooks (onboarding, credential rotation, break-glass recovery), and the documentation site. Facade metrics on a separate management port (ADR-0017).
+   - **Phase 6b — Traces (optional):** OpenTelemetry traces from the facade into Grafana Tempo.
 
 ---
 

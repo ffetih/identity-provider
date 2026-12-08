@@ -64,7 +64,7 @@ check_pg   BLOCKED ""
 check_pg   BLOCKED "app=identity-provider"
 check_pg   OPEN    "app=keycloak"
 
-echo "--- keycloak: 8080 for facade/bootstrap, 9000 for bootstrap only"
+echo "--- keycloak: 8080 for facade/bootstrap, 9000 for bootstrap (and Prometheus, not probed here)"
 check_http BLOCKED ""                              http://keycloak:8080/realms/master
 check_http OPEN    "app=identity-provider"         http://keycloak:8080/realms/master
 check_http OPEN    "app=identity-provider-bootstrap" http://keycloak:8080/realms/master
@@ -72,9 +72,13 @@ check_http BLOCKED ""                              http://keycloak:9000/health/r
 check_http BLOCKED "app=identity-provider"         http://keycloak:9000/health/ready
 check_http OPEN    "app=identity-provider-bootstrap" http://keycloak:9000/health/ready
 
-echo "--- identity-provider: Traefik only"
-check_http BLOCKED ""                              http://identity-provider:8080/actuator/health
-check_http BLOCKED "app=keycloak"                  http://identity-provider:8080/actuator/health
+echo "--- identity-provider: 8080 for Traefik only, 9000 for Prometheus only"
+check_http BLOCKED ""                              http://identity-provider:8080/v1/tenants/acme/users
+check_http BLOCKED "app=keycloak"                  http://identity-provider:8080/v1/tenants/acme/users
+check_http BLOCKED ""                              http://identity-provider:9000/actuator/health
+check_http BLOCKED "app=keycloak"                  http://identity-provider:9000/actuator/prometheus
+# Prometheus's label alone is not enough: the rule also requires the monitoring namespace.
+check_http BLOCKED "app.kubernetes.io/name=prometheus" http://identity-provider:9000/actuator/prometheus
 
 echo "--- $passed passed, $failed failed"
 [ "$failed" -eq 0 ]
