@@ -9,6 +9,9 @@ FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS build
 ENV KC_DB=postgres
 ENV KC_HEALTH_ENABLED=true
 ENV KC_METRICS_ENABLED=true
+# Traces (ADR-0019 §4): a build-time option. Where spans go and how many are kept are runtime
+# options (KC_TRACING_ENDPOINT, KC_TRACING_SAMPLER_*), set by the deployment.
+ENV KC_TRACING_ENABLED=true
 COPY themes/identity-provider/ /opt/keycloak/themes/identity-provider/
 RUN /opt/keycloak/bin/kc.sh build
 
