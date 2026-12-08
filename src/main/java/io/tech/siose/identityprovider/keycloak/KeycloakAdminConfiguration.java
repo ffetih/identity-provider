@@ -72,8 +72,10 @@ class KeycloakAdminConfiguration {
                         .baseUrl(properties.baseUrl())
                         .requestFactory(
                                 EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
-                        // http.client.requests per URI template, e.g. /admin/realms/{realm}/users (ADR-0017)
+                        // http.client.requests per URI template, e.g. /admin/realms/{realm}/users (ADR-0017),
+                        // and a span per call without the query string (ADR-0019)
                         .observationRegistry(registry(observationRegistry))
+                        .observationConvention(new QueryFreeClientRequestObservationConvention())
                         .build(),
                 accessTokenSupplier(keycloakAuthorizedClientManager, authorizeRequest));
     }
@@ -92,6 +94,7 @@ class KeycloakAdminConfiguration {
         RestClient restClient = RestClient.builder()
                 .requestFactory(EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
                 .observationRegistry(observationRegistry)
+                .observationConvention(new QueryFreeClientRequestObservationConvention())
                 .messageConverters(converters -> {
                     converters.clear();
                     converters.add(new FormHttpMessageConverter());
