@@ -67,4 +67,5 @@ account can, the command reports "already bootstrapped" and exits successfully.
 - Bootstrap code ships in the facade image; the `bootstrap` profile and a
   separate Secret must keep it inactive and credential-free in the facade.
 - Changing bootstrap-managed settings after the first run requires the
-  break-glass procedure (temporary admin via `kc.sh bootstrap-admin`).
+  break-glass procedure (temporary admin via `kc.sh bootstrap-admin`), written
+  down in the [Recovery and Rotation Runbook](../recovery-runbook.md).

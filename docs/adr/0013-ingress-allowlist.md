@@ -93,8 +93,10 @@ the cluster.
 
 The Admin Console gets no door at all. After bootstrap no human account
 exists in `master` (I4), so there is nobody to sign in. Break-glass recovery is
-Keycloak's own `kc.sh bootstrap-admin` run inside the Keycloak pod
-(`kubectl exec`), which never leaves the cluster.
+Keycloak's own `kc.sh bootstrap-admin`, run in a one-off pod from the Keycloak
+image while Keycloak is stopped (as Keycloak's documentation requires), and
+`kcadm.sh` inside the Keycloak pod: it never leaves the cluster. The steps are
+in the [Recovery and Rotation Runbook](../recovery-runbook.md).
 
 ### 4. Verification
 
