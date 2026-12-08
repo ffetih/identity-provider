@@ -86,17 +86,25 @@ Don't skip step 6: without auto-sync, merged changes (section 3) never reach
 the cluster.
 
 Then sign in with `kcadm.sh` inside the Keycloak pod. Its config goes to
-`/tmp`, so nothing is left in the image's home directory:
+`/tmp`, so nothing is left in the image's home directory. `kcadm.sh` accepts
+`--config` only after the subcommand (`kcadm.sh get users --config …`), so a
+shell function appends it:
 
 ```bash
 kubectl -n $NS exec -it deploy/keycloak -- bash
 # inside the pod:
-alias kcadm='/opt/keycloak/bin/kcadm.sh --config /tmp/kcadm.config'
+kcadm() { /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
 kcadm config credentials --server http://localhost:8080 --realm master --user tmpadm   # prompts for the password
-kcadm get users -r master --fields username        # tmpadm and service-account-identity-provider-admin
+kcadm get users -r master --fields username        # only tmpadm
 ```
 
-Keep this shell open for sections 2 to 4.
+The facade's service account doesn't show up: Keycloak leaves service-account
+users out of user searches. So this list is exactly the humans in `master`,
+which I4 says must be empty outside a recovery.
+
+Keep this shell open for sections 2 to 4. If a pause gets long, `kcadm`
+answers "Session has expired": `master`'s session ends after 30 minutes without
+use. Run `kcadm config credentials …` again; the temporary admin is still there.
 
 ## 2. Reset the operator's password
 
