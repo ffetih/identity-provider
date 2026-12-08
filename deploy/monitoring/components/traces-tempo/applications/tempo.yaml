@@ -1,0 +1,41 @@
+# tempo 3.2.1 (Tempo 3.1.1) from the grafana-community Helm chart repository, where
+# Grafana moved the chart (the copy in grafana/helm-charts is deprecated); values live in this
+# repository (deploy/monitoring/components/traces-tempo/values/tempo.yaml). Bump the version deliberately.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  # Deleting this Application deletes what it installed.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.1
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/deploy/monitoring/components/traces-tempo/values/tempo.yaml
+    - repoURL: https://github.com/ffetih/identity-provider.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

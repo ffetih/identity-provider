@@ -3,6 +3,6 @@ kind: Kustomization
 
 # The observability profile this cluster runs (ADR-0018 §8). The "monitoring"
 # Argo CD Application syncs this folder; switching the profile is this one line.
-#   profiles/grafana   Prometheus + Grafana, Alloy + Loki
+#   profiles/grafana   Prometheus + Grafana, Alloy + Loki, Tempo
 resources:
   - profiles/grafana

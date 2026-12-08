@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Traces: Tempo stores them, and the Service "otlp" is where applications send
+# them (ADR-0019). Brings Tempo's Grafana datasource, linked to Loki.
+
+resources:
+  - applications/tempo.yaml
+  - otlp-service.yaml
+
+configMapGenerator:
+  - name: grafana-datasource-tempo
+    namespace: monitoring
+    files:
+      - datasources/tempo.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_datasource: "1"
