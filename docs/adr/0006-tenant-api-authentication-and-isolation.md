@@ -32,7 +32,7 @@ tenant that does not exist (`404` vs `403` vs `401`).
 Add a second ordered `SecurityFilterChain` (`@Order(2)`) matching
 `/v1/tenants/**`, sitting between the Operator chain (`@Order(1)`,
 `/v1/operator/**`) and the fallback deny-all chain (`@Order(3)`, denying
-everything except `/actuator/health`):
+everything except `/actuator/health`; see ADR-0017 for the management port):
 
 - Stateless (`SessionCreationPolicy.STATELESS`), CSRF disabled.
 - Reuses `ProblemDetailSecurityHandlers` so 401 and 403 responses are RFC 9457

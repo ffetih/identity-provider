@@ -3,6 +3,7 @@ package io.tech.siose.identityprovider.keycloak;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -39,6 +40,9 @@ class KeycloakAdminConfigurationIT {
 
     @Autowired
     private OAuth2AuthorizedClientService authorizedClientService;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @DynamicPropertySource
     static void keycloakProperties(DynamicPropertyRegistry registry) {
@@ -92,6 +96,23 @@ class KeycloakAdminConfigurationIT {
                         KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID))
                 .isInstanceOf(KeycloakAdminException.class)
                 .hasMessageContaining("HTTP 403");
+    }
+
+    @Test
+    @DisplayName("Admin API calls are timed per URI template, never per realm name (ADR-0017)")
+    void adminApiCallsAreTimedPerUriTemplate() {
+        assertThatThrownBy(() -> keycloakAdminApi.findClient(
+                        KeycloakBootstrap.PLATFORM_REALM, KeycloakBootstrap.OPERATOR_CLI_CLIENT_ID))
+                .isInstanceOf(KeycloakAdminException.class);
+
+        List<String> adminUris = meterRegistry.find("http.client.requests").timers().stream()
+                .map(timer -> timer.getId().getTag("uri"))
+                .filter(uri -> uri != null && uri.contains("/admin/realms"))
+                .toList();
+        assertThat(adminUris).isNotEmpty().anyMatch(uri -> uri.contains("{realm}"));
+        assertThat(adminUris)
+                .noneMatch(uri -> uri.contains("/" + KeycloakBootstrap.PLATFORM_REALM))
+                .noneMatch(uri -> uri.contains("tenant-runtime"));
     }
 
     private String cachedAccessToken() {

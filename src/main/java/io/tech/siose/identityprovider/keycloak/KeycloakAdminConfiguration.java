@@ -1,5 +1,6 @@
 package io.tech.siose.identityprovider.keycloak;
 
+import io.micrometer.observation.ObservationRegistry;
 import io.tech.siose.identityprovider.client.TenantClientStore;
 import io.tech.siose.identityprovider.role.TenantRoleStore;
 import io.tech.siose.identityprovider.shared.EngineHttpClients;
@@ -8,6 +9,7 @@ import io.tech.siose.identityprovider.user.TenantUserStore;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -38,13 +40,15 @@ class KeycloakAdminConfiguration {
     OAuth2AuthorizedClientManager keycloakAuthorizedClientManager(
             ClientRegistrationRepository clientRegistrationRepository,
             OAuth2AuthorizedClientService authorizedClientService,
-            KeycloakAdminProperties properties) {
+            KeycloakAdminProperties properties,
+            ObjectProvider<ObservationRegistry> observationRegistry) {
         // Keycloak's master realm defaults to a 60s access-token lifespan, which equals Spring's
         // default 60s clock skew and would prevent caching altogether. Refresh 10s before expiry.
         ClientCredentialsOAuth2AuthorizedClientProvider clientCredentialsProvider =
                 new ClientCredentialsOAuth2AuthorizedClientProvider();
         clientCredentialsProvider.setClockSkew(Duration.ofSeconds(10));
-        clientCredentialsProvider.setAccessTokenResponseClient(tokenResponseClient(properties));
+        clientCredentialsProvider.setAccessTokenResponseClient(
+                tokenResponseClient(properties, registry(observationRegistry)));
 
         AuthorizedClientServiceOAuth2AuthorizedClientManager manager =
                 new AuthorizedClientServiceOAuth2AuthorizedClientManager(
@@ -55,7 +59,9 @@ class KeycloakAdminConfiguration {
 
     @Bean
     KeycloakAdminApi keycloakAdminApi(
-            KeycloakAdminProperties properties, OAuth2AuthorizedClientManager keycloakAuthorizedClientManager) {
+            KeycloakAdminProperties properties,
+            OAuth2AuthorizedClientManager keycloakAuthorizedClientManager,
+            ObjectProvider<ObservationRegistry> observationRegistry) {
         OAuth2AuthorizeRequest authorizeRequest = OAuth2AuthorizeRequest.withClientRegistrationId(
                         CLIENT_REGISTRATION_ID)
                 .principal(PRINCIPAL_NAME)
@@ -66,8 +72,15 @@ class KeycloakAdminConfiguration {
                         .baseUrl(properties.baseUrl())
                         .requestFactory(
                                 EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
+                        // http.client.requests per URI template, e.g. /admin/realms/{realm}/users (ADR-0017)
+                        .observationRegistry(registry(observationRegistry))
                         .build(),
                 accessTokenSupplier(keycloakAuthorizedClientManager, authorizeRequest));
+    }
+
+    /** The application's registry, or a no-op one where metrics aren't set up. */
+    private static ObservationRegistry registry(ObjectProvider<ObservationRegistry> observationRegistry) {
+        return observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP);
     }
 
     /**
@@ -75,9 +88,10 @@ class KeycloakAdminConfiguration {
      * error handler are the ones Spring Security documents as its default setup.
      */
     private static RestClientClientCredentialsTokenResponseClient tokenResponseClient(
-            KeycloakAdminProperties properties) {
+            KeycloakAdminProperties properties, ObservationRegistry observationRegistry) {
         RestClient restClient = RestClient.builder()
                 .requestFactory(EngineHttpClients.requestFactory(properties.connectTimeout(), properties.readTimeout()))
+                .observationRegistry(observationRegistry)
                 .messageConverters(converters -> {
                     converters.clear();
                     converters.add(new FormHttpMessageConverter());

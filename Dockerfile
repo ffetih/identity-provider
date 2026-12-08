@@ -18,6 +18,7 @@ COPY --from=layers /workspace/extracted/spring-boot-loader/ ./
 COPY --from=layers /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=layers /workspace/extracted/application/ ./
 USER app
-EXPOSE 8080
+# 8080 application, 9000 management: health and metrics (ADR-0017)
+EXPOSE 8080 9000
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 ENTRYPOINT ["java", "-jar", "application.jar"]

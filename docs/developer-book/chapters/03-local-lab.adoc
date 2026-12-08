@@ -85,11 +85,12 @@ That's not a bug; that's the temporary-password policy doing its job.
 ----
 set -a && source .env && set +a
 java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
-curl -fsS http://localhost:8080/actuator/health
+curl -fsS http://localhost:9000/actuator/health
 ----
 
-Only `/actuator/health` is public on the facade. Everything else denies by
-default until a matching security chain authenticates you.
+Health lives on its own port, 9000, next to the Prometheus metrics
+(ADR-0017). On the API port 8080 everything denies by default until a
+matching security chain authenticates you.
 
 [sidebar]
 .There are no Dumb Questions

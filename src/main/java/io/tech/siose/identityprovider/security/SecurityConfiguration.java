@@ -83,6 +83,12 @@ class SecurityConfiguration implements WebMvcConfigurer {
                 .build();
     }
 
+    /**
+     * Everything else is denied. The actuator paths are open because they are served only on the
+     * management port (ADR-0017): unreachable through the Ingress, and opened by a NetworkPolicy to
+     * the kubelet's probes and the monitoring namespace only. On the application port they don't
+     * exist.
+     */
     @Bean
     @Order(3)
     SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandlers errorHandlers)
@@ -91,10 +97,11 @@ class SecurityConfiguration implements WebMvcConfigurer {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(errorHandlers.forbiddenEntryPoint())
                         .accessDeniedHandler(errorHandlers.bearerAccessDeniedHandler()))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**")
-                        .permitAll()
-                        .anyRequest()
-                        .denyAll())
+                .authorizeHttpRequests(
+                        auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus")
+                                .permitAll()
+                                .anyRequest()
+                                .denyAll())
                 .build();
     }
 

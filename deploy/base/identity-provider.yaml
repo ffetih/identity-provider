@@ -13,6 +13,10 @@ spec:
     - name: http
       port: 8080
       targetPort: 8080
+    # Health and metrics (ADR-0017). No Ingress route points here; Prometheus scrapes it.
+    - name: management
+      port: 9000
+      targetPort: 9000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -52,6 +56,8 @@ spec:
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 9000
+              name: management
           env:
             - name: IDENTITY_PROVIDER_ISSUER_BASE_URL
               valueFrom:

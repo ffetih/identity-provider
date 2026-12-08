@@ -66,6 +66,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Prometheus scrape format for /actuator/prometheus on the management port (ADR-0017). -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <!-- OpenAPI 3 spec generation (API-only, no Swagger UI). Off at runtime; snapshot-tested. -->
         <dependency>
             <groupId>org.springdoc</groupId>

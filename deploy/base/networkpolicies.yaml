@@ -46,7 +46,7 @@ spec:
 ---
 # Keycloak:
 #   8080  the facade (Admin API, JWKS), bootstrap, and Traefik (public allowlist)
-#   9000  management (health, metrics): only bootstrap's readiness wait
+#   9000  management (health, metrics): bootstrap's readiness wait and Prometheus
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -80,12 +80,21 @@ spec:
         - podSelector:
             matchLabels:
               app: identity-provider-bootstrap
+        # Prometheus in the monitoring namespace (ADR-0017).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
       ports:
         - protocol: TCP
           port: 9000
 ---
-# Facade: only Traefik (the public allowlist). Probes come from the node and
-# need no rule.
+# Facade:
+#   8080  only Traefik (the public allowlist)
+#   9000  management (health, metrics): only Prometheus (ADR-0017)
+# Probes come from the node and need no rule.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -108,3 +117,13 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9000

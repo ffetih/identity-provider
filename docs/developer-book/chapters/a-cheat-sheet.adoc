@@ -10,8 +10,8 @@
 | Facade
 | `http://localhost:8080`
 
-| Facade health
-| `GET /actuator/health`
+| Facade health and metrics
+| `http://localhost:9000/actuator/health`, `/actuator/prometheus`
 
 | Keycloak
 | `http://localhost:8180` (loopback)

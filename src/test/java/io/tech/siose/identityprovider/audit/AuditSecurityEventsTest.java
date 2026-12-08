@@ -79,10 +79,10 @@ class AuditSecurityEventsTest {
     @Test
     @DisplayName("A safe caller-supplied X-Correlation-Id is kept; an unsafe one is replaced")
     void callerCorrelationIdIsKeptOnlyWhenSafe() throws Exception {
-        mockMvc.perform(get("/actuator/health").header("X-Correlation-Id", "portal-42.abc_DEF"))
+        mockMvc.perform(get("/v1/other").header("X-Correlation-Id", "portal-42.abc_DEF"))
                 .andExpect(header().string("X-Correlation-Id", "portal-42.abc_DEF"));
 
-        MvcResult replaced = mockMvc.perform(get("/actuator/health").header("X-Correlation-Id", "bad id\r\nforged"))
+        MvcResult replaced = mockMvc.perform(get("/v1/other").header("X-Correlation-Id", "bad id\r\nforged"))
                 .andReturn();
         assertThat(replaced.getResponse().getHeader("X-Correlation-Id"))
                 .isNotEqualTo("bad id\r\nforged")
