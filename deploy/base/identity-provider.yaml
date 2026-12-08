@@ -84,6 +84,16 @@ spec:
                 configMapKeyRef:
                   name: identity-provider-config
                   key: LOGGING_STRUCTURED_FORMAT_CONSOLE
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
+            - name: OTEL_TRACES_SAMPLER_ARG
+              valueFrom:
+                configMapKeyRef:
+                  name: identity-provider-config
+                  key: OTEL_TRACES_SAMPLER_ARG
             - name: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
               valueFrom:
                 secretKeyRef:
