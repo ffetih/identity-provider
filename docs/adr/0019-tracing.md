@@ -28,8 +28,11 @@ name a backend, so switching profiles (Phase 6c) changes nothing in them.
 ### 2. Tempo, one process, receiving directly
 
 The `traces-tempo` component installs Tempo from its Helm chart (`tempo`
-1.24.4, Tempo 2.9.0) as one process with a 5 Gi local volume and 3 days of
-retention, plus its Grafana datasource. Tempo's own OTLP receivers take the
+3.2.1, Tempo 3.1.1) as one process with a 5 Gi local volume and 3 days of
+retention, plus its Grafana datasource. The chart comes from the
+`grafana-community` repository: Grafana moved it there, and the copy in
+`grafana/helm-charts` is deprecated. Tempo 3 needs no Kafka in this
+monolithic mode. Tempo's own OTLP receivers take the
 traces; Alloy is not in between.
 
 That keeps each component self-contained: the logs component's Alloy config

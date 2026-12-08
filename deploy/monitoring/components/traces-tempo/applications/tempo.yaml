@@ -1,4 +1,5 @@
-# tempo 1.24.4 from its upstream Helm chart repository; values live in this
+# tempo 3.2.1 (Tempo 3.1.1) from the grafana-community Helm chart repository, where
+# Grafana moved the chart (the copy in grafana/helm-charts is deprecated); values live in this
 # repository (deploy/monitoring/components/traces-tempo/values/tempo.yaml). Bump the version deliberately.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -13,9 +14,9 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://grafana.github.io/helm-charts
+    - repoURL: https://grafana-community.github.io/helm-charts
       chart: tempo
-      targetRevision: 1.24.4
+      targetRevision: 3.2.1
       helm:
         releaseName: tempo
         valueFiles:
