@@ -73,8 +73,10 @@ turns into a link.
   `RestClient`s use a convention that drops the query from `http.url`. Request
   and response bodies are never recorded.
 - **Sampling.** Spring Boot samples 10% by default; the local cluster sets
-  `OTEL_TRACES_SAMPLER_ARG=1.0` to keep every request. A production setting
-  would keep a fraction.
+  `MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0` to keep every request. (The
+  OpenTelemetry variable `OTEL_TRACES_SAMPLER_ARG=1.0` left it at 10%: most
+  requests had a trace id in their log line but no trace in Tempo.) A
+  production setting would keep a fraction.
 
 **Keycloak** (next step) uses its built-in OpenTelemetry support, so that a
 facade span continues inside Keycloak (W3C `traceparent`, which the facade's

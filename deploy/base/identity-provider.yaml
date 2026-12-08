@@ -89,11 +89,11 @@ spec:
                 configMapKeyRef:
                   name: identity-provider-config
                   key: OTEL_EXPORTER_OTLP_ENDPOINT
-            - name: OTEL_TRACES_SAMPLER_ARG
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
               valueFrom:
                 configMapKeyRef:
                   name: identity-provider-config
-                  key: OTEL_TRACES_SAMPLER_ARG
+                  key: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
             - name: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
               valueFrom:
                 secretKeyRef:
