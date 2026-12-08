@@ -124,7 +124,13 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
        "startTimeUnixNano":"'"$NOW"'","endTimeUnixNano":"'"$((NOW+50000000))"'"}]}]}]}'
    echo "$TRACE_ID"
    ```
-   `200` means Tempo took it.
+   `200` means Tempo took it. `000` with `Resolving timed out` means the CoreDNS add-on from
+   `deploy/k3d` is missing (`kubectl apply -k deploy/k3d`).
+
+   The facade sends its own spans to the same Service (`OTEL_EXPORTER_OTLP_ENDPOINT` in its
+   ConfigMap). In Grafana → Explore → Loki, a facade log line written during a request has a
+   `traceId` field and a **View trace** link. Without the monitoring stack the facade keeps
+   working; its exporter only logs the batches it couldn't send.
 
 6. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
    positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).

@@ -23,3 +23,7 @@ data:
   BOOTSTRAP_PLATFORM_FRONTEND_URL: http://localhost:8180
   # One JSON object per log line (ADR-0016). Unset in Compose and the IDE: human-readable there.
   LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  # Traces (ADR-0019 §1, §4): the facade sends OTLP to the monitoring profile's stable "otlp"
+  # Service, whatever the backend behind it. Every request is sampled on the local cluster.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otlp.monitoring.svc.cluster.local:4318
+  OTEL_TRACES_SAMPLER_ARG: "1.0"

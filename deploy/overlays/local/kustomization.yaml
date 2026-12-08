@@ -10,6 +10,6 @@ generators:
 
 images:
   - name: ghcr.io/ffetih/identity-provider
-    newTag: "sha-994c994"
+    newTag: "sha-ba57a2d"
   - name: ghcr.io/ffetih/identity-provider-keycloak
     newTag: "sha-23258e5"
