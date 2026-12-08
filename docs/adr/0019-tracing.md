@@ -72,6 +72,11 @@ turns into a link.
   username or a search term in the query (`users?username=…`), so the engine
   `RestClient`s use a convention that drops the query from `http.url`. Request
   and response bodies are never recorded.
+- **Requests only, not probes.** The management port (ADR-0017) has no
+  request observation, so each probe and Prometheus scrape used to start a
+  trace of its own made of `security filterchain` spans, several a second.
+  Spring Security's observations are now kept only inside a request
+  observation; on the management port they aren't created (no span, no timer).
 - **Sampling.** Spring Boot samples 10% by default; the local cluster sets
   `MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0` to keep every request. (The
   OpenTelemetry variable `OTEL_TRACES_SAMPLER_ARG=1.0` left it at 10%: most
