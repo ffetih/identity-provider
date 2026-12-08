@@ -41,7 +41,7 @@ prometheus:
     retention: 2d
     retentionSize: 2GB
     # Select every ServiceMonitor, PodMonitor, Probe and rule in the cluster, not only
-    # those carrying this Helm release's label: ours live in deploy/monitoring.
+    # those carrying this Helm release's label: ours live in deploy/monitoring/base.
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
@@ -63,19 +63,15 @@ alertmanager:
         memory: 128Mi
 
 grafana:
-  # The admin login comes from the SOPS-encrypted secret (deploy/monitoring/grafana-admin.enc.yaml),
+  # The admin login comes from the SOPS-encrypted secret (deploy/monitoring/base/grafana-admin.enc.yaml),
   # not from the chart's well-known default.
   admin:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
   defaultDashboardsTimezone: browser
-  additionalDataSources:
-    - name: Loki
-      type: loki
-      uid: loki
-      url: http://loki.monitoring.svc.cluster.local:3100
-      access: proxy
+  # Datasources other than Prometheus come with the component that installs
+  # their backend (a ConfigMap labelled grafana_datasource), not from here.
   resources:
     requests:
       cpu: 50m

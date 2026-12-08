@@ -29,7 +29,7 @@ that syncs `deploy/monitoring` (the "app of apps" pattern). That folder holds:
 
 Each child Application has two sources: the chart from its upstream Helm
 repository, pinned to a version, and this repository as `$values`, so the
-values sit in `deploy/monitoring/values/` and are reviewed like code. Charts are
+values sit next to each Application (`values/` in `base` or in a component, §8) and are reviewed like code. Charts are
 synced server-side, because the Prometheus Operator's CRDs are too large for
 client-side apply. Argo CD doesn't wait for a child Application to be healthy,
 so on a fresh cluster the ServiceMonitors fail until the CRD exists; the parent
@@ -107,6 +107,37 @@ Application:
 
 No notification channel is configured locally; Alertmanager collects the
 alerts and Prometheus and Grafana show them.
+
+### 8. Profiles: base, components, and one line to choose (Phase 6b)
+
+`deploy/monitoring` is split so that a backend can be swapped without touching
+the facade or the shared parts:
+
+```
+deploy/monitoring/
+  kustomization.yaml          # resources: [profiles/grafana]   <- the one line that picks the profile
+  base/                       # every profile: namespace, Grafana's secret, kube-prometheus-stack,
+                              #   ServiceMonitors, alerts, dashboard
+  components/
+    logs-alloy-loki/          # Alloy + Loki, and Loki's Grafana datasource
+  profiles/
+    grafana/                  # base + logs-alloy-loki (+ traces-tempo, Phase 6b)
+```
+
+A component is a Kustomize `Component`: it brings its child Applications,
+their values, and the Grafana datasource for its backend, as a ConfigMap that
+Grafana's datasource sidecar loads by its `grafana_datasource` label. So a
+profile without Loki leaves no "Loki" datasource behind, and kube-prometheus-stack's
+values no longer list other backends.
+
+The parent Application keeps syncing `deploy/monitoring`; switching profiles is
+a pull request that changes the line in `deploy/monitoring/kustomization.yaml`.
+Argo CD installs the new profile's Applications and prunes the old ones, whose
+finalizers delete what they installed. Data does not move between backends.
+
+The facade's contract stays the same in every profile: JSON logs on stdout,
+Prometheus metrics on the management port (ADR-0017), and, from Phase 6b,
+OTLP traces to one stable collector address that each profile provides.
 
 ## Alternatives considered
 

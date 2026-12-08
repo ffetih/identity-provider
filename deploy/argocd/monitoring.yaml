@@ -1,6 +1,7 @@
 # The monitoring stack as one Argo CD Application (app of apps, ADR-0018): it syncs
-# deploy/monitoring, which holds one child Application per Helm chart, Grafana's
-# encrypted admin secret, and the ServiceMonitors. Register once:
+# deploy/monitoring, whose kustomization picks an observability profile (base +
+# components): one child Application per Helm chart, Grafana's encrypted admin
+# secret, the ServiceMonitors, alerts and dashboard. Register once:
 #   kubectl apply -f deploy/argocd/monitoring.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application

@@ -1,5 +1,5 @@
 # alloy 1.16.0 from its upstream Helm chart repository; values live in this
-# repository (deploy/monitoring/values/alloy.yaml). Bump the version deliberately.
+# repository (deploy/monitoring/components/logs-alloy-loki/values/alloy.yaml). Bump the version deliberately.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -19,7 +19,7 @@ spec:
       helm:
         releaseName: alloy
         valueFiles:
-          - $values/deploy/monitoring/values/alloy.yaml
+          - $values/deploy/monitoring/components/logs-alloy-loki/values/alloy.yaml
     - repoURL: https://github.com/ffetih/identity-provider.git
       targetRevision: main
       ref: values

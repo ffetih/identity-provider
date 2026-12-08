@@ -1,9 +1,9 @@
-# loki 7.7.0 from its upstream Helm chart repository; values live in this
-# repository (deploy/monitoring/values/loki.yaml). Bump the version deliberately.
+# kube-prometheus-stack 94.5.0 from its upstream Helm chart repository; values live in this
+# repository (deploy/monitoring/base/values/kube-prometheus-stack.yaml). Bump the version deliberately.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: loki
+  name: kube-prometheus-stack
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "0"
@@ -13,13 +13,13 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://grafana.github.io/helm-charts
-      chart: loki
-      targetRevision: 7.7.0
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 94.5.0
       helm:
-        releaseName: loki
+        releaseName: kube-prometheus-stack
         valueFiles:
-          - $values/deploy/monitoring/values/loki.yaml
+          - $values/deploy/monitoring/base/values/kube-prometheus-stack.yaml
     - repoURL: https://github.com/ffetih/identity-provider.git
       targetRevision: main
       ref: values
@@ -31,6 +31,8 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
+      # The Prometheus Operator's CRDs are too large for client-side apply's
+      # last-applied annotation (the same reason deploy/argocd is applied server-side).
       - ServerSideApply=true
     retry:
       limit: 5
