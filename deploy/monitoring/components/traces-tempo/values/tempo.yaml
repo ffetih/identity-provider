@@ -11,9 +11,9 @@ tempo:
         path: /var/tempo/traces
       wal:
         path: /var/tempo/wal
-  # OTLP only, on all interfaces: since Tempo 2.7 a receiver without an
-  # endpoint listens on localhost, unreachable from other pods. The chart also
-  # enables Jaeger's receivers by default; null removes them.
+  # OTLP on all interfaces: since Tempo 2.7 a receiver without an endpoint
+  # listens on localhost, unreachable from other pods. The chart's own Jaeger
+  # receivers stay: its Service template expects them, and nothing sends to them.
   receivers:
     otlp:
       protocols:
@@ -21,7 +21,6 @@ tempo:
           endpoint: 0.0.0.0:4317
         http:
           endpoint: 0.0.0.0:4318
-    jaeger: null
   resources:
     requests:
       cpu: 50m
