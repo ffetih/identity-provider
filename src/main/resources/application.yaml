@@ -47,6 +47,15 @@ management:
       slo:
         "[http.server.requests]": &latency-buckets [50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s, 10s]
         "[http.client.requests]": *latency-buckets
+  # Traces (ADR-0019): spans are exported only when an OTLP endpoint is set, which the cluster
+  # does with OTEL_EXPORTER_OTLP_ENDPOINT. Compose, the IDE and tests export nothing. Log lines
+  # written while a request is handled still carry its trace and span ids (MDC traceId, spanId).
+  otlp:
+    metrics:
+      export:
+        # The OpenTelemetry starter also brings Micrometer's OTLP registry, which would push
+        # metrics every minute. Metrics stay pull-based on the management port (ADR-0017).
+        enabled: false
 
 springdoc:
   api-docs:

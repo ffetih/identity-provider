@@ -71,6 +71,12 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
+        <!-- Traces over OTLP (ADR-0019): the Micrometer Tracing bridge to OpenTelemetry and its OTLP
+             exporter. The observations that time requests (ADR-0017) become spans. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
         <!-- OpenAPI 3 spec generation (API-only, no Swagger UI). Off at runtime; snapshot-tested. -->
         <dependency>
             <groupId>org.springdoc</groupId>

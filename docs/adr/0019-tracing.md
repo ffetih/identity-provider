@@ -48,16 +48,37 @@ the applications.
 - **Log → trace:** Loki's datasource has a derived field that finds a trace id
   in a JSON log line and links it to the datasource with uid `tempo`.
 
-Both rely on the facade writing the trace id into its log lines (Phase 6b,
-next step).
+Both rely on the facade writing the trace id into its log lines (§4).
 
-### 4. What gets traced (next step)
+### 4. What gets traced
 
-The facade, with Spring Boot's OpenTelemetry starter, through the observations
-that already time its HTTP server requests and its Keycloak calls (ADR-0017);
-and Keycloak, through its built-in OpenTelemetry support, so that a facade
-span continues inside Keycloak (W3C `traceparent`). Every request is sampled
-locally; a production setting would sample a fraction.
+**The facade** uses Spring Boot's OpenTelemetry starter
+(`spring-boot-starter-opentelemetry`). The observations that already time its
+HTTP server requests and its Keycloak calls (ADR-0017) become spans, so no
+tracing code is added. Every log line written while a request is handled
+carries its `traceId` and `spanId` (MDC), which the Loki derived field (§3)
+turns into a link.
+
+- **Off unless configured.** Spans are exported only when an OTLP endpoint is
+  set. The cluster sets `OTEL_EXPORTER_OTLP_ENDPOINT` to the `otlp` Service
+  (§1); Compose, the IDE and the tests export nothing. Spring Boot maps the
+  standard variables to its own properties.
+- **Metrics stay pull-based.** The starter also brings Micrometer's OTLP
+  registry; it is switched off (`management.otlp.metrics.export.enabled:
+  false`). Prometheus keeps scraping the management port (ADR-0017).
+- **No personal data in spans** (ADR-0016 §4). Incoming requests: Spring puts
+  the request path in `http.url`, never the query string (where `search` goes),
+  and paths carry ids and role names only. Keycloak calls: some carry a
+  username or a search term in the query (`users?username=…`), so the engine
+  `RestClient`s use a convention that drops the query from `http.url`. Request
+  and response bodies are never recorded.
+- **Sampling.** Spring Boot samples 10% by default; the local cluster sets
+  `OTEL_TRACES_SAMPLER_ARG=1.0` to keep every request. A production setting
+  would keep a fraction.
+
+**Keycloak** (next step) uses its built-in OpenTelemetry support, so that a
+facade span continues inside Keycloak (W3C `traceparent`, which the facade's
+`RestClient` sends on every call).
 
 ## Alternatives considered
 
@@ -81,6 +102,6 @@ locally; a production setting would sample a fraction.
 **Bad / costs:**
 
 - About 150–500 MB more memory, and one more volume.
-- Traces contain URL paths and route templates. The facade's spans must not
-  carry personal data (ADR-0016 §4): no usernames or e-mails as span
-  attributes. Checked when the facade's tracing is added.
+- Traces contain URL paths and route templates. Keeping personal data out
+  depends on the query rule in §4: a new Keycloak call that puts personal data
+  in the path, not the query, would leak it into spans.
