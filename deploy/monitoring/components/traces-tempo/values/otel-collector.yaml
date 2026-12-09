@@ -1,5 +1,5 @@
 # One Collector between the applications and Tempo (ADR-0019 §2): the "otlp" Service selects it.
-# Step 1 forwards traces unchanged; the rule that masks query strings comes next.
+# It masks query-string values before spans reach Tempo (transform/mask-query below).
 mode: deployment
 fullnameOverride: otel-collector
 
@@ -33,6 +33,19 @@ config:
           endpoint: ${env:MY_POD_IP}:4317
         http:
           endpoint: ${env:MY_POD_IP}:4318
+  processors:
+    # Query strings can carry personal data (Keycloak records ?search=alice@... as url.query).
+    # Every value becomes ***, names stay: "search=***&max=***" still shows which call it was.
+    # Path and fragment are untouched. $$1 is the regex group, $$ escapes it from config expansion.
+    transform/mask-query:
+      error_mode: ignore
+      trace_statements:
+        - context: span
+          statements:
+            - replace_pattern(attributes["url.query"], "((?:^|&)[^&=]*)=[^&]*", "$$1=***")
+            - replace_pattern(attributes["url.full"], "([?&][^&=#]*)=[^&#]*", "$$1=***")
+            - replace_pattern(attributes["http.url"], "([?&][^&=#]*)=[^&#]*", "$$1=***")
+            - replace_pattern(attributes["http.target"], "([?&][^&=#]*)=[^&#]*", "$$1=***")
   exporters:
     debug: null
     # otlp_grpc is the current name of the OTLP gRPC exporter; the chart
@@ -47,7 +60,7 @@ config:
       metrics: null
       traces:
         receivers: [otlp]
-        processors: [memory_limiter, batch]
+        processors: [memory_limiter, transform/mask-query, batch]
         exporters: [otlp_grpc/tempo]
 
 resources:
