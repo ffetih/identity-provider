@@ -1,11 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 
-# Traces: Tempo stores them, and the Service "otlp" is where applications send
-# them (ADR-0019). Brings Tempo's Grafana datasource, linked to Loki.
+# Traces: applications send them to the Service "otlp", which selects an OpenTelemetry
+# Collector; the Collector forwards them to Tempo, which stores them (ADR-0019). Brings Tempo's
+# Grafana datasource, linked to Loki.
 
 resources:
   - applications/tempo.yaml
+  - applications/otel-collector.yaml
   - otlp-service.yaml
 
 configMapGenerator:

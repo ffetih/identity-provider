@@ -1,0 +1,58 @@
+# One Collector between the applications and Tempo (ADR-0019 §2): the "otlp" Service selects it.
+# Step 1 forwards traces unchanged; the rule that masks query strings comes next.
+mode: deployment
+fullnameOverride: otel-collector
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+command:
+  name: otelcol-contrib
+
+# OTLP in, nothing else: no Jaeger or Zipkin receivers, no ports for them.
+ports:
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+# Merged into the chart's default configuration: the defaults this Collector doesn't use are
+# removed with null (Jaeger, Zipkin and Prometheus receivers, the debug exporter, the logs and
+# metrics pipelines), so only OTLP in and Tempo out remain.
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    prometheus: null
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+        http:
+          endpoint: ${env:MY_POD_IP}:4318
+  exporters:
+    debug: null
+    # otlp_grpc is the current name of the OTLP gRPC exporter; the chart
+    # rewrites "otlp" to it anyway, so we write what actually runs.
+    otlp_grpc/tempo:
+      endpoint: tempo.monitoring.svc.cluster.local:4317
+      tls:
+        insecure: true
+  service:
+    pipelines:
+      logs: null
+      metrics: null
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [otlp_grpc/tempo]
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

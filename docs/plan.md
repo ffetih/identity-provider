@@ -179,6 +179,12 @@ Each invariant is checked by an automated test.
    - **Phase 6b — Traces:** OpenTelemetry traces from the facade and Keycloak into Grafana Tempo, carried by Alloy; log ↔ trace links in Grafana. `deploy/monitoring` moves to a base + components + profiles layout, with Tempo as its first component.
    - **Phase 6c — Swappable observability profiles:** a second profile next to the Grafana one (Alloy, Loki, Tempo): Fluent Bit and Jaeger, optionally with OpenSearch. Switching is one Git change to the `monitoring` Application's path. The facade stays untouched: its contract is JSON on stdout, Prometheus metrics on the management port, and OTLP traces.
    - Order: runbooks, 6b, 6c, then the documentation site (with screenshots of the dashboards, the stack and the recovery drill), then the v0.6.0 close-out.
+   - **Notes to fold into the docs** (collected during 6b; sorted out with the documentation site):
+     - Keycloak's own HTTP spans record the query string (`url.query`, e.g. `search=alice@acme.com`): an OpenTelemetry Collector behind the `otlp` Service masks query values (`search=***`, names kept). Values never help troubleshooting here (route, path, status, duration, size and error events do), so a full mask is enough.
+     - Keycloak's `tracing-sampler-type` is a build-time option: set at runtime it stopped `start --optimized` (crash loop), and Argo CD retried the failed sync until a fixed commit came.
+     - A "daily access" cheat sheet: port-forwards (Argo CD, Grafana, Prometheus, operator door), reading the Argo CD and Grafana admin passwords into the clipboard without printing them, test tokens, rollout and image checks, Tempo and Loki queries, managing background port-forwards.
+     - Runbook note: an Argo CD sync stuck on a failing deploy (retry/backoff, `operationState`, Terminate and Sync in the UI).
+     - Local test data: delete the test user `alice` in tenant `acme` (its temporary password became predictable through shell history expansion).
 
 ---
 
