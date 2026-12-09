@@ -92,10 +92,12 @@ request and its database calls.
   Keycloak image is built with it (`docker/keycloak/Dockerfile`). The endpoint
   is a runtime option: `KC_TRACING_ENDPOINT` points at the `otlp` Service on
   port 4317 (gRPC, Keycloak's default protocol).
-- **One sampling decision.** `KC_TRACING_SAMPLER_TYPE=parentbased_traceidratio`:
-  for a call from the facade, Keycloak follows the decision carried in
-  `traceparent`, so a trace is either complete or absent. Requests that start
-  in Keycloak (browser logins) are sampled with the ratio, 1.0 by default.
+- **Sampling.** Keycloak keeps its default sampler (`traceidratio`, ratio
+  1.0): every request, like the facade on the local cluster. The sampler
+  *type* is a build-time option: set at runtime, `start --optimized` refused
+  to start. Following the facade's decision (`parentbased_traceidratio`, so a
+  trace is complete or absent) means setting it in the image; needed once the
+  facade samples a fraction.
 
 ## Alternatives considered
 

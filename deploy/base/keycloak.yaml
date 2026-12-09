@@ -101,11 +101,6 @@ spec:
                 configMapKeyRef:
                   name: identity-provider-config
                   key: KC_TRACING_ENDPOINT
-            - name: KC_TRACING_SAMPLER_TYPE
-              valueFrom:
-                configMapKeyRef:
-                  name: identity-provider-config
-                  key: KC_TRACING_SAMPLER_TYPE
           startupProbe:
             httpGet:
               path: /health/started
