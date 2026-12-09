@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-08
+Updated: 2026-12-09 (Collector in front of Tempo, masking of query strings: §2, §5)
 
 ## Context
 
@@ -21,25 +22,31 @@ swapped without touching the applications. Traces must follow the same rule.
 Applications send OTLP to a Service named `otlp` in the `monitoring` namespace:
 `http://otlp.monitoring.svc.cluster.local:4318` (HTTP) or port `4317` (gRPC).
 Every observability profile provides that Service; in the Grafana profile it
-selects Tempo's pods. Applications are configured with the standard
-OpenTelemetry environment variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, …) and never
-name a backend, so switching profiles (Phase 6c) changes nothing in them.
+selects one OpenTelemetry Collector, which forwards to Tempo (§2).
+Applications are configured with the standard OpenTelemetry environment
+variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, …) and never name a backend, so
+switching profiles (Phase 6c) changes nothing in them.
 
-### 2. Tempo, one process, receiving directly
+### 2. Tempo, behind one OpenTelemetry Collector
 
 The `traces-tempo` component installs Tempo from its Helm chart (`tempo`
 3.2.1, Tempo 3.1.1) as one process with a 5 Gi local volume and 3 days of
 retention, plus its Grafana datasource. The chart comes from the
 `grafana-community` repository: Grafana moved it there, and the copy in
 `grafana/helm-charts` is deprecated. Tempo 3 needs no Kafka in this
-monolithic mode. Tempo's own OTLP receivers take the
-traces; Alloy is not in between.
+monolithic mode.
 
-That keeps each component self-contained: the logs component's Alloy config
-doesn't need to know whether a traces backend exists. The OpenTelemetry SDKs
-already batch and retry. A collector in front (for tail sampling, or to add
-attributes) can be put behind the same `otlp` Service later without touching
-the applications.
+Between the applications and Tempo sits one OpenTelemetry Collector (chart
+`opentelemetry-collector` 0.184.3, the `contrib` image 0.166.0, one
+Deployment). The `otlp` Service selects it; it takes OTLP over gRPC and HTTP
+and forwards to Tempo's OTLP gRPC port. Beyond batching, its only job is the
+masking rule in §5. Alloy is not in between: the logs component's Alloy config
+doesn't need to know whether a traces backend exists.
+
+The first version had Tempo receive directly and left a collector for later.
+Keycloak's spans changed that (§5): Keycloak records query strings, and spans
+from a program we don't build can only be cleaned after they are sent. The one
+place every span passes covers the facade, Keycloak and anything added later.
 
 ### 3. From a log line to its trace, and back
 
@@ -71,7 +78,8 @@ turns into a link.
   and paths carry ids and role names only. Keycloak calls: some carry a
   username or a search term in the query (`users?username=…`), so the engine
   `RestClient`s use a convention that drops the query from `http.url`. Request
-  and response bodies are never recorded.
+  and response bodies are never recorded. The rule stays although the
+  Collector masks query values too (§5): the facade doesn't rely on it.
 - **Requests only, not probes.** The management port (ADR-0017) has no
   request observation, so each probe and Prometheus scrape used to start a
   trace of its own made of `security filterchain` spans, several a second.
@@ -92,6 +100,10 @@ request and its database calls.
   Keycloak image is built with it (`docker/keycloak/Dockerfile`). The endpoint
   is a runtime option: `KC_TRACING_ENDPOINT` points at the `otlp` Service on
   port 4317 (gRPC, Keycloak's default protocol).
+- **Query strings.** Keycloak's HTTP server spans record `url.path` and
+  `url.query`, so a user search carried `search=alice@acme.com`. Keycloak has
+  no switch for it; the Collector masks the values (§5). Its database spans use
+  `?` placeholders, and span names are route templates.
 - **Sampling.** Keycloak keeps its default sampler (`traceidratio`, ratio
   1.0): every request, like the facade on the local cluster. The sampler
   *type* is a build-time option: set at runtime, `start --optimized` refused
@@ -99,15 +111,37 @@ request and its database calls.
   trace is complete or absent) means setting it in the image; needed once the
   facade samples a fraction.
 
+### 5. Query-string values are masked in the Collector
+
+A `transform` processor runs before batching and replaces every query value
+with `***`, keeping the names: `search=alice@acme.com&max=20` becomes
+`search=***&max=***`. It covers `url.query`, `url.full`, `http.url` and
+`http.target`; paths and fragments are untouched.
+
+- **A full mask, not a partial one.** Troubleshooting uses the route, path,
+  status, duration, size and error events. A query value, whole, partial,
+  hashed or reduced to its shape, adds nothing there and can still identify
+  someone. The names stay: they show which call it was.
+- **Checked by a query.** In Tempo, `{ span.url.query =~ ".*=[^*&].*" }` lists
+  any span with an unmasked value; empty is the expected result (deploy
+  README, Monitoring step 5).
+- **Not retroactive.** Spans stored before the rule keep their values until
+  Tempo's retention (3 days) removes them.
+
 ## Alternatives considered
 
 1. **Alloy as the collector for traces too.** One agent for all signals, but it
    ties the logs component's configuration to the presence of a traces
-   backend. Possible later behind the `otlp` Service.
+   backend. The Collector (§2) does this job for traces only.
 2. **Jaeger.** Its own UI and storage; it fits the second profile (Phase 6c),
    where the same `otlp` Service points at it.
 3. **Applications pointing at Tempo directly.** Simplest, but then a profile
    switch means a change in every application.
+4. **Masking in each application.** The facade drops its own query strings
+   (§4), but Keycloak has no such option; only a step after the senders covers
+   all of them.
+5. **Partial masking or hashing of values.** No troubleshooting value (§5),
+   and more rules to get wrong.
 
 ## Consequences
 
@@ -117,10 +151,15 @@ request and its database calls.
   Keycloak.
 - Logs, metrics and traces are linked in one Grafana.
 - The backend is a profile choice; applications only know `otlp`.
+- Query-string values are removed in one place, for every sender.
 
 **Bad / costs:**
 
-- About 150–500 MB more memory, and one more volume.
-- Traces contain URL paths and route templates. Keeping personal data out
-  depends on the query rule in §4: a new Keycloak call that puts personal data
-  in the path, not the query, would leak it into spans.
+- About 150–500 MB more memory, and one more volume; the Collector adds one
+  pod (64 Mi requested, 256 Mi limit).
+- Traces contain URL paths, route templates and exception messages. Query
+  values are masked (§5), but personal data in a path or an error message
+  would still reach Tempo.
+- Keycloak sends many spans outside requests (database and transaction work,
+  about 800 a minute on the local cluster). They fill Tempo and its searches;
+  a filter in the Collector can drop them later.
