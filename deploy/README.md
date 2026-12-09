@@ -86,10 +86,10 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    deploy/check-secrets-encrypted.sh
    ```
 
-2. Register the parent Application; it installs the three charts and the ServiceMonitors:
+2. Register the parent Application; it installs the charts and the ServiceMonitors:
    ```bash
    kubectl apply -f deploy/argocd/monitoring.yaml
-   kubectl -n argocd get applications            # monitoring, kube-prometheus-stack, loki, alloy
+   kubectl -n argocd get applications            # monitoring, kube-prometheus-stack, loki, alloy, tempo, otel-collector
    kubectl -n monitoring get pods
    ```
    On a fresh cluster the parent shows a failed sync for a minute or two: the ServiceMonitors wait
@@ -124,13 +124,29 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
        "startTimeUnixNano":"'"$NOW"'","endTimeUnixNano":"'"$((NOW+50000000))"'"}]}]}]}'
    echo "$TRACE_ID"
    ```
-   `200` means Tempo took it. `000` with `Resolving timed out` means the CoreDNS add-on from
-   `deploy/k3d` is missing (`kubectl apply -k deploy/k3d`).
+   `200` means the Collector took it (it forwards to Tempo). `000` with `Resolving timed out` means
+   the CoreDNS add-on from `deploy/k3d` is missing (`kubectl apply -k deploy/k3d`).
 
    The facade sends its own spans to the same Service (`OTEL_EXPORTER_OTLP_ENDPOINT` in its
    ConfigMap). In Grafana → Explore → Loki, a facade log line written during a request has a
    `traceId` field and a **View trace** link. Without the monitoring stack the facade keeps
    working; its exporter only logs the batches it couldn't send.
+
+   Query-string values are masked in the Collector (ADR-0019 §5). Check it in Explore → Tempo →
+   TraceQL; empty is the expected result:
+   ```
+   { span.url.query =~ ".*=[^*&].*" }
+   ```
+   The Collector's own counters are served on its pod IP, port 8888 (not on localhost, so
+   `port-forward` doesn't reach them). Accepted spans should equal sent spans:
+   ```bash
+   IP=$(kubectl -n monitoring get pod -l app.kubernetes.io/instance=otel-collector -o jsonpath='{.items[0].status.podIP}')
+   kubectl run otel-metrics --rm -i --restart=Never --image=curlimages/curl --command -- \
+     sh -c "curl -s http://$IP:8888/metrics" | grep -E '^otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed))_spans'
+   ```
+   When the `otlp` Service moves to another backend while the old one keeps running (as when the
+   Collector was put in front of Tempo), restart Keycloak and the facade: their open connections
+   keep going to the old target.
 
 6. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
    positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).
