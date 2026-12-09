@@ -83,9 +83,19 @@ turns into a link.
   requests had a trace id in their log line but no trace in Tempo.) A
   production setting would keep a fraction.
 
-**Keycloak** (next step) uses its built-in OpenTelemetry support, so that a
-facade span continues inside Keycloak (W3C `traceparent`, which the facade's
-`RestClient` sends on every call).
+**Keycloak** uses its built-in OpenTelemetry support, so that a facade span
+continues inside Keycloak: the facade's `RestClient` sends the W3C
+`traceparent` header on every call, and Keycloak adds spans for the incoming
+request and its database calls.
+
+- **Image and deployment.** `tracing-enabled` is a build-time option, so the
+  Keycloak image is built with it (`docker/keycloak/Dockerfile`). The endpoint
+  is a runtime option: `KC_TRACING_ENDPOINT` points at the `otlp` Service on
+  port 4317 (gRPC, Keycloak's default protocol).
+- **One sampling decision.** `KC_TRACING_SAMPLER_TYPE=parentbased_traceidratio`:
+  for a call from the facade, Keycloak follows the decision carried in
+  `traceparent`, so a trace is either complete or absent. Requests that start
+  in Keycloak (browser logins) are sampled with the ratio, 1.0 by default.
 
 ## Alternatives considered
 

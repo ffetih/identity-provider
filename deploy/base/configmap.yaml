@@ -29,3 +29,8 @@ data:
   # Every request is sampled on the local cluster (Spring Boot's default is 10%). Spring's own
   # property: OTEL_TRACES_SAMPLER_ARG=1.0 left the sampling at 10%.
   MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+  # Keycloak traces (ADR-0019 §4): tracing is switched on in the image (a build-time option);
+  # here, where spans go (gRPC on 4317, Keycloak's default protocol) and which are kept: the
+  # facade's decision travels in the W3C traceparent header, and Keycloak follows it.
+  KC_TRACING_ENDPOINT: http://otlp.monitoring.svc.cluster.local:4317
+  KC_TRACING_SAMPLER_TYPE: parentbased_traceidratio
