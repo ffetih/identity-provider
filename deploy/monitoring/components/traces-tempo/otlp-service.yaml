@@ -2,7 +2,8 @@
 #   http://otlp.monitoring.svc.cluster.local:4318   (OTLP over HTTP)
 #   otlp.monitoring.svc.cluster.local:4317          (OTLP over gRPC)
 # Every observability profile provides a Service with this name; in this
-# component it selects Tempo's pods. Applications never name the backend.
+# component it selects the OpenTelemetry Collector, which forwards to Tempo.
+# Applications never name the backend.
 apiVersion: v1
 kind: Service
 metadata:
@@ -10,8 +11,8 @@ metadata:
   namespace: monitoring
 spec:
   selector:
-    app.kubernetes.io/name: tempo
-    app.kubernetes.io/instance: tempo
+    app.kubernetes.io/name: opentelemetry-collector
+    app.kubernetes.io/instance: otel-collector
   ports:
     - name: otlp-grpc
       port: 4317
