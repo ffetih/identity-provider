@@ -19,36 +19,36 @@ ports:
   zipkin:
     enabled: false
 
-# Replaces the chart's default configuration instead of merging into it.
-alternateConfig:
-  extensions:
-    health_check:
-      endpoint: ${env:MY_POD_IP}:13133
+# Merged into the chart's default configuration: the defaults this Collector doesn't use are
+# removed with null (Jaeger, Zipkin and Prometheus receivers, the debug exporter, the logs and
+# metrics pipelines), so only OTLP in and Tempo out remain.
+config:
   receivers:
+    jaeger: null
+    zipkin: null
+    prometheus: null
     otlp:
       protocols:
         grpc:
           endpoint: ${env:MY_POD_IP}:4317
         http:
           endpoint: ${env:MY_POD_IP}:4318
-  processors:
-    memory_limiter:
-      check_interval: 5s
-      limit_percentage: 80
-      spike_limit_percentage: 25
-    batch: {}
   exporters:
-    otlp/tempo:
+    debug: null
+    # otlp_grpc is the current name of the OTLP gRPC exporter; the chart
+    # rewrites "otlp" to it anyway, so we write what actually runs.
+    otlp_grpc/tempo:
       endpoint: tempo.monitoring.svc.cluster.local:4317
       tls:
         insecure: true
   service:
-    extensions: [health_check]
     pipelines:
+      logs: null
+      metrics: null
       traces:
         receivers: [otlp]
         processors: [memory_limiter, batch]
-        exporters: [otlp/tempo]
+        exporters: [otlp_grpc/tempo]
 
 resources:
   requests:
