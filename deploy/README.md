@@ -221,8 +221,9 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
      `whenDeleted: Retain` in its values (the chart's default deletes it, ADR-0020 §5); switching
      back reattaches them. Check `kubectl -n monitoring get pvc` after a switch. Delete a PVC only
      to drop that backend's data.
-   - **Grafana keeps the removed datasource** until its pod restarts; then restart the
-     port-forward:
+   - **Data sources follow the profile.** The components' data source files say `prune: true`,
+     so Grafana deletes Loki's and Tempo's when they leave. A data source provisioned without it
+     (Jaeger's, before #144) stays until Grafana restarts; then restart the port-forward:
      ```bash
      kubectl -n monitoring delete pod -l app.kubernetes.io/name=grafana
      ```
