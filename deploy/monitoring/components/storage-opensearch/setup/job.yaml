@@ -1,0 +1,48 @@
+# Applies the ISM policies and the index template (setup.sh) after every sync of the parent
+# Application. A PostSync hook, recreated each time (BeforeHookCreation), so a change to the
+# files in Git reaches OpenSearch without deleting a Job by hand. The script waits for OpenSearch.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: opensearch-setup
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: setup
+          image: curlimages/curl:8.24.0
+          command: ["sh", "/setup/setup.sh"]
+          env:
+            - name: OS_USER
+              valueFrom:
+                secretKeyRef: { name: opensearch-admin, key: username }
+            - name: OS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: opensearch-admin, key: password }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - name: setup
+              mountPath: /setup
+      volumes:
+        - name: setup
+          configMap:
+            name: opensearch-setup

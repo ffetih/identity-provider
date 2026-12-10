@@ -188,6 +188,21 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    Logs: Dashboards → Discover, an index pattern `identity-provider-*`; audit lines with
    `json.audit:true`. Traces: Jaeger's UI, service `identity-provider` or `keycloak`, or a trace id.
 
+   Retention and replicas (ADR-0020 §6) are applied by the `opensearch-setup` Job after every sync.
+   Check them through the API (the port-forward on its own line):
+   ```bash
+   kubectl -n monitoring port-forward svc/opensearch-cluster-master 9200:9200 >/dev/null 2>&1 &
+   ```
+   ```bash
+   kubectl -n monitoring logs job/opensearch-setup               # what the last run applied
+   OS_PW=$(kubectl -n monitoring get secret opensearch-admin -o jsonpath='{.data.password}' | base64 -d)
+   os() { curl -sk -u "admin:$OS_PW" "https://localhost:9200/$1"; }
+   os '_cat/indices?v&s=index&h=health,index,rep,docs.count,store.size'   # all green
+   os '_plugins/_ism/explain/identity-provider-*,jaeger-*?pretty' | grep -E '"index"|policy_id"'
+   ```
+   An index that no policy matches stays until it is deleted by hand, e.g. Jaeger's indices from
+   before #143: `curl -sk -u "admin:$OS_PW" -X DELETE 'https://localhost:9200/jaeger-jaeger-*'`.
+
 8. Switch profiles (and back). Change the one line, check which Applications it brings, and
    merge it as a pull request; Argo CD installs the new profile and prunes the old one:
    ```bash
