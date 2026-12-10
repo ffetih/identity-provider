@@ -1,0 +1,26 @@
+# One OpenSearch node for the local cluster: logs from Fluent Bit and traces from Jaeger
+# (Phase 6c). The chart's opensearch.yml is kept as it is, so the image installs its security
+# demo configuration: TLS with demo certificates, and an admin whose password is set from
+# OPENSEARCH_INITIAL_ADMIN_PASSWORD at the first start.
+
+# discovery.type single-node, one replica, no cluster bootstrap checks.
+singleNode: true
+
+opensearchJavaOpts: "-Xms1g -Xmx1g"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 1536Mi
+  limits:
+    memory: 2Gi
+
+persistence:
+  size: 5Gi
+
+extraEnvs:
+  - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin
+        key: password

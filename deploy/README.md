@@ -151,6 +151,22 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
 6. Re-run `deploy/verify-networkpolicies.sh`: with the `monitoring` namespace present it adds the
    positive controls (Prometheus reaches both management ports; an unlabelled pod there does not).
 
+7. OpenSearch (Phase 6c, `components/storage-opensearch`). Create its admin secret once, like
+   Grafana's; the password needs upper and lower case, a digit and a special character:
+   ```bash
+   C=deploy/monitoring/components/storage-opensearch
+   cp $C/opensearch-admin.example.yaml /tmp/opensearch-admin.yaml
+   PW="$(openssl rand -hex 12)Aa1-"; sed -i "s/change-me/$PW/" /tmp/opensearch-admin.yaml; unset PW
+   sops encrypt --filename-override $C/opensearch-admin.enc.yaml /tmp/opensearch-admin.yaml > $C/opensearch-admin.enc.yaml
+   shred -u /tmp/opensearch-admin.yaml
+   deploy/check-secrets-encrypted.sh
+   ```
+   Dashboards (user `admin`, password into the clipboard):
+   ```bash
+   kubectl -n monitoring get secret opensearch-admin -o jsonpath='{.data.password}' | base64 -d | clip.exe
+   kubectl -n monitoring port-forward svc/opensearch-dashboards 5601:5601 >/dev/null 2>&1 &   # http://localhost:5601
+   ```
+
 ## Encrypting or editing secrets
 
 Plaintext secret values never live under a `*.enc.yaml` name, not even for a minute: one early `git add`

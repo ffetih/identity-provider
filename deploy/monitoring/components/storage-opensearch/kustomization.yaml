@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# OpenSearch (one node) and OpenSearch Dashboards: the store for logs and traces in the
+# OpenSearch profile (Phase 6c). The security plugin stays on (TLS with the image's demo
+# certificates, users and passwords); the admin password comes from opensearch-admin.enc.yaml,
+# decrypted by KSOPS. Sync waves: -1 the secret, 0 the two Applications.
+
+resources:
+  - applications/opensearch.yaml
+  - applications/opensearch-dashboards.yaml
+
+generators:
+  - ksops-generator.yaml

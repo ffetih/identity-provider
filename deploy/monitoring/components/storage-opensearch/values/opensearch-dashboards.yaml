@@ -1,0 +1,18 @@
+# OpenSearch Dashboards for the local cluster (operator door: port-forward to 5601). It signs in
+# to OpenSearch as the admin from the opensearch-admin secret (the chart sets OPENSEARCH_USERNAME
+# and OPENSEARCH_PASSWORD from its "username" and "password" keys) instead of the demo
+# configuration's kibanaserver user, whose password is public.
+
+opensearchHosts: "https://opensearch-cluster-master:9200"
+
+opensearchAccount:
+  secret: opensearch-admin
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    # The chart limits CPU to 100m, which makes the first start (bundle optimisation) crawl.
+    cpu: null
+    memory: 768Mi

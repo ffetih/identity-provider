@@ -1,0 +1,40 @@
+# opensearch 3.11.0 (OpenSearch 3.10.1) from the OpenSearch Helm chart repository; values live in this repository
+# (deploy/monitoring/components/storage-opensearch/values/opensearch.yaml). Bump the version deliberately.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opensearch
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  # Deleting this Application deletes what it installed.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://opensearch-project.github.io/helm-charts
+      chart: opensearch
+      targetRevision: 3.11.0
+      helm:
+        releaseName: opensearch
+        valueFiles:
+          - $values/deploy/monitoring/components/storage-opensearch/values/opensearch.yaml
+    - repoURL: https://github.com/ffetih/identity-provider.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
