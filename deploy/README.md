@@ -217,8 +217,10 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    kubectl -n monitoring get pods
    kubectl -n monitoring get pvc                 # the old profile's volumes stay
    ```
-   - **Data stays.** Loki's, Tempo's and OpenSearch's volumes are kept; switching back reattaches
-     them. Delete a PVC only to drop that backend's data.
+   - **Data stays if the chart keeps the volume.** Tempo's PVC is kept, and Loki's with
+     `whenDeleted: Retain` in its values (the chart's default deletes it, ADR-0020 §5); switching
+     back reattaches them. Check `kubectl -n monitoring get pvc` after a switch. Delete a PVC only
+     to drop that backend's data.
    - **Grafana keeps the removed datasource** until its pod restarts; then restart the
      port-forward:
      ```bash

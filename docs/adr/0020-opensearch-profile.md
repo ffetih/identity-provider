@@ -2,7 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-10
-Updated: 2026-12-11 (retention and replicas, §6)
+Updated: 2026-12-11 (retention and replicas, §6; Loki's volume, §5)
 
 ## Context
 
@@ -78,9 +78,12 @@ is a public preview; this is reconsidered when it is stable (#142).
 Switching is a pull request that changes the profile line. Argo CD installs
 the new profile's Applications and prunes the old ones (ADR-0018 §8).
 
-- **Data stays where it was written.** Loki's and Tempo's volumes belong to
-  StatefulSets; Helm does not delete their PVCs, so switching back reattaches
-  them. OpenSearch's volume is kept the same way.
+- **Data stays where it was written, if the chart keeps the volume.** Each
+  backend is a StatefulSet; whether its PVC outlives it is the chart's choice.
+  Tempo's did (its PVC is from before #141). Loki's chart deletes it by default
+  (`whenDeleted: Delete`): the first switch (#141) lost Loki's logs, found in
+  drill D1 (#152), and its values now say `whenDeleted: Retain`. OpenSearch's
+  is checked in D1.
 - **Grafana keeps a removed datasource** until its pod restarts: the sidecar
   adds datasources but doesn't remove them from a running Grafana.
 

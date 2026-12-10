@@ -30,6 +30,10 @@ singleBinary:
   persistence:
     enabled: true
     size: 5Gi
+    # Keep the volume when the StatefulSet is deleted, as Tempo's and OpenSearch's are: a profile
+    # switch (ADR-0018 §8) deletes the StatefulSet, and the chart's default (Delete) deleted the
+    # logs with it (found in drill D1, #152). Switching back reattaches the kept volume.
+    whenDeleted: Retain
   resources:
     requests:
       cpu: 100m
