@@ -2,7 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-10
-Updated: 2026-12-11 (retention and replicas, §6; Loki's volume, §5)
+Updated: 2026-12-11 (retention and replicas, §6; Loki's volume and pruned data sources, §5)
 
 ## Context
 
@@ -84,8 +84,10 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
   (`whenDeleted: Delete`): the first switch (#141) lost Loki's logs, found in
   drill D1 (#152), and its values now say `whenDeleted: Retain`. OpenSearch's
   is checked in D1.
-- **Grafana keeps a removed datasource** until its pod restarts: the sidecar
-  adds datasources but doesn't remove them from a running Grafana.
+- **Data sources leave with their component.** Each component's data source
+  file says `prune: true`, so Grafana deletes its data sources when a switch
+  removes the file. Without it Grafana kept them until its pod restarted
+  (seen after #141 and #144, and in drill D1, #152).
 
 ### 6. Retention and replicas, from Git
 
