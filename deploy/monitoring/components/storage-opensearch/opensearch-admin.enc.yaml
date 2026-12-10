@@ -14,6 +14,7 @@ type: Opaque
 stringData:
     username: ENC[AES256_GCM,data:byzglWg=,iv:BMBjXoF/nU5V7R7iHPTPlzS6llweqFrGUqc2Ge8aq04=,tag:5ZyqzPt0Ae/ntMNp/hctNw==,type:str]
     password: ENC[AES256_GCM,data:Qqc5OmoJDYJh1m2Hho73F8InFyrTQWxm+dUjIQ==,iv:QEU/Fw+2tEj7Y2iBPllp1+h5av0Enyy2i8JOlmX0je0=,tag:0XusHB3dPILCcb7w40Yh5w==,type:str]
+    cookie: ENC[AES256_GCM,data:KvxBw7UGZAg5WOYpEXnzHf9JJETo70qBq9/QvrWmq2IC15SIiEHTWZTYRZslYpZrlRk7Kt66SbiRH+H0Lu1hyw==,iv:MuGSTIJtPpA4DnESXnJ9kEYuF4f46ddth1fiY8BsurY=,tag:pE6ETJvmVmv0U/hUK2HG1Q==,type:str]
 sops:
     kms: []
     gcp_kms: []
@@ -29,8 +30,8 @@ sops:
             Rm9jN0MzaDhYK3gvaFdGZkxoY05zU0EK4m2goQxRtV5o8SXq/4CqKvYYUJ69sZ5E
             4pG+M2wVgdnVbVPEsadmDYKPQYIa+mZLpHQcSqEWHvC68jGP+UUg1A==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-12-10T18:31:32Z"
-    mac: ENC[AES256_GCM,data:bl/qXcYqj6XHrcH3XpWAIyD4YaHi6x5lRd1V/XHt4Wd9jBMGOald7vZB21DqrlvaS9F8Ta9jP2P2zICkfwNHqbkdchDjanD1FtG+oTH4JIUMtNrFG9Pe9ceiTBTDWmSlh0M0gyofS8aM/flX1ooND8eCylysU7GT/mhDeQJtI2E=,iv:hz2+vnIbyqeE/9iG/eEbrJfhtJt+7TXQPJ1jEruie9g=,tag:G5hHFaavZ15SDvhMfWweDQ==,type:str]
+    lastmodified: "2026-12-10T18:58:23Z"
+    mac: ENC[AES256_GCM,data:p2dkxqiS2l+qtkJyDgW7wzXy9K+ugDF6DzkfmoEjQ/UT3FPwme1G6uaLD/vWaJDW5ke/dbrFdy3aRMYTpxTP2iIfwzV6mSGlFLn9IK/m/86FRwYH9ICvTA+HtycyBSX/ZB3B8XcHBRnPlmM+kgk5lML9iHYt5FXuczVa4Qg7oOo=,iv:acrD9IDbkazhLdHTYQgDgRA/eslUokaw4ClIId0qq7w=,tag:eLVxNCXNN88W/yBZwuSYYw==,type:str]
     pgp: []
     encrypted_regex: ^(data|stringData)$
     version: 3.9.4

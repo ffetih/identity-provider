@@ -1,7 +1,7 @@
 # OpenSearch Dashboards for the local cluster (operator door: port-forward to 5601). It signs in
-# to OpenSearch as the admin from the opensearch-admin secret (the chart sets OPENSEARCH_USERNAME
-# and OPENSEARCH_PASSWORD from its "username" and "password" keys) instead of the demo
-# configuration's kibanaserver user, whose password is public.
+# to OpenSearch as the admin from the opensearch-admin secret (the chart sets OPENSEARCH_USERNAME,
+# OPENSEARCH_PASSWORD and COOKIE_PASS from its "username", "password" and "cookie" keys) instead
+# of the demo configuration's kibanaserver user, whose password is public.
 
 opensearchHosts: "https://opensearch-cluster-master:9200"
 
