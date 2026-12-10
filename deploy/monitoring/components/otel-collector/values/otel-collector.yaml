@@ -1,5 +1,7 @@
-# One Collector between the applications and Tempo (ADR-0019 §2): the "otlp" Service selects it.
-# It masks query-string values before spans reach Tempo (transform/mask-query below).
+# One Collector between the applications and the traces backend (ADR-0019 §2), in every profile:
+# the "otlp" Service selects it, and it sends to the Service "traces-backend", which each traces
+# component points at its own backend (Tempo, Jaeger). It masks query-string values before spans
+# leave it (transform/mask-query below), so the rule doesn't depend on the profile.
 mode: deployment
 fullnameOverride: otel-collector
 
@@ -21,7 +23,7 @@ ports:
 
 # Merged into the chart's default configuration: the defaults this Collector doesn't use are
 # removed with null (Jaeger, Zipkin and Prometheus receivers, the debug exporter, the logs and
-# metrics pipelines), so only OTLP in and Tempo out remain.
+# metrics pipelines), so only OTLP in and the backend out remain.
 config:
   receivers:
     jaeger: null
@@ -50,8 +52,8 @@ config:
     debug: null
     # otlp_grpc is the current name of the OTLP gRPC exporter; the chart
     # rewrites "otlp" to it anyway, so we write what actually runs.
-    otlp_grpc/tempo:
-      endpoint: tempo.monitoring.svc.cluster.local:4317
+    otlp_grpc/backend:
+      endpoint: traces-backend.monitoring.svc.cluster.local:4317
       tls:
         insecure: true
   service:
@@ -61,7 +63,7 @@ config:
       traces:
         receivers: [otlp]
         processors: [memory_limiter, transform/mask-query, batch]
-        exporters: [otlp_grpc/tempo]
+        exporters: [otlp_grpc/backend]
 
 resources:
   requests:

@@ -120,9 +120,10 @@ deploy/monitoring/
                               #   ServiceMonitors, alerts, dashboard
   components/
     logs-alloy-loki/          # Alloy + Loki, and Loki's Grafana datasource
-    traces-tempo/             # Tempo, the "otlp" Service, Tempo's datasource (ADR-0019)
+    otel-collector/           # the OpenTelemetry Collector and the "otlp" Service, in every profile (ADR-0019)
+    traces-tempo/             # Tempo, the "traces-backend" Service, Tempo's datasource (ADR-0019)
   profiles/
-    grafana/                  # base + logs-alloy-loki + traces-tempo
+    grafana/                  # base + logs-alloy-loki + otel-collector + traces-tempo
 ```
 
 A component is a Kustomize `Component`: it brings its child Applications,

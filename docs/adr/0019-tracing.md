@@ -39,8 +39,10 @@ monolithic mode.
 Between the applications and Tempo sits one OpenTelemetry Collector (chart
 `opentelemetry-collector` 0.184.3, the `contrib` image 0.166.0, one
 Deployment). The `otlp` Service selects it; it takes OTLP over gRPC and HTTP
-and forwards to Tempo's OTLP gRPC port. Beyond batching, its only job is the
-masking rule in §5. Alloy is not in between: the logs component's Alloy config
+and forwards to the Service `traces-backend`, which the traces component points
+at Tempo's OTLP gRPC port. Beyond batching, its only job is the masking rule in
+§5. The Collector and `otlp` are their own component (`otel-collector`), part
+of every profile, so switching the backend (Phase 6c) keeps the masking. Alloy is not in between: the logs component's Alloy config
 doesn't need to know whether a traces backend exists.
 
 The first version had Tempo receive directly and left a collector for later.
