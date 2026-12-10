@@ -1,0 +1,83 @@
+# Fluent Bit as a DaemonSet: on each node it tails the container log files of the
+# identity-provider namespace (the same scope as Alloy, ADR-0018 §5), adds the pod's
+# Kubernetes metadata and writes the lines to OpenSearch, one index per day
+# (identity-provider-YYYY.MM.DD).
+#
+# - JSON lines (the facade's ECS logs, ADR-0016) are parsed and kept under "json", so their
+#   fields (json.audit, json.tenantId, json.log_level, …) never collide with Fluent Bit's own
+#   (@timestamp, kubernetes.*). Plain lines (Keycloak, Postgres) keep their text in "log".
+# - Replace_Dots: keys with dots ("log.level", the label "app.kubernetes.io/name") become
+#   underscores, otherwise OpenSearch sees "app" both as a value and as an object and refuses
+#   the document.
+# - TLS to OpenSearch's demo certificate without verification (local cluster only); the
+#   user and password come from the opensearch-admin secret.
+
+kind: DaemonSet
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+env:
+  - name: OPENSEARCH_USER
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin
+        key: username
+  - name: OPENSEARCH_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: opensearch-admin
+        key: password
+
+# k3s nodes run containerd and no systemd journal: only /var/log is needed (the chart's
+# defaults also mount Docker's container directory and /etc/machine-id).
+daemonSetVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+daemonSetVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+
+config:
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*_identity-provider_*.log
+        multiline.parser cri, docker
+        Tag kube.*
+        DB /var/log/fluent-bit-identity-provider.db
+        Mem_Buf_Limit 5MB
+        Skip_Long_Lines On
+
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Merge_Log_Key json
+        Keep_Log Off
+        Annotations Off
+        K8S-Logging.Parser On
+        K8S-Logging.Exclude On
+
+  outputs: |
+    [OUTPUT]
+        Name opensearch
+        Match kube.*
+        Host opensearch-cluster-master.monitoring.svc.cluster.local
+        Port 9200
+        tls On
+        tls.verify Off
+        HTTP_User ${OPENSEARCH_USER}
+        HTTP_Passwd ${OPENSEARCH_PASSWORD}
+        Logstash_Format On
+        Logstash_Prefix identity-provider
+        Replace_Dots On
+        Suppress_Type_Name On
+        Trace_Error On
+        Retry_Limit False
