@@ -1,0 +1,16 @@
+# OpenSearch's admin login (Phase 6c). Never commit this file with real values: copy it outside
+# the repository, set the password, and encrypt it into
+# deploy/monitoring/components/storage-opensearch/opensearch-admin.enc.yaml (see deploy/README.md).
+# OpenSearch sets the demo admin's password from it at the first start (OPENSEARCH_INITIAL_ADMIN_PASSWORD:
+# 8+ characters with upper and lower case, a digit and a special character); Dashboards signs in with it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: opensearch-admin
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+  username: admin
+  password: change-me
