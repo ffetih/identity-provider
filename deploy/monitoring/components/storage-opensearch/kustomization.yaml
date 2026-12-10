@@ -5,10 +5,24 @@ kind: Component
 # OpenSearch profile (Phase 6c). The security plugin stays on (TLS with the image's demo
 # certificates, users and passwords); the admin password comes from opensearch-admin.enc.yaml,
 # decrypted by KSOPS. Sync waves: -1 the secret, 0 the two Applications.
+#
+# Retention and replicas (setup/): ISM policies delete log indices after 7 days and trace indices
+# after 3 days (as Loki and Tempo in the Grafana profile); an index template gives Fluent Bit's
+# daily indices no replica (one node). The opensearch-setup Job applies them after each sync.
 
 resources:
   - applications/opensearch.yaml
   - applications/opensearch-dashboards.yaml
+  - setup/job.yaml
+
+configMapGenerator:
+  - name: opensearch-setup
+    namespace: monitoring
+    files:
+      - setup/setup.sh
+      - setup/policy-logs-7d.json
+      - setup/policy-traces-3d.json
+      - setup/template-identity-provider.json
 
 generators:
   - ksops-generator.yaml

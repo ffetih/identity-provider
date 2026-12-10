@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-10
+Updated: 2026-12-11 (retention and replicas, §6)
 
 ## Context
 
@@ -83,6 +84,23 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
 - **Grafana keeps a removed datasource** until its pod restarts: the sidecar
   adds datasources but doesn't remove them from a running Grafana.
 
+### 6. Retention and replicas, from Git
+
+- **Retention like the Grafana profile.** Two ISM policies delete daily
+  indices by age: `logs-7d` (`identity-provider-*`, `security-auditlog-*`)
+  and `traces-3d` (`jaeger-span-*`, `jaeger-service-*`), as Loki and Tempo
+  keep them. A policy's `ism_template` attaches it to indices created later.
+- **No replica for Fluent Bit's indices.** An index template sets
+  `number_of_replicas: 0` for `identity-provider-*`; Jaeger sets it for its own.
+- **Applied by a Job.** The files are in `components/storage-opensearch/setup/`;
+  the `opensearch-setup` Job (an Argo CD PostSync hook) applies them after every
+  sync, waits for OpenSearch first, and also attaches the policies to existing
+  indices and moves them to a policy's latest version. Every call is
+  idempotent, so Git stays the source.
+- **Data is deleted by hand, once.** Indices no policy matches, like the
+  `jaeger-jaeger-*` ones from before #143, are deleted with one documented
+  call, not by the Job.
+
 ## Alternatives considered
 
 1. **Zipkin instead of Jaeger.** Grafana's Zipkin plugin uses Zipkin's
@@ -106,6 +124,10 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
    Collector would need one exporter per backend (it would have to know the
    profile, against ADR-0019 §2), and it would cost about 0.5 GiB more. Switching
    back to the Grafana profile gives those links, with its old data (§5).
+7. **Jaeger's index cleaner** (a CronJob in its chart). It covers Jaeger's
+   indices only; ISM covers every index in one place, inside OpenSearch.
+8. **The OpenSearch Kubernetes operator**, which has resources for ISM
+   policies and templates. A second way to run OpenSearch, for two files.
 
 ## Consequences
 
@@ -123,7 +145,7 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
   about 512 MiB for Loki, Alloy and Tempo).
 - No log ↔ trace links: logs are in Dashboards, traces in Jaeger, Grafana has
   neither. A trace id is copied by hand from `json.traceId` to Jaeger's search.
-- No retention yet: OpenSearch keeps every daily index until an Index State
-  Management policy deletes them. Fluent Bit's indices are created with one
-  replica, which a single node can't place (yellow health).
+- Retention is by index age, a day at a time, and ISM checks every few
+  minutes: an index lives a little longer than its policy says (§6).
+- One more Job on every sync of the monitoring Application (§6).
 - The demo certificate is skipped, not verified (§2).
