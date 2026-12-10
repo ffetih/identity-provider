@@ -1,0 +1,15 @@
+# Where the OpenTelemetry Collector (components/otel-collector) sends traces in this profile:
+# Tempo's OTLP gRPC port. Every traces component provides a Service with this name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traces-backend
+  namespace: monitoring
+spec:
+  selector:
+    app.kubernetes.io/name: tempo
+    app.kubernetes.io/instance: tempo
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317

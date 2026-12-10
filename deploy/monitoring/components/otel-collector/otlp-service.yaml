@@ -1,9 +1,9 @@
 # The one address applications send traces to (ADR-0019 §1):
 #   http://otlp.monitoring.svc.cluster.local:4318   (OTLP over HTTP)
 #   otlp.monitoring.svc.cluster.local:4317          (OTLP over gRPC)
-# Every observability profile provides a Service with this name; in this
-# component it selects the OpenTelemetry Collector, which forwards to Tempo.
-# Applications never name the backend.
+# It selects the OpenTelemetry Collector, which every profile includes; the
+# Collector forwards to the profile's backend through the Service
+# "traces-backend". Applications never name the backend.
 apiVersion: v1
 kind: Service
 metadata:

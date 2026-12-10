@@ -2,10 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # The Grafana profile: Prometheus and Grafana (base), logs with Alloy and Loki,
-# traces with Tempo.
+# the OpenTelemetry Collector (every profile), traces in Tempo.
 resources:
   - ../../base
 
 components:
   - ../../components/logs-alloy-loki
+  - ../../components/otel-collector
   - ../../components/traces-tempo

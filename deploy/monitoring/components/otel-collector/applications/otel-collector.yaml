@@ -1,6 +1,6 @@
 # opentelemetry-collector 0.184.3 (Collector 0.166.0, contrib image) from the OpenTelemetry Helm
 # chart repository; values live in this repository
-# (deploy/monitoring/components/traces-tempo/values/otel-collector.yaml). Bump the version deliberately.
+# (deploy/monitoring/components/otel-collector/values/otel-collector.yaml). Bump the version deliberately.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,7 +20,7 @@ spec:
       helm:
         releaseName: otel-collector
         valueFiles:
-          - $values/deploy/monitoring/components/traces-tempo/values/otel-collector.yaml
+          - $values/deploy/monitoring/components/otel-collector/values/otel-collector.yaml
     - repoURL: https://github.com/ffetih/identity-provider.git
       targetRevision: main
       ref: values
