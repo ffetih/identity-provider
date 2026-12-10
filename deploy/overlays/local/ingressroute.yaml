@@ -12,6 +12,8 @@
 # with a negated matcher (!PathRegexp) instead of inside the realm pattern.
 # "\.\." is rejected everywhere as defence in depth; Traefik >= 3.3.6 already
 # collapses dot segments before matching.
+#
+# Every route removes incoming trace context (strip-trace-context.yaml, ADR-0019 §6).
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -25,6 +27,8 @@ spec:
     # by the facade itself (ADR-0006); the Ingress only decides reachability.
     - kind: Rule
       match: 'Host(`id.localtest.me`) && PathPrefix(`/v1/tenants/`) && !PathRegexp(`\.\.`)'
+      middlewares:
+        - name: strip-trace-context
       services:
         - name: identity-provider
           port: 8080
@@ -41,6 +45,8 @@ spec:
     # OIDC protocol endpoints and discovery for tenant realms.
     - kind: Rule
       match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/(protocol/openid-connect/(auth|token|userinfo|certs|logout|logout/logout-confirm)|\.well-known/openid-configuration)$`) && !PathRegexp(`^/realms/(master|platform)/`)'
+      middlewares:
+        - name: strip-trace-context
       services:
         - name: keycloak
           port: 8080
@@ -48,12 +54,16 @@ spec:
     # UPDATE_PASSWORD, restart).
     - kind: Rule
       match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/login-actions/[A-Za-z0-9_/-]*$`) && !PathRegexp(`^/realms/(master|platform)/`)'
+      middlewares:
+        - name: strip-trace-context
       services:
         - name: keycloak
           port: 8080
     # Static files of the login theme (ADR-0010) and the shared resources it uses.
     - kind: Rule
       match: 'Host(`id.localtest.me`) && PathRegexp(`^/resources/[A-Za-z0-9]+/(login|common)/[A-Za-z0-9._/-]+$`) && !PathRegexp(`\.\.`)'
+      middlewares:
+        - name: strip-trace-context
       services:
         - name: keycloak
           port: 8080
