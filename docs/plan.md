@@ -187,7 +187,8 @@ Each invariant is checked by an automated test.
      - Keycloak's `tracing-sampler-type` is a build-time option: set at runtime it stopped `start --optimized` (crash loop), and Argo CD retried the failed sync until a fixed commit came.
      - A "daily access" cheat sheet: port-forwards (Argo CD, Grafana, Prometheus, operator door), reading the Argo CD and Grafana admin passwords into the clipboard without printing them, test tokens, rollout and image checks, Tempo and Loki queries, managing background port-forwards.
      - Runbook note: an Argo CD sync stuck on a failing deploy (retry/backoff, `operationState`, Terminate and Sync in the UI).
-     - Local test data: delete the test user `alice` in tenant `acme` (its temporary password became predictable through shell history expansion).
+     - Local test data: the test user `alice` in tenant `acme` (temporary password made predictable by shell history expansion) was deleted on 2026-12-10, after rotating `acme`'s management secret. Lesson: never put `!` inside double quotes in bash.
+     - Grafana's readiness probe timed out 223 times in 39 hours (`/api/health` 503, pod 2/3). Find out why (SQLite lock or CPU/memory on the node) the next time it happens: `curl localhost:3000/api/health`, the grafana container's log, `kubectl top`.
 
 ---
 
