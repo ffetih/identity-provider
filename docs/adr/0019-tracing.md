@@ -4,6 +4,7 @@ Status: Accepted
 Date: 2026-12-08
 Updated: 2026-12-09 (Collector in front of Tempo, masking of query strings: §2, §5)
 Updated: 2026-12-10 (Jaeger in the OpenSearch profile, ADR-0020: §1, §3)
+Updated: 2026-12-11 (trace context stops at the edge, ids for callers: §6)
 
 ## Context
 
@@ -134,6 +135,26 @@ with `***`, keeping the names: `search=alice@acme.com&max=20` becomes
 - **Not retroactive.** Spans stored before the rule keep their values until
   Tempo's retention (3 days) removes them.
 
+### 6. Trace context stops at the edge; callers get an id, not a link
+
+- **Incoming trace context is removed.** The public door (Traefik, ADR-0013)
+  removes `traceparent`, `tracestate` and `baggage` from every request, so the
+  facade and Keycloak start a new trace. Without it a caller chose the trace id
+  and the sampling decision: a refused request sent with `sampled=00` was not
+  traced at all (checked on 2026-12-11, before the change), and in production,
+  where not every request is sampled, `sampled=01` would force recording. Calls
+  inside the cluster (facade → Keycloak) keep propagating.
+- **Callers get a reference, not a link.** The monitoring stack is reached only
+  through the operator door; traces hold every tenant's requests. A tenant's
+  application, such as acme-portal, shows the `X-Correlation-Id` the facade
+  returns (and `correlationId` in 5xx responses, ADR-0009). An operator goes
+  from that id to the log line, which carries the `traceId`, and from there to
+  the trace. A caller's own traces stay in its own system; the two meet at
+  that id.
+- **Checked by a request.** Send a request through the door with a chosen
+  trace id; searching that id in Tempo or Jaeger must find nothing, and the
+  request's own trace (by the `traceId` in its log line) must exist.
+
 ## Alternatives considered
 
 1. **Alloy as the collector for traces too.** One agent for all signals, but it
@@ -148,6 +169,12 @@ with `***`, keeping the names: `search=alice@acme.com&max=20` becomes
    all of them.
 5. **Partial masking or hashing of values.** No troubleshooting value (§5),
    and more rules to get wrong.
+6. **Keeping the caller's trace context as a span link.** It would connect a
+   caller's trace to ours without trusting it, but needs code in the facade
+   and has no equivalent in Keycloak. The correlation id does that job (§6).
+7. **A trace link for callers.** It would open the monitoring stack to
+   tenants, or need a per-tenant view of it. Not needed while an operator
+   answers support requests (§6).
 
 ## Consequences
 
@@ -158,6 +185,7 @@ with `***`, keeping the names: `search=alice@acme.com&max=20` becomes
 - Logs, metrics and traces are linked in one Grafana.
 - The backend is a profile choice; applications only know `otlp`.
 - Query-string values are removed in one place, for every sender.
+- Callers cannot choose trace ids or sampling (§6).
 
 **Bad / costs:**
 

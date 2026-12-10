@@ -1,0 +1,16 @@
+# The edge is a trust boundary for trace context (ADR-0019 §6). A caller outside the cluster must
+# not choose our trace ids or our sampling decision: with "sampled=00" a refused request was not
+# traced at all, and in production "sampled=01" would force recording past the sampling rate.
+# An empty value makes Traefik remove the header, so the facade and Keycloak start a new trace.
+# Calls inside the cluster (facade -> Keycloak) keep propagating; they don't pass this door.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-trace-context
+  namespace: identity-provider
+spec:
+  headers:
+    customRequestHeaders:
+      traceparent: ""
+      tracestate: ""
+      baggage: ""

@@ -153,6 +153,14 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    kubectl run otel-metrics --rm -i --restart=Never --image=curlimages/curl --command -- \
      sh -c "curl -s http://$IP:8888/metrics" | grep -E '^otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed))_spans'
    ```
+   The public door removes incoming trace context (ADR-0019 §6). A trace id chosen by the caller
+   must not be found:
+   ```bash
+   TID=$(openssl rand -hex 16)
+   curl -s -o /dev/null -w '%{http_code}\n' -H "traceparent: 00-$TID-$(openssl rand -hex 8)-01" \
+     -H 'Authorization: Bearer not-a-jwt' http://id.localtest.me:8080/v1/tenants/acme/users   # 401
+   echo "$TID"   # search it in Tempo or Jaeger after ~10 s: nothing
+   ```
    When the `otlp` Service moves to another backend while the old one keeps running (as when the
    Collector was put in front of Tempo), restart Keycloak and the facade: their open connections
    keep going to the old target.
