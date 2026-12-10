@@ -3,6 +3,7 @@
 # deploy/monitoring/components/storage-opensearch/opensearch-admin.enc.yaml (see deploy/README.md).
 # OpenSearch sets the demo admin's password from it at the first start (OPENSEARCH_INITIAL_ADMIN_PASSWORD:
 # 8+ characters with upper and lower case, a digit and a special character); Dashboards signs in with it.
+# "cookie" encrypts Dashboards' session cookies (COOKIE_PASS, at least 32 characters).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -13,4 +14,5 @@ metadata:
 type: Opaque
 stringData:
   username: admin
-  password: change-me
+  password: change-me-password
+  cookie: change-me-cookie

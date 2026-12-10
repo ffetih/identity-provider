@@ -156,7 +156,8 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    ```bash
    C=deploy/monitoring/components/storage-opensearch
    cp $C/opensearch-admin.example.yaml /tmp/opensearch-admin.yaml
-   PW="$(openssl rand -hex 12)Aa1-"; sed -i "s/change-me/$PW/" /tmp/opensearch-admin.yaml; unset PW
+   PW="$(openssl rand -hex 12)Aa1-"; sed -i "s/change-me-password/$PW/" /tmp/opensearch-admin.yaml; unset PW
+   sed -i "s/change-me-cookie/$(openssl rand -hex 32)/" /tmp/opensearch-admin.yaml
    sops encrypt --filename-override $C/opensearch-admin.enc.yaml /tmp/opensearch-admin.yaml > $C/opensearch-admin.enc.yaml
    shred -u /tmp/opensearch-admin.yaml
    deploy/check-secrets-encrypted.sh
