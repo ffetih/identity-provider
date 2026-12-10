@@ -44,6 +44,7 @@ flowchart LR
 - **Operator Runbook:** [docs/operator-runbook.md](docs/operator-runbook.md) — includes the k3d operator door, reading the audit log, and the alerts
 - **Recovery and Rotation Runbook:** [docs/recovery-runbook.md](docs/recovery-runbook.md) — break-glass temporary admin, the operator's password, the service-account secret, Grafana's admin, a lost `age` key
 - **Kubernetes Deployment:** [deploy/README.md](deploy/README.md) — k3d, Argo CD, SOPS, and the Ingress / NetworkPolicy checks
+- **Daily Access (cheat sheet):** [docs/daily-access.md](docs/daily-access.md) — port-forwards, passwords to the clipboard, tokens, deploy checks, trace and log queries on the local cluster
 - **Tenant API Guide:** [docs/tenant-api-guide.md](docs/tenant-api-guide.md) — token, clients, users, roles, errors, sign-in
 - **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 - **Developer Book (AsciiDoc):** [docs/developer-book/](docs/developer-book/)
