@@ -180,12 +180,15 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    Logs: Dashboards → Discover, an index pattern `identity-provider-*`; audit lines with
    `json.audit:true`. Traces: Jaeger's UI, service `identity-provider` or `keycloak`, or a trace id.
 
-8. Switch profiles (and back). Change the one line, check what it renders, and merge it as a pull
-   request; Argo CD installs the new profile and prunes the old one:
+8. Switch profiles (and back). Change the one line, check which Applications it brings, and
+   merge it as a pull request; Argo CD installs the new profile and prunes the old one:
    ```bash
    # deploy/monitoring/kustomization.yaml:  resources: [profiles/grafana]  or  [profiles/opensearch]
-   kustomize build --enable-alpha-plugins --enable-exec deploy/monitoring \
-     | awk '/^kind: Application$/{a=1} a && /^  name:/{print $2; a=0}'   # the Applications it will create
+   # the Applications the chosen profile brings, read from Git (no ksops or age key needed)
+   M=deploy/monitoring; P=$(awk '/^ *- *profiles\//{print $2}' $M/kustomization.yaml)
+   for d in base $(sed -n 's#.*\.\./\.\./\(components/[a-z-]*\).*#\1#p' $M/$P/kustomization.yaml); do
+     awk '/^kind: Application$/{a=1} a && /^  name:/{print $2; a=0}' $M/$d/applications/*.yaml
+   done
    # after the merge:
    kubectl -n argocd get applications            # the old profile's Applications are gone (step 2)
    kubectl -n monitoring get pods
