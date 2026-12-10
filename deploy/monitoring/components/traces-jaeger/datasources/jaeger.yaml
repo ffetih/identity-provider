@@ -3,5 +3,7 @@ datasources:
   - name: Jaeger
     type: jaeger
     uid: jaeger
-    url: http://jaeger.monitoring.svc.cluster.local:16686
+    # The chart serves Jaeger's query API and UI under /jaeger (GET /api/services answers 404,
+    # /jaeger/api/services 200).
+    url: http://jaeger.monitoring.svc.cluster.local:16686/jaeger
     access: proxy

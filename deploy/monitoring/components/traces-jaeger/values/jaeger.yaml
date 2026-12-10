@@ -68,8 +68,9 @@ userconfig:
                 password: ${env:OPENSEARCH_PASSWORD}
             tls:
               insecure_skip_verify: true
+            # Jaeger names its indices jaeger-span-YYYY-MM-DD, jaeger-service-…; an index_prefix
+            # would come in front of that ("jaeger" gave jaeger-jaeger-span-…).
             indices:
-              index_prefix: jaeger
               spans:
                 shards: 1
                 replicas: 0
