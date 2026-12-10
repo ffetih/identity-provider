@@ -1,0 +1,41 @@
+# jaeger 4.21.0 (Jaeger 2.23.0, built on the OpenTelemetry Collector) from the Jaeger Helm chart
+# repository; values live in this repository
+# (deploy/monitoring/components/traces-jaeger/values/jaeger.yaml). Bump the version deliberately.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: jaeger
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  # Deleting this Application deletes what it installed.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://jaegertracing.github.io/helm-charts
+      chart: jaeger
+      targetRevision: 4.21.0
+      helm:
+        releaseName: jaeger
+        valueFiles:
+          - $values/deploy/monitoring/components/traces-jaeger/values/jaeger.yaml
+    - repoURL: https://github.com/ffetih/identity-provider.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -4,11 +4,12 @@
 # (identity-provider-YYYY.MM.DD).
 #
 # - JSON lines (the facade's ECS logs, ADR-0016) are parsed and kept under "json", so their
-#   fields (json.audit, json.tenantId, json.log_level, …) never collide with Fluent Bit's own
+#   fields (json.audit, json.tenantId, json.log.level, …) never collide with Fluent Bit's own
 #   (@timestamp, kubernetes.*). Plain lines (Keycloak, Postgres) keep their text in "log".
-# - Replace_Dots: keys with dots ("log.level", the label "app.kubernetes.io/name") become
-#   underscores, otherwise OpenSearch sees "app" both as a value and as an object and refuses
-#   the document.
+# - Replace_Dots: keys with dots (the label "app.kubernetes.io/name") become underscores,
+#   otherwise OpenSearch sees "app" both as a value (the label "app") and as an object and
+#   refuses the document. The facade's ECS JSON nests its fields ({"log": {"level": …}}), so
+#   they keep their names.
 # - TLS to OpenSearch's demo certificate without verification (local cluster only); the
 #   user and password come from the opensearch-admin secret.
 

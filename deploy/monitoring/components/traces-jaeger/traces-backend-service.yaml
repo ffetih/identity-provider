@@ -1,0 +1,17 @@
+# Where the OpenTelemetry Collector (components/otel-collector) sends traces in this profile:
+# Jaeger's OTLP gRPC port. Every traces component provides a Service with this name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traces-backend
+  namespace: monitoring
+spec:
+  selector:
+    app.kubernetes.io/name: jaeger
+    app.kubernetes.io/instance: jaeger
+    # The chart's maintenance jobs (index cleaner, rollover) share the first two labels.
+    app.kubernetes.io/component: all-in-one
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
