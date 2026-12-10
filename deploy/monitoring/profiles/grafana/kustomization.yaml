@@ -10,7 +10,3 @@ components:
   - ../../components/logs-alloy-loki
   - ../../components/otel-collector
   - ../../components/traces-tempo
-  # Phase 6c, while the OpenSearch profile is being built: its pieces run next to this profile so
-  # each can be tried without switching. They move to profiles/opensearch when that exists.
-  - ../../components/storage-opensearch
-  - ../../components/logs-fluentbit-opensearch
