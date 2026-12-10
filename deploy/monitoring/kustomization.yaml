@@ -6,4 +6,4 @@ kind: Kustomization
 #   profiles/grafana   Prometheus + Grafana, Alloy + Loki, Tempo
 #   profiles/opensearch  Prometheus + Grafana, OpenSearch + Dashboards, Fluent Bit, Jaeger
 resources:
-  - profiles/grafana
+  - profiles/opensearch
