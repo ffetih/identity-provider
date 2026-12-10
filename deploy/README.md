@@ -71,10 +71,14 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
 The `platform` realm's frontend URL (`http://localhost:8180`) is set only by a fresh bootstrap. A cluster
 bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster delete identity-provider`).
 
-## Monitoring (Prometheus, Grafana, Loki, Alloy)
+## Monitoring (Prometheus, Grafana, and a logs and traces profile)
 
-See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
-[ADR-0018](../docs/adr/0018-monitoring-stack.md). About 2–2.5 GB of memory.
+See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md),
+[ADR-0018](../docs/adr/0018-monitoring-stack.md) and
+[ADR-0020](../docs/adr/0020-opensearch-profile.md). Prometheus and Grafana are in every profile;
+logs and traces come from the profile chosen in `deploy/monitoring/kustomization.yaml`:
+`profiles/grafana` (Alloy, Loki, Tempo; about 2–2.5 GB of memory) or `profiles/opensearch`
+(Fluent Bit, OpenSearch, Jaeger; about 1.7 GB more). The OpenSearch profile needs step 7 first.
 
 1. Create Grafana's admin secret once (plaintext outside the repository, see
    [Encrypting or editing secrets](#encrypting-or-editing-secrets)):
@@ -89,7 +93,10 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
 2. Register the parent Application; it installs the charts and the ServiceMonitors:
    ```bash
    kubectl apply -f deploy/argocd/monitoring.yaml
-   kubectl -n argocd get applications            # monitoring, kube-prometheus-stack, loki, alloy, tempo, otel-collector
+   kubectl -n argocd get applications
+   # every profile:     monitoring, kube-prometheus-stack, otel-collector
+   # profiles/grafana:  loki, alloy, tempo
+   # profiles/opensearch: opensearch, opensearch-dashboards, fluent-bit, jaeger
    kubectl -n monitoring get pods
    ```
    On a fresh cluster the parent shows a failed sync for a minute or two: the ServiceMonitors wait
@@ -112,8 +119,8 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    docker run --rm -v /tmp/rules.yaml:/rules.yaml --entrypoint promtool prom/prometheus check rules /rules.yaml
    ```
 
-5. Traces (ADR-0019): send a test span to the `otlp` Service and find it in Grafana → Explore → Tempo
-   by its trace id:
+5. Traces (ADR-0019): send a test span to the `otlp` Service and find it by its trace id, in
+   Grafana → Explore → Tempo (Grafana profile) or in Jaeger's UI (OpenSearch profile, step 7):
    ```bash
    TRACE_ID=$(openssl rand -hex 16); NOW=$(date +%s%N)
    kubectl run otlp-test --rm -i --restart=Never --image=curlimages/curl -- \
@@ -124,8 +131,9 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
        "startTimeUnixNano":"'"$NOW"'","endTimeUnixNano":"'"$((NOW+50000000))"'"}]}]}]}'
    echo "$TRACE_ID"
    ```
-   `200` means the Collector took it (it forwards to Tempo). `000` with `Resolving timed out` means
-   the CoreDNS add-on from `deploy/k3d` is missing (`kubectl apply -k deploy/k3d`).
+   `200` means the Collector took it (it forwards to the profile's backend). `000` with
+   `Resolving timed out` means the CoreDNS add-on from `deploy/k3d` is missing
+   (`kubectl apply -k deploy/k3d`).
 
    The facade sends its own spans to the same Service (`OTEL_EXPORTER_OTLP_ENDPOINT` in its
    ConfigMap). In Grafana → Explore → Loki, a facade log line written during a request has a
@@ -133,7 +141,8 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    working; its exporter only logs the batches it couldn't send.
 
    Query-string values are masked in the Collector (ADR-0019 §5). Check it in Explore → Tempo →
-   TraceQL; empty is the expected result:
+   TraceQL; empty is the expected result (in Jaeger, open a Keycloak span: `url.query` shows
+   `search=***`):
    ```
    { span.url.query =~ ".*=[^*&].*" }
    ```
@@ -166,7 +175,35 @@ See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md) and
    ```bash
    kubectl -n monitoring get secret opensearch-admin -o jsonpath='{.data.password}' | base64 -d | clip.exe
    kubectl -n monitoring port-forward svc/opensearch-dashboards 5601:5601 >/dev/null 2>&1 &   # http://localhost:5601
+   kubectl -n monitoring port-forward svc/jaeger 16686:16686 >/dev/null 2>&1 &                 # http://localhost:16686
    ```
+   Logs: Dashboards → Discover, an index pattern `identity-provider-*`; audit lines with
+   `json.audit:true`. Traces: Jaeger's UI, service `identity-provider` or `keycloak`, or a trace id.
+
+8. Switch profiles (and back). Change the one line, check which Applications it brings, and
+   merge it as a pull request; Argo CD installs the new profile and prunes the old one:
+   ```bash
+   # deploy/monitoring/kustomization.yaml:  resources: [profiles/grafana]  or  [profiles/opensearch]
+   # the Applications the chosen profile brings, read from Git (no ksops or age key needed)
+   M=deploy/monitoring; P=$(awk '/^ *- *profiles\//{print $2}' $M/kustomization.yaml)
+   for d in base $(sed -n 's#.*\.\./\.\./\(components/[a-z-]*\).*#\1#p' $M/$P/kustomization.yaml); do
+     awk '/^kind: Application$/{a=1} a && /^  name:/{print $2; a=0}' $M/$d/applications/*.yaml
+   done
+   # after the merge:
+   kubectl -n argocd get applications            # the old profile's Applications are gone (step 2)
+   kubectl -n monitoring get pods
+   kubectl -n monitoring get pvc                 # the old profile's volumes stay
+   ```
+   - **Data stays.** Loki's, Tempo's and OpenSearch's volumes are kept; switching back reattaches
+     them. Delete a PVC only to drop that backend's data.
+   - **Grafana keeps the removed datasource** until its pod restarts; then restart the
+     port-forward:
+     ```bash
+     kubectl -n monitoring delete pod -l app.kubernetes.io/name=grafana
+     ```
+   - **Check traces end to end** with the test span from step 5 and the Collector's counters:
+     `sent` grows and `send_failed` stays 0. If it doesn't, restart the Collector
+     (`kubectl -n monitoring rollout restart deploy/otel-collector`).
 
 ## Encrypting or editing secrets
 

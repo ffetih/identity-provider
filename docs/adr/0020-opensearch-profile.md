@@ -101,6 +101,11 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
    licence choice to explain in a public example.
 5. **Security plugin off.** Simpler (plain HTTP, no secret), but the profile
    would show a setup nobody should copy.
+6. **Keeping Loki and Tempo in the OpenSearch profile.** It would keep
+   Grafana's log ↔ trace links, but two agents would read the same logs, the
+   Collector would need one exporter per backend (it would have to know the
+   profile, against ADR-0019 §2), and it would cost about 0.5 GiB more. Switching
+   back to the Grafana profile gives those links, with its old data (§5).
 
 ## Consequences
 
