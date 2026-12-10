@@ -22,6 +22,15 @@ kubectl -n identity-provider port-forward svc/keycloak 8180:8080 >/dev/null 2>&1
 kubectl -n identity-provider port-forward svc/identity-provider 8081:8080 >/dev/null 2>&1 &      # facade
 ```
 
+In the OpenSearch profile (deploy/monitoring/kustomization.yaml), logs and traces have their own
+UIs instead of Grafana's Loki and Tempo:
+
+```bash
+kubectl -n monitoring port-forward svc/opensearch-dashboards 5601:5601 >/dev/null 2>&1 &         # http://localhost:5601 (admin)
+kubectl -n monitoring port-forward svc/jaeger 16686:16686 >/dev/null 2>&1 &                        # http://localhost:16686
+kubectl -n monitoring get secret opensearch-admin -o jsonpath='{.data.password}' | base64 -d | clip.exe
+```
+
 A forward to a Service is bound to one pod. When that pod is replaced (rollout,
 restart, a new image) the forward stops working without saying so: restart it.
 

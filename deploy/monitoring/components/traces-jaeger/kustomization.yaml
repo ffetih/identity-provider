@@ -3,19 +3,13 @@ kind: Component
 
 # Traces stored in OpenSearch through Jaeger v2 (Phase 6c). The OpenTelemetry Collector
 # (components/otel-collector) sends them to the Service "traces-backend", which this component
-# points at Jaeger's OTLP gRPC port. Brings Jaeger's Grafana datasource. Needs
-# components/storage-opensearch.
+# points at Jaeger's OTLP gRPC port. Needs components/storage-opensearch.
+#
+# No Grafana datasource: Grafana's Jaeger plugin reads Jaeger's internal /api, which Jaeger 2.23
+# no longer answers (GET /api/services is 404; only /api/v3 answers). Traces are read in Jaeger's
+# own UI (port-forward svc/jaeger 16686). Grafana's gRPC mode (jaegerEnableGrpcEndpoint) is a
+# public preview; reconsider when it is stable.
 
 resources:
   - applications/jaeger.yaml
   - traces-backend-service.yaml
-
-configMapGenerator:
-  - name: grafana-datasource-jaeger
-    namespace: monitoring
-    files:
-      - datasources/jaeger.yaml
-    options:
-      disableNameSuffixHash: true
-      labels:
-        grafana_datasource: "1"
