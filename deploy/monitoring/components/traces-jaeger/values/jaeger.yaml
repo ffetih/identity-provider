@@ -1,0 +1,93 @@
+# Jaeger v2, one process: OTLP in (from the OpenTelemetry Collector, through "traces-backend"),
+# spans stored in OpenSearch, the query API and UI on 16686. Jaeger v2 reads one YAML config
+# (userconfig) in the OpenTelemetry Collector's format; ${env:…} takes the OpenSearch login
+# from the opensearch-admin secret.
+#
+# OpenSearch's demo certificate names node-0.example.com, not the Service, so verification is
+# skipped (local cluster only). One node: indices without replicas.
+
+storage:
+  # Only used by the chart's maintenance jobs (all off); Jaeger itself reads userconfig.
+  type: opensearch
+
+jaeger:
+  extraEnv:
+    - name: OPENSEARCH_USER
+      valueFrom:
+        secretKeyRef:
+          name: opensearch-admin
+          key: username
+    - name: OPENSEARCH_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: opensearch-admin
+          key: password
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+userconfig:
+  service:
+    extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [batch]
+        exporters: [jaeger_storage_exporter]
+    telemetry:
+      resource:
+        service.name: jaeger
+      metrics:
+        level: detailed
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: 0.0.0.0
+                  port: 8888
+
+  extensions:
+    healthcheckv2:
+      use_v2: true
+      http:
+        endpoint: 0.0.0.0:13133
+    jaeger_query:
+      storage:
+        traces: primary_store
+    jaeger_storage:
+      backends:
+        primary_store:
+          opensearch:
+            server_urls: ["https://opensearch-cluster-master.monitoring.svc.cluster.local:9200"]
+            auth:
+              basic:
+                username: ${env:OPENSEARCH_USER}
+                password: ${env:OPENSEARCH_PASSWORD}
+            tls:
+              insecure_skip_verify: true
+            indices:
+              index_prefix: jaeger
+              spans:
+                shards: 1
+                replicas: 0
+              services:
+                shards: 1
+                replicas: 0
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+  processors:
+    batch: {}
+
+  exporters:
+    jaeger_storage_exporter:
+      trace_storage: primary_store

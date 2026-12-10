@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Traces stored in OpenSearch through Jaeger v2 (Phase 6c). The OpenTelemetry Collector
+# (components/otel-collector) sends them to the Service "traces-backend", which this component
+# points at Jaeger's OTLP gRPC port. Brings Jaeger's Grafana datasource. Needs
+# components/storage-opensearch.
+
+resources:
+  - applications/jaeger.yaml
+  - traces-backend-service.yaml
+
+configMapGenerator:
+  - name: grafana-datasource-jaeger
+    namespace: monitoring
+    files:
+      - datasources/jaeger.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_datasource: "1"
