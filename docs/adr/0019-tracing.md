@@ -3,6 +3,7 @@
 Status: Accepted
 Date: 2026-12-08
 Updated: 2026-12-09 (Collector in front of Tempo, masking of query strings: §2, §5)
+Updated: 2026-12-10 (Jaeger in the OpenSearch profile, ADR-0020: §1, §3)
 
 ## Context
 
@@ -21,8 +22,9 @@ swapped without touching the applications. Traces must follow the same rule.
 
 Applications send OTLP to a Service named `otlp` in the `monitoring` namespace:
 `http://otlp.monitoring.svc.cluster.local:4318` (HTTP) or port `4317` (gRPC).
-Every observability profile provides that Service; in the Grafana profile it
-selects one OpenTelemetry Collector, which forwards to Tempo (§2).
+Every observability profile provides that Service; it selects one
+OpenTelemetry Collector (§2), which forwards to Tempo in the Grafana profile
+and to Jaeger in the OpenSearch profile (ADR-0020).
 Applications are configured with the standard OpenTelemetry environment
 variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, …) and never name a backend, so
 switching profiles (Phase 6c) changes nothing in them.
@@ -57,7 +59,9 @@ place every span passes covers the facade, Keycloak and anything added later.
 - **Log → trace:** Loki's datasource has a derived field that finds a trace id
   in a JSON log line and links it to the datasource with uid `tempo`.
 
-Both rely on the facade writing the trace id into its log lines (§4).
+Both rely on the facade writing the trace id into its log lines (§4). They
+exist in the Grafana profile only: in the OpenSearch profile logs are in
+OpenSearch Dashboards and traces in Jaeger's UI (ADR-0020 §4).
 
 ### 4. What gets traced
 
@@ -135,8 +139,8 @@ with `***`, keeping the names: `search=alice@acme.com&max=20` becomes
 1. **Alloy as the collector for traces too.** One agent for all signals, but it
    ties the logs component's configuration to the presence of a traces
    backend. The Collector (§2) does this job for traces only.
-2. **Jaeger.** Its own UI and storage; it fits the second profile (Phase 6c),
-   where the same `otlp` Service points at it.
+2. **Jaeger.** Its own UI and storage; it became the traces backend of the
+   second profile (ADR-0020), behind the same Collector.
 3. **Applications pointing at Tempo directly.** Simplest, but then a profile
    switch means a change in every application.
 4. **Masking in each application.** The facade drops its own query strings

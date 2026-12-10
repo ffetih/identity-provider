@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-12-08
+Updated: 2026-12-10 (§8: the second profile, ADR-0020)
 
 ## Context
 
@@ -115,15 +116,19 @@ the facade or the shared parts:
 
 ```
 deploy/monitoring/
-  kustomization.yaml          # resources: [profiles/grafana]   <- the one line that picks the profile
+  kustomization.yaml          # resources: [profiles/opensearch]   <- the one line that picks the profile
   base/                       # every profile: namespace, Grafana's secret, kube-prometheus-stack,
                               #   ServiceMonitors, alerts, dashboard
   components/
     logs-alloy-loki/          # Alloy + Loki, and Loki's Grafana datasource
+    logs-fluentbit-opensearch/ # Fluent Bit into OpenSearch (ADR-0020)
     otel-collector/           # the OpenTelemetry Collector and the "otlp" Service, in every profile (ADR-0019)
+    storage-opensearch/       # OpenSearch + Dashboards and their SOPS secret (ADR-0020)
+    traces-jaeger/            # Jaeger on OpenSearch, the "traces-backend" Service (ADR-0020)
     traces-tempo/             # Tempo, the "traces-backend" Service, Tempo's datasource (ADR-0019)
   profiles/
     grafana/                  # base + logs-alloy-loki + otel-collector + traces-tempo
+    opensearch/               # base + storage-opensearch + logs-fluentbit-opensearch + otel-collector + traces-jaeger
 ```
 
 A component is a Kustomize `Component`: it brings its child Applications,
@@ -136,6 +141,7 @@ The parent Application keeps syncing `deploy/monitoring`; switching profiles is
 a pull request that changes the line in `deploy/monitoring/kustomization.yaml`.
 Argo CD installs the new profile's Applications and prunes the old ones, whose
 finalizers delete what they installed. Data does not move between backends.
+The second profile, and what switching to it showed, is ADR-0020.
 
 The facade's contract stays the same in every profile: JSON logs on stdout,
 Prometheus metrics on the management port (ADR-0017), and, from Phase 6b,
@@ -150,7 +156,7 @@ OTLP traces to one stable collector address that each profile provides.
    and traces when Phase 6b needs it.
 3. **Elasticsearch / OpenSearch.** Full-text indexing of every line costs far
    more memory than Loki's label index; the audit queries here are by label
-   and field, not by free text.
+   and field, not by free text. Kept as the second profile instead (ADR-0020).
 
 ## Consequences
 
