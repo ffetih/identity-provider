@@ -33,4 +33,6 @@ asciidoc:
     icons: font
     experimental: ''
 output:
+  # Start from an empty folder, so pages that moved or were removed don't linger from older builds.
+  clean: true
   dir: build/site
