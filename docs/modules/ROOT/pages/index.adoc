@@ -39,6 +39,9 @@ xref:operations:drill-d1-profile-round-trip.adoc[D1: switch the monitoring profi
 
 == Build this site
 
+CI publishes this site from `main` to https://ffetih.github.io/identity-provider after every merge
+(the `docs` and `pages` jobs). To see a change before it's merged, build it locally:
+
 [source,bash]
 ----
 npm ci
