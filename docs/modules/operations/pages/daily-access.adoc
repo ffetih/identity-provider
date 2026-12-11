@@ -7,7 +7,7 @@ Two rules hold for everything below:
 * *Secrets never reach the screen.* Passwords go to the clipboard, secrets and tokens into shell variables; print only their length.
 * *No `!` inside double quotes.* Bash history expansion rewrites it (`"Aa1!$(…)"` silently became a different, guessable string).
 
-[[1-port-forwards-the-operator-doors]]
+[[section-1-port-forwards-the-operator-doors]]
 == 1. Port-forwards (the operator doors)
 
 [source,bash]
@@ -38,7 +38,7 @@ pkill -f 'port-forward svc/keycloak'                    # stop one, by its Servi
 
 The public door needs no forward: `http://id.localtest.me:8080` (Tenant API, tenant OIDC endpoints).
 
-[[2-passwords-into-the-clipboard]]
+[[section-2-passwords-into-the-clipboard]]
 == 2. Passwords into the clipboard
 
 [source,bash]
@@ -55,7 +55,7 @@ kubectl -n identity-provider get secret identity-provider-secrets \
   -o jsonpath='{.data.BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD}' | base64 -d | clip.exe
 ----
 
-[[3-tokens]]
+[[section-3-tokens]]
 == 3. Tokens
 
 *Operator* (device flow; needs the `8180` and `8081` forwards):
@@ -108,7 +108,7 @@ curl -s -o /dev/null -w 'keycloak %{http_code}\n' \
 
 The first request after a new pod can return `000` (cold start): run it again.
 
-[[4-what-is-deployed]]
+[[section-4-what-is-deployed]]
 == 4. What is deployed
 
 [source,bash]
@@ -134,7 +134,7 @@ A sync stuck on a failing deploy retries with backoff; its state is in `kubectl 
 
 Restart a workload with `kubectl rollout restart deploy/<name>` or by deleting its pod; neither changes what Argo CD compares. Keycloak uses `Recreate`: it answers `503` until the new pod is ready.
 
-[[5-traces-logs-counters]]
+[[section-5-traces-logs-counters]]
 == 5. Traces, logs, counters
 
 Grafana → Explore. Tempo, TraceQL:
@@ -163,7 +163,7 @@ kubectl run otel-metrics --rm -i --restart=Never --image=curlimages/curl --comma
   sh -c "curl -s http://$IP:8888/metrics" | grep -E '^otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed))_spans'
 ----
 
-[[6-when-something-doesnt-answer]]
+[[section-6-when-something-doesnt-answer]]
 == 6. When something doesn't answer
 
 [cols=",",options="header",]

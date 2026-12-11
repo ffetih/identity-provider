@@ -9,7 +9,7 @@ The examples use tenant `acme`, the facade at `http://localhost:8080`, and Keycl
 * The facade is running (Operator Runbook, step 1) and tenant `acme` is onboarded and `ACTIVE`.
 * `curl` and `jq` are installed.
 
-[[1-get-a-token]]
+[[section-1-get-a-token]]
 == 1. Get a token
 
 The Tenant API accepts only access tokens of the tenant's own `tenant-management` client, obtained with the `client_credentials` grant (ADR-0006):
@@ -26,7 +26,7 @@ TENANT_TOKEN=$(curl -fsS -X POST http://localhost:8180/realms/acme/protocol/open
 
 Tokens live 5 minutes; request a new one when it expires. A token of tenant `acme` works only on `+/v1/tenants/acme/**+`: on any other tenant's path it gets `401` (I5).
 
-[[2-read-your-oidc-configuration]]
+[[section-2-read-your-oidc-configuration]]
 == 2. Read your OIDC configuration
 
 [source,bash]
@@ -37,7 +37,7 @@ curl -fsS http://localhost:8080/v1/tenants/acme/configuration \
 
 Returns `tenantId`, `issuer` and `discoveryUrl`. Configure your applications and resource servers with these values.
 
-[[3-register-an-oidc-client]]
+[[section-3-register-an-oidc-client]]
 == 3. Register an OIDC client
 
 [source,bash]
@@ -60,7 +60,7 @@ curl -i -sS -X POST http://localhost:8080/v1/tenants/acme/clients \
 * Confidential types return a `clientSecret` *once*, with `Cache-Control: no-store` (I10). Rotate it later with `POST /clients/\{clientId}/credentials/rotate`.
 * No client can use the password grant or the implicit flow, and public clients must use PKCE with `S256` (I8). The `tenant-management` client itself can't be read or changed here (`403 protected-client`, I7).
 
-[[4-create-a-user]]
+[[section-4-create-a-user]]
 == 4. Create a user
 
 [source,bash]
@@ -101,7 +101,7 @@ curl -fsS -X PUT http://localhost:8080/v1/tenants/acme/users/$USER_ID/password \
   -d '{"temporaryPassword": "Another-Temp-2!"}'
 ----
 
-[[5-create-a-role-and-assign-it]]
+[[section-5-create-a-role-and-assign-it]]
 == 5. Create a role and assign it
 
 [source,bash]
@@ -122,7 +122,7 @@ curl -fsS http://localhost:8080/v1/tenants/acme/users/$USER_ID/roles \
 * Only roles created through this API exist for you: built-in and admin roles can't be read or assigned (I7, ADR-0008).
 * Assign (`PUT`) and unassign (`DELETE`) are idempotent. Deleting a role removes it from every user.
 
-[[6-handle-errors]]
+[[section-6-handle-errors]]
 == 6. Handle errors
 
 Every error is an RFC 9457 problem (`application/problem+json`) with a stable `type`:
@@ -155,7 +155,7 @@ Every response carries an `X-Correlation-Id` header. Quote it when you report a 
 
 See ADR-0009 for how engine failures are mapped and ADR-0016 for correlation ids.
 
-[[7-sign-users-in-and-protect-your-apis]]
+[[section-7-sign-users-in-and-protect-your-apis]]
 == 7. Sign users in and protect your APIs
 
 Your applications talk to your tenant's OIDC endpoints directly, using the `issuer` from step 2; the facade is not in that path (ADR-0001).

@@ -13,7 +13,7 @@ Plan §4.3 says the public entry point is default-deny: only the Tenant API and 
 
 == Decision
 
-[[1-a-traefik-ingressroute-with-regex-paths-in-the-local-overlay]]
+[[section-1-a-traefik-ingressroute-with-regex-paths-in-the-local-overlay]]
 === 1. A Traefik `IngressRoute` with regex paths, in the local overlay
 
 A standard `networking.k8s.io/v1` Ingress only supports `Exact` and `Prefix` paths, so it can't say "any realm, but only these five endpoints" without listing every tenant. Traefik's `IngressRoute` can:
@@ -36,7 +36,7 @@ Everything else gets Traefik's own `404 page not found`, so no route is the deny
 
 The routes live in `deploy/overlays/local`, not in `deploy/base`: the hostname is an environment decision, and a base with no route at all exposes nothing.
 
-[[2-public-hostname-idlocaltestme8080-the-same-inside-and-outside]]
+[[section-2-public-hostname-idlocaltestme8080-the-same-inside-and-outside]]
 === 2. Public hostname `id.localtest.me:8080`, the same inside and outside
 
 `localtest.me` is public wildcard DNS for `127.0.0.1`, so the host needs no `/etc/hosts` edit: the browser goes to the k3d load balancer on port 8080 and then to Traefik. Keycloak's `KC_HOSTNAME` and the facade's issuer base URL are `http://id.localtest.me:8080`, so issuers look like `http://id.localtest.me:8080/realms/acme`.
@@ -48,7 +48,7 @@ Inside a pod, `id.localtest.me` would resolve to the pod itself. Two cluster add
 
 A workload such as a tenant app running in the cluster then uses the same issuer URL as a browser and passes through the same allowlist. The facade itself still talks to Keycloak through the internal `keycloak:8080` Service (xref:0012-kubernetes-deployment.adoc[ADR-0012] §4).
 
-[[3-the-operators-door-port-forward-with-its-own-frontend-url]]
+[[section-3-the-operators-door-port-forward-with-its-own-frontend-url]]
 === 3. The operator's door: port-forward, with its own frontend URL
 
 Keycloak builds every link (issuer, login form action, device verification URL) from its hostname. With `KC_HOSTNAME` on the public Ingress, a `port-forward` to the `platform` realm would serve the login page but post the form to `id.localtest.me:8080/realms/platform/login-actions/...`, which I2 blocks.
@@ -59,7 +59,7 @@ The setting is applied during a fresh bootstrap. A cluster bootstrapped before t
 
 The Admin Console gets no door at all. After bootstrap no human account exists in `master` (I4), so there is nobody to sign in. Break-glass recovery is Keycloak's own `kc.sh bootstrap-admin`, run in a one-off pod from the Keycloak image while Keycloak is stopped (as Keycloak's documentation requires), and `kcadm.sh` inside the Keycloak pod: it never leaves the cluster. The steps are in the xref:operations:recovery-runbook.adoc[Recovery and Rotation Runbook].
 
-[[4-verification]]
+[[section-4-verification]]
 === 4. Verification
 
 `deploy/verify-ingress.sh` sends one request per case and checks whether Traefik forwarded it (`ROUTED`) or answered with its own 404 (`BLOCKED`). It covers the allowed paths, I1–I3, encoded and dot-segment variants, case variants, other Keycloak endpoints, and a wrong `Host` header. It uses a tenant that doesn't exist, so it needs no data, and it is POSIX `sh` so the same file runs from the host and from a `curlimages/curl` pod.

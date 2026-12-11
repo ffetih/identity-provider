@@ -12,7 +12,7 @@ xref:0013-ingress-allowlist.adoc[ADR-0013] built the outer wall: the Ingress all
 
 == Decision
 
-[[1-networkpolicies-default-deny-ingress-then-one-allow-rule-per-edge]]
+[[section-1-networkpolicies-default-deny-ingress-then-one-allow-rule-per-edge]]
 === 1. NetworkPolicies: default-deny ingress, then one allow rule per edge
 
 `deploy/base/networkpolicies.yaml` starts with a policy that selects every pod in the namespace and allows no ingress. Each allowed connection is then listed explicitly:
@@ -33,7 +33,7 @@ xref:0013-ingress-allowlist.adoc[ADR-0013] built the outer wall: the Ingress all
 
 The policies trust the `app` label. Anyone who can create pods in the namespace can create a pod labelled `app=keycloak` and reach Postgres. That is the normal NetworkPolicy model: RBAC decides who can create pods, and the policies decide which pods can talk.
 
-[[2-pod-security-for-the-facade-and-the-bootstrap-job]]
+[[section-2-pod-security-for-the-facade-and-the-bootstrap-job]]
 === 2. Pod security for the facade and the bootstrap Job
 
 Both pods set `runAsNonRoot: true`, `seccompProfile: RuntimeDefault`, and in each container `allowPrivilegeEscalation: false` and `capabilities.drop: ["ALL"]`. The image's user is the name `app`, which the kubelet cannot verify as non-root, so the pods also pin its numeric id (`runAsUser`/`runAsGroup` 999). A later image change can switch the Dockerfile to a numeric `USER`.
@@ -42,17 +42,17 @@ Both pods set `runAsNonRoot: true`, `seccompProfile: RuntimeDefault`, and in eac
 
 Postgres and Keycloak keep their upstream images' defaults in this step.
 
-[[3-bootstrap-waits-for-keycloaks-readiness]]
+[[section-3-bootstrap-waits-for-keycloaks-readiness]]
 === 3. Bootstrap waits for Keycloak's readiness
 
 The bootstrap Job gets an init container (`busybox`) that polls `http://keycloak:9000/health/ready` every 2 seconds for up to 5 minutes. The bootstrap container starts only after Keycloak reports ready, so a fresh cluster completes bootstrap in one run with no restarts. The Job's `backoffLimit` stays as a safety net. Port 9000 is opened to the bootstrap pod only, for this check.
 
-[[4-labels]]
+[[section-4-labels]]
 === 4. Labels
 
 Every resource and pod template carries `app.kubernetes.io/part-of: identity-provider` (Kustomize `labels` with `includeSelectors: false`), and each manifest sets `app.kubernetes.io/name` and `app.kubernetes.io/component`. Selectors keep the existing `app` label, because a Deployment's selector cannot be changed in place.
 
-[[5-verification]]
+[[section-5-verification]]
 === 5. Verification
 
 `deploy/verify-networkpolicies.sh` starts throwaway pods with and without the allowed labels and records whether each connection opens or times out. Each `BLOCKED` case has an `OPEN` positive control next to it, so a broken probe can't pass as a working policy.

@@ -16,7 +16,7 @@ Clients need to tell three situations apart: "fix your request", "this will not 
 
 == Decision
 
-[[1-one-mapping-decided-where-the-keycloak-answer-is-read]]
+[[section-1-one-mapping-decided-where-the-keycloak-answer-is-read]]
 === 1. One mapping, decided where the Keycloak answer is read
 
 `KeycloakAdminApi` already turns every non-2xx answer into an exception. It now picks the type by status, and its request interceptor catches I/O failures:
@@ -34,14 +34,14 @@ Clients need to tell three situations apart: "fix your request", "this will not 
 
 `KeycloakUnavailableException` extends the domain-level `IdentityBackendUnavailableException`, so the web layer maps it without knowing about Keycloak.
 
-[[2-engine-validation-becomes-the-apis-own-validation-error]]
+[[section-2-engine-validation-becomes-the-apis-own-validation-error]]
 === 2. Engine validation becomes the API's own validation error
 
 `KeycloakTenantUserStore` maps a `400` on create, update, and password reset to `InvalidUserException`, so the client gets `400 validation-failed` with the field Keycloak named (`firstName`, `lastName`, `email`, `username`), or `user` / `temporaryPassword` when it named none. Keycloak's message is logged at debug level only; the response says the field "was rejected by the identity engine's validation rules" and carries no engine wording (I11).
 
 A `409` on update becomes `409 user-already-exists`. Email is the only unique field an update can change.
 
-[[3-engine-failures-during-authentication-are-503-not-401]]
+[[section-3-engine-failures-during-authentication-are-503-not-401]]
 === 3. Engine failures during authentication are `503`, not `401`
 
 * `TenantAuthenticationManagerResolver` turns an identity engine failure in the tenant lookup into `IdentityBackendAuthenticationException`.
@@ -50,12 +50,12 @@ A `409` on update becomes `409 user-already-exists`. Email is the only unique fi
 
 `IdentityBackendAuthenticationException` extends `AuthenticationException` directly. Spring rethrows `AuthenticationServiceException` instead of calling the entry point, which would have brought back the `500`.
 
-[[4-503-for-no-answer-502-for-wrong-answer]]
+[[section-4-503-for-no-answer-502-for-wrong-answer]]
 === 4. `503` for "no answer", `502` for "wrong answer"
 
 A `502` means the engine answered, but not in a way the facade can use; retrying the same request is unlikely to help. A `503` means the engine did not answer at all; the same request will probably work once it is back, and `Retry-After` says when to try.
 
-[[5-timeouts-on-every-call-to-the-engine-amendment-phase-5]]
+[[section-5-timeouts-on-every-call-to-the-engine-amendment-phase-5]]
 === 5. Timeouts on every call to the engine (amendment, Phase 5)
 
 "Did not answer" needs a clock. Without timeouts, a connection whose packets are dropped (a NetworkPolicy without the right rule, a firewall, a frozen node) waits for the operating system's TCP timeout, about two minutes, and a frozen engine can hold a request forever. A local build showed it: on WSL's mirrored network a closed port drops packets instead of refusing them, and the two "dead port" test classes took over five minutes.
