@@ -207,7 +207,8 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    os 'jaeger-span-*/_search?size=0' -d '{"aggs":{"svc":{"terms":{"field":"process.serviceName","size":5},
      "aggs":{"ops":{"terms":{"field":"operationName","size":5}}}}}}' | grep -oE '"key":"[^"]*","doc_count":[0-9]+'
    ```
-   `_cat/allocation` shows the node's disk, not the PVC's size: k3d's `local-path` volumes are
+   `_cat/indices` counts nested documents too (Jaeger keeps tags as nested documents); the number of
+   spans is `os 'jaeger-span-*/_count'`. `_cat/allocation` shows the node's disk, not the PVC's size: k3d's `local-path` volumes are
    directories on the node and don't enforce their `5Gi`.
 
 8. Switch profiles (and back). Change the one line, check which Applications it brings, and
