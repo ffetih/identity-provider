@@ -55,7 +55,7 @@ Each line has the same fields, as SLF4J key-value pairs (separate JSON fields) a
 |`httpStatus` |`200`
 |`actorType`, `actor` |`operator` / `alice` (`preferred_username`, else `sub`); `tenant-client` / `tenant-management` (`azp`); `anonymous` / `-`
 |`tenantId` |`acme` (from the path; for onboarding, from the new tenant's location)
-|`resource` |`/v1/tenants/acme/users/1f2e…` (for creations: the new resource's location)
+|`resource` |`/v1/tenants/acme/users/1f2e…` (decoded, so `orders%3Aread` is written `orders:read`; for creations: the new resource's location)
 |`correlationId` |from the MDC
 |===
 

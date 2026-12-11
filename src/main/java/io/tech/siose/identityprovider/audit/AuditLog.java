@@ -1,10 +1,12 @@
 package io.tech.siose.identityprovider.audit;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Writes audit records to the {@value #LOGGER_NAME} logger (ADR-0016).
@@ -40,7 +42,7 @@ public class AuditLog {
 
     public void record(AuditEvent event) {
         String tenantId = event.tenantId() == null ? null : safe(event.tenantId());
-        String resource = safe(event.resource());
+        String resource = safe(decodePath(event.resource()));
 
         LoggingEventBuilder line = log.atInfo()
                 .addKeyValue("audit", true)
@@ -75,7 +77,21 @@ public class AuditLog {
         }
     }
 
-    /** Path values arrive URL-decoded: strip control characters so a value can't forge a log line. */
+    /**
+     * The resource comes from the request URI as the client sent it, so {@code orders:read} may
+     * arrive as {@code orders%3Aread}. Decoded, one resource is always written the same way and a
+     * search for it finds every line. A value that isn't valid percent-encoding is kept as sent.
+     * {@link #safe} runs afterwards, so an encoded line break ({@code %0A}) is neutralised too.
+     */
+    static String decodePath(String value) {
+        try {
+            return UriUtils.decode(value, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException notPercentEncoded) {
+            return value;
+        }
+    }
+
+    /** Values are decoded by now: strip control characters so a value can't forge a log line. */
     static String safe(String value) {
         String cleaned = value.replaceAll("\\p{Cntrl}", "_");
         return cleaned.length() > MAX_VALUE_LENGTH ? cleaned.substring(0, MAX_VALUE_LENGTH) + "…" : cleaned;
