@@ -3,3 +3,4 @@
 ** xref:workloads.adoc[The workloads]
 ** xref:secrets.adoc[Secrets]
 ** xref:network.adoc[The network]
+** xref:argocd-and-monitoring.adoc[Argo CD and the monitoring stack]

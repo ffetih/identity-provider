@@ -1,0 +1,205 @@
+= Argo CD and the monitoring stack
+:description: Sync waves, hooks and finalizers, the app of apps, and how a monitoring profile is put together.
+
+The application is one Argo CD Application. The monitoring stack is an Application that creates
+other Applications, one per Helm chart: the *app of apps*. This page covers the Argo CD features
+both rely on, then how `deploy/monitoring` turns one line into a whole observability stack.
+
+== Order within a sync: waves and hooks
+
+Argo CD applies a sync in *waves*, lowest first, and waits for each wave to be healthy before the
+next. *Hooks* run around the sync. `deploy/monitoring` uses both:
+
+[.mermaid]
+....
+flowchart LR
+  w2["wave -2<br/>namespace monitoring"] --> w1["wave -1<br/>admin secrets<br/>(KSOPS)"]
+  w1 --> w0["wave 0<br/>child Applications<br/>(Helm charts)"]
+  w0 --> wp1["wave 1<br/>ServiceMonitors,<br/>alert rules"]
+  wp1 --> post["PostSync hook<br/>opensearch-setup Job"]
+....
+
+* The namespace exists before anything is put in it; the secrets exist before the charts that read
+  them.
+* The ServiceMonitors and alert rules are custom resources whose definitions (CRDs) the
+  kube-prometheus-stack chart installs in wave 0. Until it has, they fail, and the `retry` on the
+  Application keeps trying.
+* The setup Job runs after everything else (ADR-0020 §6), as the application's bootstrap Job does
+  (see xref:workloads.adoc[the workloads]).
+
+== The app of apps
+
+.deploy/argocd/monitoring.yaml
+[source,yaml]
+----
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  source:
+    repoURL: https://github.com/ffetih/identity-provider.git
+    targetRevision: main
+    path: deploy/monitoring # <1>
+  destination:
+    server: https://kubernetes.default.svc
+    # The child Applications live in argocd; the other resources name their namespace.
+    namespace: argocd # <2>
+  syncPolicy:
+    automated:
+      prune: true # <3>
+      selfHeal: true
+----
+<1> A Kustomize directory, like the application's; what it builds depends on the profile line
+(next section).
+<2> Its objects default to `argocd`, where Applications must live; everything else in it names
+`monitoring` itself.
+<3> A child Application removed from Git (a profile switch) is deleted, and with it, through its
+finalizer, everything it installed.
+
+== One line picks the profile
+
+.deploy/monitoring/kustomization.yaml
+[source,yaml]
+----
+resources:
+  - profiles/opensearch # <1>
+----
+<1> `profiles/grafana` or `profiles/opensearch`. Changing this line and merging is the whole
+profile switch (drill D1 tried it in both directions).
+
+A profile is a base plus a set of *Kustomize components*:
+
+.deploy/monitoring/profiles/grafana/kustomization.yaml
+[source,yaml]
+----
+resources:
+  - ../../base # <1>
+components: # <2>
+  - ../../components/logs-alloy-loki
+  - ../../components/otel-collector
+  - ../../components/traces-tempo
+----
+<1> What every profile shares: the namespace, Prometheus and Grafana (kube-prometheus-stack),
+ServiceMonitors, alerts, the dashboard.
+<2> A component is a reusable piece that only makes sense inside a profile: it brings its child
+Applications, values, Services and Grafana data source together, and is added or left out as one.
+
+[.mermaid]
+....
+flowchart TB
+  line["kustomization.yaml<br/>resources: profiles/…"] --> prof
+  subgraph prof [a profile]
+    base["base<br/>Prometheus, Grafana,<br/>alerts, dashboard"]
+    c1["component: logs"]
+    c2["component: otel-collector"]
+    c3["component: traces"]
+  end
+  c3 --> svc["Service traces-backend<br/>(points at Tempo or Jaeger)"]
+  c2 --> otlp["Service otlp<br/>(what applications send to)"]
+  otlp -.-> svc
+....
+
+== A component: traces in Tempo
+
+.deploy/monitoring/components/traces-tempo/kustomization.yaml
+[source,yaml]
+----
+kind: Component # <1>
+resources:
+  - applications/tempo.yaml
+  - traces-backend-service.yaml # <2>
+configMapGenerator:
+  - name: grafana-datasource-tempo
+    namespace: monitoring
+    files:
+      - datasources/tempo.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_datasource: "1" # <3>
+----
+<1> `kind: Component` instead of `Kustomization`: it can only be used from a profile's `components:`.
+<2> The stable name the Collector sends to. Every traces component provides a Service called
+`traces-backend`; only its selector differs.
+<3> Grafana's sidecar loads every ConfigMap with this label as a data source. With `prune: true` in
+the file, Grafana also deletes the data source when the ConfigMap goes (drill D1, finding 2).
+
+.deploy/monitoring/components/traces-tempo/traces-backend-service.yaml
+[source,yaml]
+----
+kind: Service
+metadata:
+  name: traces-backend
+  namespace: monitoring
+spec:
+  selector:
+    app.kubernetes.io/name: tempo # <1>
+    app.kubernetes.io/instance: tempo
+  ports:
+    - name: otlp-grpc
+      port: 4317
+----
+<1> In the OpenSearch profile the same Service selects Jaeger's pods. The Collector, and the
+applications behind it, never learn which backend it is (ADR-0019 §1).
+
+== A child Application: a Helm chart with values from Git
+
+.deploy/monitoring/components/traces-tempo/applications/tempo.yaml
+[source,yaml]
+----
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0" # <1>
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # <2>
+spec:
+  sources: # <3>
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.1 # <4>
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/deploy/monitoring/components/traces-tempo/values/tempo.yaml # <5>
+    - repoURL: https://github.com/ffetih/identity-provider.git
+      targetRevision: main
+      ref: values # <6>
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true # <7>
+----
+<1> The wave this Application belongs to in the parent's sync.
+<2> Deleting the Application deletes what it installed. Without the finalizer, the pods and
+Services would stay behind, unmanaged.
+<3> Two sources: the chart from its Helm repository, and this Git repository for the values.
+<4> A pinned chart version: an upgrade is a pull request that changes this line.
+<5> `$values` is the second source; the values file is read from Git at the same commit.
+<6> A source used only for its files: `ref` names it, nothing is deployed from it.
+<7> Server-side apply: needed by large CRDs and by fields several controllers write.
+
+[TIP]
+.Developer view
+====
+To change how a backend runs (memory, retention, a setting), edit its values file under
+`components/<name>/values/` and merge. The chart itself is never copied into this repository; the
+version line says which one Argo CD renders.
+====
+
+[WARNING]
+.Operator view
+====
+* A finalizer deletes what the Application installed, but not a StatefulSet's volume unless the
+  chart's PVC policy says so. Check `kubectl -n monitoring get pvc` after a profile switch (drill
+  D1, finding 1).
+* Charts move: Tempo's moved to `grafana-community`. When a chart repository is deprecated, the
+  version stops updating long before anything breaks.
+* A sync stuck on a failing wave shows in the parent Application's `operationState`; Terminate and
+  Sync in the UI starts again (operator runbook).
+====
