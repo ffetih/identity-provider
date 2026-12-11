@@ -1,0 +1,13 @@
+* Developer book
+** xref:00-how-to-use-this-book.adoc[How to use this book (and your brain)]
+** xref:01-what-is-this.adoc[Meet the facade (you're not building Keycloak)]
+** xref:02-two-planes.adoc[Two planes: stop mixing the traffic]
+** xref:03-local-lab.adoc[Your local lab: Compose, bootstrap, facade]
+** xref:04-operator-plane.adoc[Operator plane: you are the landlord]
+** xref:05-onboarding.adoc[Onboarding: resumable, gated, a little dramatic]
+** xref:06-tenant-api.adoc[Tenant API: path-bound trust (or no trust at all)]
+** xref:07-clients-and-policy.adoc[Clients & policy: the facade is not a dumb pipe]
+** xref:08-invariants-and-tests.adoc[Invariants: the house rules with automated bouncers]
+** xref:09-code-tour.adoc[Code tour: where things live (and where they must not)]
+** xref:10-whats-next.adoc[What's next (and how not to ruin the story)]
+** xref:a-cheat-sheet.adoc[Cheat sheet (stick this near your monitor)]

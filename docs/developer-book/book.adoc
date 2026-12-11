@@ -11,7 +11,7 @@ A brain-friendly developer book for the multi-tenant identity facade
 :icons: font
 :source-highlighter: highlight.js
 :experimental:
-:imagesdir: images
+:imagesdir: ../modules/developer-book/images
 :chapter-label: Chapter
 :part-label: Part
 :nofooter:
@@ -66,30 +66,30 @@ endif::[]
 image::cover.svg[Two planes reach one identity engine: the facade manages tenants through the private Admin API, end users sign in directly over OIDC,width=100%,alt="Cover: the management plane goes through the facade to the Admin API; the OIDC plane goes straight to the engine's OIDC endpoints"]
 
 [preface]
-include::chapters/00-how-to-use-this-book.adoc[]
+include::../modules/developer-book/pages/00-how-to-use-this-book.adoc[]
 
-include::chapters/01-what-is-this.adoc[]
+include::../modules/developer-book/pages/01-what-is-this.adoc[]
 
-include::chapters/02-two-planes.adoc[]
+include::../modules/developer-book/pages/02-two-planes.adoc[]
 
-include::chapters/03-local-lab.adoc[]
+include::../modules/developer-book/pages/03-local-lab.adoc[]
 
-include::chapters/04-operator-plane.adoc[]
+include::../modules/developer-book/pages/04-operator-plane.adoc[]
 
-include::chapters/05-onboarding.adoc[]
+include::../modules/developer-book/pages/05-onboarding.adoc[]
 
-include::chapters/06-tenant-api.adoc[]
+include::../modules/developer-book/pages/06-tenant-api.adoc[]
 
-include::chapters/07-clients-and-policy.adoc[]
+include::../modules/developer-book/pages/07-clients-and-policy.adoc[]
 
-include::chapters/08-invariants-and-tests.adoc[]
+include::../modules/developer-book/pages/08-invariants-and-tests.adoc[]
 
-include::chapters/09-code-tour.adoc[]
+include::../modules/developer-book/pages/09-code-tour.adoc[]
 
-include::chapters/10-whats-next.adoc[]
+include::../modules/developer-book/pages/10-whats-next.adoc[]
 
 [appendix]
-include::chapters/a-cheat-sheet.adoc[]
+include::../modules/developer-book/pages/a-cheat-sheet.adoc[]
 
 [colophon]
 == Colophon
