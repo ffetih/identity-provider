@@ -1,0 +1,203 @@
+= Drill D2: follow a refused request
+:description: Send refused and allowed requests with your own correlation id, then follow each one to its audit line and its trace.
+
+[cols="1,3"]
+|===
+|Done |2026-12-11, on the local k3d cluster, OpenSearch profile (the Grafana profile is still to do)
+|Issue |https://github.com/ffetih/identity-provider/issues/171[#171]
+|Decisions |ADR-0006 (path-bound tenant auth), ADR-0016 (audit log), ADR-0019 (traces), ADR-0020 (OpenSearch profile)
+|===
+
+== Why this drill
+
+A tenant reports "your API says 401". All you get from them is the `X-Correlation-Id` of the
+response. D2 checks that this one id is enough: from it to the audit line, from the audit line to
+the trace, and from the trace to the step that said no.
+
+== The model
+
+Every request leaves up to three traces behind, made in three places
+(xref:developer-book:09-code-tour.adoc[the code tour] has the sequence diagram):
+
+* *Correlation id*: `CorrelationIdFilter` keeps a short, safe id the caller sent, or makes one. It
+  runs before security, so even a 401 carries it back.
+* *Audit line*: written for every state-changing call and every *presented but refused* token.
+  A request with no token at all writes none: that's mostly scanners.
+* *Trace*: the log line carries the `traceId`.
+
+A tenant token is checked in steps, cheapest first (ADR-0006):
+
+[cols="1,3,2"]
+|===
+|Step |Check |Cost
+
+|2 |The token's `iss`, read without verifying, is this path's tenant? |none
+|3 |The tenant exists and isn't provisioning (`GET /admin/realms/\{realm}`) |one Keycloak call
+|4 |Signature and claims, with the path's decoder (JWKS cached) |a JWKS call the first time
+|5 |Active → `ROLE_tenant_management`; suspended → `ROLE_tenant_suspended`, so 403 |none
+|===
+
+== The requests
+
+Each one names itself with `X-Correlation-Id`, so it is easy to find later:
+
+[cols="1,3,1,2"]
+|===
+| |Request |Status |Expected trace of it
+
+|A |`GET /v1/tenants/acme/users`, no token |401 |no audit line
+|B |the same, `Authorization: Bearer not-a-jwt` |401 |`auth.rejected`
+|C |`GET /v1/tenants/globex/users` with acme's valid token; there is no `globex` |401 |`auth.rejected`, `tenantId: globex`
+|D |`POST /v1/tenants/acme/roles` (`d2-probe`) with acme's token |201 |`role.create`
+|E |`DELETE /v1/tenants/acme/roles/d2-probe` |204 |`role.delete`
+|===
+
+D and E are the positive control: the same traces when the answer is yes.
+
+== Step 1: A, no token
+
+[source,bash]
+----
+curl -s -D - -o /dev/null -H 'X-Correlation-Id: d2-a-no-token' \
+  http://id.localtest.me:8080/v1/tenants/acme/users
+----
+
+image::d2-a-no-token.png[Response headers: 401, application/problem+json, X-Correlation-Id d2-a-no-token, and a WWW-Authenticate header with resource_metadata]
+
+401, a problem document, and our own id back. One header was a surprise:
+`WWW-Authenticate: Bearer resource_metadata="http://id.localtest.me:8080/.well-known/oauth-protected-resource"`.
+Spring Security adds it by default (RFC 9728); we never configured it. Following it:
+
+image::d2-traefik-404.png[The advertised address answers 404, text/plain, 19 bytes: Traefik's own 404 page not found]
+
+*Finding 1:* the 401 advertises an address the public door doesn't route: Traefik's own 404
+(19 bytes, `404 page not found`, no `X-Correlation-Id`, so the facade never saw it). Not a leak,
+but a client library following the standard lands on a 404.
+
+== Step 2: B, a bad token, in OpenSearch
+
+The same 401 from outside. Inside, B has an audit line and A doesn't. OpenSearch Dashboards →
+Discover, index pattern `identity-provider-*`:
+
+----
+json.correlationId:"d2-b-bad-token"
+----
+
+image::d2-b-audit-line.png[Discover, B's audit line expanded: auth.rejected, denied, 401, actorType anonymous, tenantId acme, correlationId and traceId]
+
+*Finding 2:* `json.correlationId:d2-*` finds nothing. The field is text: OpenSearch splits
+`d2-b-bad-token` into the words `d2`, `b`, `bad`, `token`, and no word contains a `-`. Quote the
+whole id. The upside: `json.correlationId:d2` finds every request of this drill at once.
+
+== Step 3: B's trace
+
+`json.traceId` from the audit line, in Jaeger's *Lookup by Trace ID*:
+
+image::d2-b-trace.png[Jaeger, B's trace: http get 401 with uri UNKNOWN, security filterchain before stopping at BearerTokenAuthenticationFilter, 3 spans, 20 ms]
+
+Three spans, one service, 20 ms. The chain of 13 filters stopped at the 7th,
+`BearerTokenAuthenticationFilter`; `security filterchain after` is the way back out, not a way in.
+No Keycloak span: `not-a-jwt` isn't a JWT, so it fails at step 2 without asking anyone.
+
+*Finding 3:* the request span says `uri: UNKNOWN`. A request refused by security never reaches a
+controller, so it has no URI template; metrics by `uri` put every such 401 in one bucket. Which
+endpoint was refused is in the audit line's `json.resource`.
+
+== Step 4: C, another tenant's token; D and E, the positive control
+
+C needs a valid acme token: an operator token (device flow), a rotated management secret, then
+the tenant token, as in xref:daily-access.adoc#section-3-tokens[Daily access, tokens].
+
+*Finding 4:* that block is one copy-paste, with "open it, sign in" as a comment in the middle.
+Pasted at once, the token request runs before the sign-in: 400 (`authorization_pending`), then
+every call after it 401, and `secret length: 0` (the request failed; `4` would mean it succeeded
+without a secret).
+
+image::d2-cde-requests.png[Terminal: C 401 on globex, a fresh tenant token, D 201 Created, E 204 No Content, each with its X-Correlation-Id]
+
+C gets 401, not 404: a 404 would tell anyone which tenants exist.
+
+== Step 5: all of them in one query
+
+----
+json.correlationId:d2
+----
+
+image::d2-discover-d2.png[Discover, five lines: C's audit line with tenantId globex and actorType anonymous, and two lines each for D and E, the controller's line and the audit line]
+
+* C's audit line says `tenantId: globex`: the path's tenant, not the token's. Refusals for tenants
+  that don't exist are a sign of someone probing; outside the 401 says nothing, inside it does.
+* D and E have two lines each, the controller's and the audit line, with the same `correlationId`
+  and the same `traceId`: one id brings every line of the request.
+* D and E's actor is `tenant-client:tenant-management`, acme's machine client.
+
+== Step 6: C and D side by side
+
+C, another tenant's real, signed token:
+
+image::d2-c-trace.png[Jaeger, C's trace: 3 spans, one service, 3.4 ms, no Keycloak]
+
+3.4 ms, no Keycloak. The token's `iss` is acme's, the path's tenant is globex: step 2 refuses it
+before any lookup. Someone holding another tenant's token can't make the facade call Keycloak even
+once.
+
+D, allowed:
+
+image::d2-d-trace-gate.png[Jaeger, D's trace: 311 ms, 2 services, 86 spans; inside security filterchain before, a token call and the tenant lookup]
+
+[source,text]
+----
+http post /v1/tenants/{tenantId}/roles                311ms
+├─ security filterchain before                        26.8ms   steps 2-5
+│  └─ http get → GET /admin/realms/{realm}             22.7ms   step 3, the tenant lookup (I9)
+│     └─ http post → POST …/token                      12.6ms   the facade's own service-account token
+├─ authorize request                                  140µs    the second door: the role
+└─ secured request                                    282ms    the controller
+   ├─ POST /admin/realms/{realm}/roles   201           99ms
+   └─ GET  /admin/realms/{realm}/roles/{role-name}     21ms    reads the new role back
+----
+
+No JWKS call: acme's keys were cached. The two doors are both visible, `security filterchain` then
+`authorize request`; B and C never reached the second.
+
+*Finding 5:* 86 spans, most of them Keycloak's microsecond `…commit` spans, the same operations
+that make up its background noise outside requests. Dropping them by name in the Collector would
+also thin real traces like this one; weigh that when choosing the filter.
+
+== Findings
+
+[cols="1,3,2"]
+|===
+|# |Finding |Fix
+
+|1 |A 401 advertises `resource_metadata` at an address the public door doesn't route.
+|Drop it from the header (planned)
+
+|2 |In OpenSearch, a correlation id must be quoted: the field is split into words.
+|Operator runbook, OpenSearch queries (this pull request)
+
+|3 |Requests refused by security have `uri: UNKNOWN` in spans and metrics.
+|Known; the audit line's `resource` names the endpoint
+
+|4 |Daily access's device-flow block runs the token request before the sign-in when pasted whole.
+|Split the block (planned)
+
+|5 |Keycloak's `…commit` spans are inside real traces too.
+|Input for the Collector filter
+|===
+
+== Lessons
+
+* *Name your test requests.* An `X-Correlation-Id` you chose makes every later search one line.
+* *A positive control reads the negatives.* Without D, "3 spans" for B means little.
+* *Look at what the system says, not only what it does.* The 401 was right; a header next to it
+  wasn't.
+
+== Run it again
+
+. A, B with `X-Correlation-Id`; check status and the echoed id.
+. Discover: `json.correlationId:"<id>"`; from the audit line, `json.traceId` to Jaeger.
+. A tenant token (operator token first, sign in *before* asking for it); C on another tenant's path.
+. D and E: create and delete a probe role; one query for all of them: `json.correlationId:d2`.
+. Compare a refused and an allowed trace.
+. Then the same in the Grafana profile: Loki and Tempo.

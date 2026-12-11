@@ -35,7 +35,8 @@ profile (ADR-0020): what was decided, why, and what it costs.
 
 Drills::
 Runbooks practised on the live cluster, one step at a time, with what each step showed.
-xref:operations:drill-d1-profile-round-trip.adoc[D1: switch the monitoring profile and back].
+xref:operations:drill-d1-profile-round-trip.adoc[D1: switch the monitoring profile and back];
+xref:operations:drill-d2-refused-request.adoc[D2: follow a refused request from its correlation id].
 
 == Build this site
 

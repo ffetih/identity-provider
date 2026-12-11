@@ -4,3 +4,4 @@
 ** xref:daily-access.adoc[Daily Access]
 ** Drills
 *** xref:drill-d1-profile-round-trip.adoc[D1: profile round trip]
+*** xref:drill-d2-refused-request.adoc[D2: follow a refused request]
