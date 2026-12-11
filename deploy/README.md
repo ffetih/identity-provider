@@ -1,10 +1,10 @@
 # Kubernetes Deployment (`deploy/`)
 
-Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/modules/architecture/pages/0012-kubernetes-deployment.adoc)).
+Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](https://ffetih.github.io/identity-provider/architecture/0012-kubernetes-deployment.html)).
 
 ## Local `k3d` quickstart (GitOps with Argo CD + SOPS)
 
-See [ADR-0015](../docs/modules/architecture/pages/0015-sops-and-argocd-gitops.adoc) for the SOPS + `age` + KSOPS design.
+See [ADR-0015](https://ffetih.github.io/identity-provider/architecture/0015-sops-and-argocd-gitops.html) for the SOPS + `age` + KSOPS design.
 
 1. Create the local cluster and its add-ons (in-cluster DNS for `id.localtest.me`, ADR-0013):
    ```bash
@@ -45,12 +45,12 @@ See [ADR-0015](../docs/modules/architecture/pages/0015-sops-and-argocd-gitops.ad
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
 
-5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/modules/architecture/pages/0014-in-cluster-isolation.adoc)):
+5. Verify the inner wall (NetworkPolicies, [ADR-0014](https://ffetih.github.io/identity-provider/architecture/0014-in-cluster-isolation.html)):
    ```bash
    deploy/verify-networkpolicies.sh
    ```
 
-6. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/modules/architecture/pages/0013-ingress-allowlist.adoc)), from the host and from inside the cluster:
+6. Verify the public Ingress allowlist (I1–I3, [ADR-0013](https://ffetih.github.io/identity-provider/architecture/0013-ingress-allowlist.html)), from the host and from inside the cluster:
    ```bash
    deploy/verify-ingress.sh
    kubectl run ingress-probe --rm -i --restart=Never --image=curlimages/curl \
@@ -61,7 +61,7 @@ See [ADR-0015](../docs/modules/architecture/pages/0015-sops-and-argocd-gitops.ad
    - Public (Ingress): `http://id.localtest.me:8080` — Tenant API (`/v1/tenants/**`) and tenant OIDC endpoints, e.g.
      `curl -s http://id.localtest.me:8080/realms/acme/.well-known/openid-configuration`.
    - Operator (port-forward): the `platform` realm on `localhost:8180` and the facade on `localhost:8081`; see the
-     [Operator Runbook](../docs/modules/operations/pages/operator-runbook.adoc#on-the-local-k3d-cluster).
+     [Operator Runbook](https://ffetih.github.io/identity-provider/operations/operator-runbook.html#on-the-local-k3d-cluster).
      ```bash
      kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
      kubectl -n identity-provider port-forward svc/identity-provider 8081:8080 9000:9000
@@ -73,9 +73,9 @@ bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster del
 
 ## Monitoring (Prometheus, Grafana, and a logs and traces profile)
 
-See [ADR-0017](../docs/modules/architecture/pages/0017-metrics-and-management-port.adoc),
-[ADR-0018](../docs/modules/architecture/pages/0018-monitoring-stack.adoc) and
-[ADR-0020](../docs/modules/architecture/pages/0020-opensearch-profile.adoc). Prometheus and Grafana are in every profile;
+See [ADR-0017](https://ffetih.github.io/identity-provider/architecture/0017-metrics-and-management-port.html),
+[ADR-0018](https://ffetih.github.io/identity-provider/architecture/0018-monitoring-stack.html) and
+[ADR-0020](https://ffetih.github.io/identity-provider/architecture/0020-opensearch-profile.html). Prometheus and Grafana are in every profile;
 logs and traces come from the profile chosen in `deploy/monitoring/kustomization.yaml`:
 `profiles/grafana` (Alloy, Loki, Tempo; about 2–2.5 GB of memory) or `profiles/opensearch`
 (Fluent Bit, OpenSearch, Jaeger; about 1.7 GB more). The OpenSearch profile needs step 7 first.

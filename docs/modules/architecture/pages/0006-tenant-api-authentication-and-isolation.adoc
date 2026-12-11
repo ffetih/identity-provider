@@ -15,7 +15,7 @@ Plan §7 also leaves open what HTTP status the Tenant API should return for a te
 
 == Decision
 
-[[1-dedicated-securityfilterchain-for-v1tenants]]
+[[section-1-dedicated-securityfilterchain-for-v1tenants]]
 === 1. Dedicated `SecurityFilterChain` for `+/v1/tenants/**+`
 
 Add a second ordered `SecurityFilterChain` (`@Order(2)`) matching `+/v1/tenants/**+`, sitting between the Operator chain (`@Order(1)`, `+/v1/operator/**+`) and the fallback deny-all chain (`@Order(3)`, denying everything except `/actuator/health`; see xref:0017-metrics-and-management-port.adoc[ADR-0017] for the management port):
@@ -23,7 +23,7 @@ Add a second ordered `SecurityFilterChain` (`@Order(2)`) matching `+/v1/tenants/
 * Stateless (`SessionCreationPolicy.STATELESS`), CSRF disabled.
 * Reuses `ProblemDetailSecurityHandlers` so 401 and 403 responses are RFC 9457 `ProblemDetail` payloads with `WWW-Authenticate` headers and no engine terms (I11).
 
-[[2-path-bound-per-tenant-jwt-verification-i5]]
+[[section-2-path-bound-per-tenant-jwt-verification-i5]]
 === 2. Path-bound per-tenant JWT verification (I5)
 
 The facade *never* uses an unverified `iss` claim from the incoming JWT to choose a `JwtDecoder` or JWKS URL. Instead, the `\{tenantId}` path segment drives authentication through a fixed order of checks:
@@ -48,7 +48,7 @@ Checking status _after_ JWT verification means an unauthenticated or cross-tenan
 * Verify with a characterization IT whether a disabled Keycloak realm (`enabled=false`) still serves its JWKS endpoint (`/protocol/openid-connect/certs`). If a disabled realm refuses JWKS fetches (relevant only after a facade restart with a cold JWKS cache), JWT verification fails closed with `401 Unauthorized`, which still satisfies I9.
 * Verify that Keycloak's `client_credentials` access tokens carry `typ: "Bearer"`.
 
-[[3-status-code-summary]]
+[[section-3-status-code-summary]]
 === 3. Status code summary
 
 [cols=",,",options="header",]

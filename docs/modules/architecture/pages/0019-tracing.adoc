@@ -14,12 +14,12 @@ xref:0018-monitoring-stack.adoc[ADR-0018] §8 split the monitoring stack into pr
 
 == Decision
 
-[[1-one-address-for-traces-whatever-the-backend]]
+[[section-1-one-address-for-traces-whatever-the-backend]]
 === 1. One address for traces, whatever the backend
 
 Applications send OTLP to a Service named `otlp` in the `monitoring` namespace: `http://otlp.monitoring.svc.cluster.local:4318` (HTTP) or port `4317` (gRPC). Every observability profile provides that Service; it selects one OpenTelemetry Collector (§2), which forwards to Tempo in the Grafana profile and to Jaeger in the OpenSearch profile (xref:0020-opensearch-profile.adoc[ADR-0020]). Applications are configured with the standard OpenTelemetry environment variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, …) and never name a backend, so switching profiles (Phase 6c) changes nothing in them.
 
-[[2-tempo-behind-one-opentelemetry-collector]]
+[[section-2-tempo-behind-one-opentelemetry-collector]]
 === 2. Tempo, behind one OpenTelemetry Collector
 
 The `traces-tempo` component installs Tempo from its Helm chart (`tempo` 3.2.1, Tempo 3.1.1) as one process with a 5 Gi local volume and 3 days of retention, plus its Grafana datasource. The chart comes from the `grafana-community` repository: Grafana moved it there, and the copy in `grafana/helm-charts` is deprecated. Tempo 3 needs no Kafka in this monolithic mode.
@@ -28,7 +28,7 @@ Between the applications and Tempo sits one OpenTelemetry Collector (chart `open
 
 The first version had Tempo receive directly and left a collector for later. Keycloak's spans changed that (§5): Keycloak records query strings, and spans from a program we don't build can only be cleaned after they are sent. The one place every span passes covers the facade, Keycloak and anything added later.
 
-[[3-from-a-log-line-to-its-trace-and-back]]
+[[section-3-from-a-log-line-to-its-trace-and-back]]
 === 3. From a log line to its trace, and back
 
 * *Trace → logs:* Tempo's datasource maps a span's `service.name` to Loki's `app` label and filters by trace id.
@@ -36,7 +36,7 @@ The first version had Tempo receive directly and left a collector for later. Key
 
 Both rely on the facade writing the trace id into its log lines (§4). They exist in the Grafana profile only: in the OpenSearch profile logs are in OpenSearch Dashboards and traces in Jaeger's UI (xref:0020-opensearch-profile.adoc[ADR-0020] §4).
 
-[[4-what-gets-traced]]
+[[section-4-what-gets-traced]]
 === 4. What gets traced
 
 *The facade* uses Spring Boot's OpenTelemetry starter (`spring-boot-starter-opentelemetry`). The observations that already time its HTTP server requests and its Keycloak calls (xref:0017-metrics-and-management-port.adoc[ADR-0017]) become spans, so no tracing code is added. Every log line written while a request is handled carries its `traceId` and `spanId` (MDC), which the Loki derived field (§3) turns into a link.
@@ -53,7 +53,7 @@ Both rely on the facade writing the trace id into its log lines (§4). They exis
 * *Query strings.* Keycloak's HTTP server spans record `url.path` and `url.query`, so a user search carried `search=alice@acme.com`. Keycloak has no switch for it; the Collector masks the values (§5). Its database spans use `?` placeholders, and span names are route templates.
 * *Sampling.* Keycloak keeps its default sampler (`traceidratio`, ratio 1.0): every request, like the facade on the local cluster. The sampler _type_ is a build-time option: set at runtime, `start --optimized` refused to start. Following the facade's decision (`parentbased_traceidratio`, so a trace is complete or absent) means setting it in the image; needed once the facade samples a fraction.
 
-[[5-query-string-values-are-masked-in-the-collector]]
+[[section-5-query-string-values-are-masked-in-the-collector]]
 === 5. Query-string values are masked in the Collector
 
 A `transform` processor runs before batching and replaces every query value with `+***+`, keeping the names: `search=alice@acme.com&max=20` becomes `+search=***&max=***+`. It covers `url.query`, `url.full`, `http.url` and `http.target`; paths and fragments are untouched.
@@ -62,7 +62,7 @@ A `transform` processor runs before batching and replaces every query value with
 * *Checked by a query.* In Tempo, `+{ span.url.query =~ ".*=[^*&].*" }+` lists any span with an unmasked value; empty is the expected result (deploy README, Monitoring step 5).
 * *Not retroactive.* Spans stored before the rule keep their values until Tempo's retention (3 days) removes them.
 
-[[6-trace-context-stops-at-the-edge-callers-get-an-id-not-a-link]]
+[[section-6-trace-context-stops-at-the-edge-callers-get-an-id-not-a-link]]
 === 6. Trace context stops at the edge; callers get an id, not a link
 
 * *Incoming trace context is removed.* The public door (Traefik, xref:0013-ingress-allowlist.adoc[ADR-0013]) removes `traceparent`, `tracestate` and `baggage` from every request, so the facade and Keycloak start a new trace. Without it a caller chose the trace id and the sampling decision: a refused request sent with `sampled=00` was not traced at all (checked on 2026-12-11, before the change), and in production, where not every request is sampled, `sampled=01` would force recording. Calls inside the cluster (facade → Keycloak) keep propagating.

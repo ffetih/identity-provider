@@ -35,7 +35,7 @@ Tenant-facing URLs use the public door, for example the token check in section 3
 
 To confirm the public door hides the operator plane, run `deploy/verify-ingress.sh` (see link:https://github.com/ffetih/identity-provider/blob/main/deploy/README.md[deploy/README.md]).
 
-[[1-start-the-facade]]
+[[section-1-start-the-facade]]
 == 1. Start the facade
 
 `source .env` sets `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET`, and bootstrap reuses the same value (production config has no default so startup fails fast if unset).
@@ -54,7 +54,7 @@ In a second terminal, verify the facade is up:
 curl -fsS http://localhost:9000/actuator/health | jq .
 ----
 
-[[2-sign-in-as-an-operator-operator-cli-device-flow]]
+[[section-2-sign-in-as-an-operator-operator-cli-device-flow]]
 == 2. Sign in as an operator (`operator-cli` device flow)
 
 . Request a device code from the `platform` realm:
@@ -93,7 +93,7 @@ curl -fsS http://localhost:8080/v1/operator/whoami \
 
 The operator access token is short-lived (Keycloak's default is 5 minutes); if a later command returns `401` with `invalid_token`, repeat the device login above.
 
-[[3-onboard-a-tenant]]
+[[section-3-onboard-a-tenant]]
 == 3. Onboard a tenant
 
 [source,bash]
@@ -122,7 +122,7 @@ curl -fsS -X POST http://localhost:8180/realms/acme/protocol/openid-connect/toke
 
 From here the tenant backend takes over: see the xref:reference:tenant-api-guide.adoc[Tenant API Guide].
 
-[[4-list-and-inspect-tenants]]
+[[section-4-list-and-inspect-tenants]]
 == 4. List and inspect tenants
 
 List all managed tenants (sorted by `tenantId`, no secrets):
@@ -141,7 +141,7 @@ curl -fsS http://localhost:8080/v1/operator/tenants/acme \
   -H "Authorization: Bearer $OPERATOR_TOKEN" | jq .
 ----
 
-[[5-suspend-and-reactivate-a-tenant]]
+[[section-5-suspend-and-reactivate-a-tenant]]
 == 5. Suspend and reactivate a tenant
 
 Suspend (blocks new sign-ins and token issuance immediately; already-issued access tokens expire within 300 s):
@@ -162,7 +162,7 @@ curl -fsS -X POST http://localhost:8080/v1/operator/tenants/acme/activate \
 
 Both endpoints are idempotent for `READY` tenants and return `409 Conflict` (`tenant-not-ready`) if a tenant is still in `PROVISIONING`.
 
-[[6-rotate-tenant-management-credentials]]
+[[section-6-rotate-tenant-management-credentials]]
 == 6. Rotate tenant management credentials
 
 [source,bash]

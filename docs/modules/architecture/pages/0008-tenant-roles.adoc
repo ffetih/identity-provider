@@ -14,32 +14,32 @@ Tenant roles cannot grant rights on the Tenant API itself. That API derives its 
 
 == Decision
 
-[[1-a-tenant-role-is-a-realm-role-the-facade-created]]
+[[section-1-a-tenant-role-is-a-realm-role-the-facade-created]]
 === 1. A tenant role is a realm role the facade created
 
 `KeycloakTenantRoleStore` creates realm roles with the attribute `identity-provider.managed=true` (the same marker managed clients carry) and treats every other role as non-existent. Find, list, delete, assign, and unassign only see managed roles, so built-in roles answer 404. Client roles, including `realm-management`'s, are never reachable: the store only uses the realm-role endpoints.
 
-[[2-role-names-are-constrained-and-keycloaks-built-ins-are-reserved]]
+[[section-2-role-names-are-constrained-and-keycloaks-built-ins-are-reserved]]
 === 2. Role names are constrained and Keycloak's built-ins are reserved
 
 `RoleName` accepts 2–64 characters: lowercase letters, digits, `.`, `_`, `:` and `-`, starting with a letter and ending with a letter or digit (so `orders:read` and `billing.admin` work). `offline_access`, `uma_authorization`, and anything starting with `default-roles-` are rejected as reserved, which keeps a tenant role from ever being confused with a built-in one.
 
-[[3-roles-are-assigned-to-tenant-users-only]]
+[[section-3-roles-are-assigned-to-tenant-users-only]]
 === 3. Roles are assigned to tenant users only
 
 Assign, unassign, and listing a user's roles first look the user up through `TenantUserStore`. That lookup hides service-account users (xref:0007-tenant-users.adoc[ADR-0007]) and users of other tenants, so a role can't be given to the `tenant-management` service account or to a user ID from another tenant: both answer 404.
 
-[[4-assign-and-unassign-are-idempotent]]
+[[section-4-assign-and-unassign-are-idempotent]]
 === 4. Assign and unassign are idempotent
 
 Assigning a role the user already has, or unassigning one the user doesn't have, succeeds and changes nothing. The service checks the user's current roles before unassigning, so it never asks Keycloak to remove a mapping that doesn't exist. A user's role list only shows managed roles; the `default-roles-<tenant>` composite every user carries stays hidden.
 
-[[5-deleting-a-role-removes-it-from-every-user]]
+[[section-5-deleting-a-role-removes-it-from-every-user]]
 === 5. Deleting a role removes it from every user
 
 Keycloak drops a role's mappings when the role is deleted. The Tenant API does not refuse to delete a role that is still assigned.
 
-[[6-http-surface]]
+[[section-6-http-surface]]
 === 6. HTTP surface
 
 [cols=",,",options="header",]

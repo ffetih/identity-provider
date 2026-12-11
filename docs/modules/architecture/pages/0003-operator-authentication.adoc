@@ -9,7 +9,7 @@ The Operator API (`+/v1/operator/**+`) manages tenant lifecycles: onboarding, in
 
 == Decision
 
-[[1-token-validation-on-v1operator]]
+[[section-1-token-validation-on-v1operator]]
 === 1. Token validation on `+/v1/operator/**+`
 
 The operator plane gets its own Spring Security `SecurityFilterChain`, scoped with `+securityMatcher("/v1/operator/**")+` and configured as an OAuth2 Resource Server (JWT) bound to the `platform` realm issuer. The tenant plane (Phase 3) will add a second, separate `SecurityFilterChain` with per-tenant issuers so the two planes stay isolated in code as well as in Keycloak.
@@ -23,7 +23,7 @@ Every request to `+/v1/operator/**+` must present a valid bearer token passing f
 
 All other paths are denied by default, except `/actuator/health`, which stays unauthenticated for probes. (Since xref:0017-metrics-and-management-port.adoc[ADR-0017] Actuator is served on the management port 9000 only, together with `/actuator/prometheus`.)
 
-[[2-how-the-operator-obtains-a-token]]
+[[section-2-how-the-operator-obtains-a-token]]
 === 2. How the operator obtains a token
 
 The operator obtains access tokens using the *OAuth 2.0 Device Authorization Grant (RFC 8628)* through a public client `operator-cli` in the `platform` realm:

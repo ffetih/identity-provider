@@ -10,7 +10,7 @@ xref:0018-monitoring-stack.adoc[ADR-0018] §8 split `deploy/monitoring` into a b
 
 == Decision
 
-[[1-the-opensearch-profile]]
+[[section-1-the-opensearch-profile]]
 === 1. The `opensearch` profile
 
 ....
@@ -19,7 +19,7 @@ profiles/opensearch/   # base + storage-opensearch + logs-fluentbit-opensearch +
 
 Prometheus, Grafana, the dashboard and the alerts stay in the base: metrics are the same in both profiles. Only logs and traces move. The profile is chosen in `deploy/monitoring/kustomization.yaml`; the local cluster runs it from #141.
 
-[[2-opensearch-with-its-security-plugin-on]]
+[[section-2-opensearch-with-its-security-plugin-on]]
 === 2. OpenSearch with its security plugin on
 
 The `storage-opensearch` component installs OpenSearch (chart `opensearch` 3.11.0, OpenSearch 3.10) as a single node with a 1 GiB heap and a 5 Gi volume, and OpenSearch Dashboards (chart 3.10.0) next to it.
@@ -28,21 +28,21 @@ The `storage-opensearch` component installs OpenSearch (chart `opensearch` 3.11.
 * *The demo certificate is not trusted.* It is issued for `node-0.example.com`, so Fluent Bit and Jaeger skip TLS verification inside the cluster. A real certificate (cert-manager) is the step before anything leaves the laptop.
 * *One copy of each shard.* A single node cannot hold replicas, so the indices Jaeger creates have `replicas: 0`.
 
-[[3-fluent-bit-for-logs]]
+[[section-3-fluent-bit-for-logs]]
 === 3. Fluent Bit for logs
 
 The `logs-fluentbit-opensearch` component installs Fluent Bit (chart `fluent-bit` 0.59.0, Fluent Bit 5.2) as a DaemonSet. Like Alloy (xref:0018-monitoring-stack.adoc[ADR-0018] §5) it reads only the `identity-provider` namespace's container logs. It parses the JSON into the `json` field (the ECS fields stay nested, e.g. `json.log.level`) and writes one index a day, `identity-provider-YYYY.MM.DD`. `Replace_Dots` turns the dots in label names into underscores: without it, `app` and `app.kubernetes.io/name` clash in OpenSearch's mapping.
 
 Audit lines are found in Dashboards → Discover with `json.audit:true`, by tenant (`json.tenantId`), action (`json.auditAction`) or trace id (`json.traceId`).
 
-[[4-jaeger-for-traces-read-in-its-own-ui]]
+[[section-4-jaeger-for-traces-read-in-its-own-ui]]
 === 4. Jaeger for traces, read in its own UI
 
 The `traces-jaeger` component installs Jaeger v2 (chart `jaeger` 4.21.0, Jaeger 2.23, built on the OpenTelemetry Collector) as one all-in-one process that stores spans in OpenSearch (`+jaeger-span-*+`, `+jaeger-service-*+`). The component points the `traces-backend` Service at Jaeger's OTLP gRPC port, so the shared Collector (xref:0019-tracing.adoc[ADR-0019] §2) and its masking rule (xref:0019-tracing.adoc[ADR-0019] §5) are unchanged.
 
 Traces are read in Jaeger's UI (`port-forward svc/jaeger 16686`), not in Grafana. Grafana's Jaeger plugin reads Jaeger's internal `/api`, which Jaeger 2.23 no longer answers (`GET /api/services` is 404; only the documented `/api/v3` answers). Grafana's gRPC mode for Jaeger (`jaegerEnableGrpcEndpoint`) is a public preview; this is reconsidered when it is stable (#142).
 
-[[5-switching-profiles]]
+[[section-5-switching-profiles]]
 === 5. Switching profiles
 
 Switching is a pull request that changes the profile line. Argo CD installs the new profile's Applications and prunes the old ones (xref:0018-monitoring-stack.adoc[ADR-0018] §8).
@@ -52,7 +52,7 @@ Switching is a pull request that changes the profile line. Argo CD installs the 
 * *The switch is not seamless.* Argo CD removes the old profile before the new one is ready, so for a few minutes no backend receives anything. Spans sent then are lost after the Collector's retries. Logs mostly survive: both collectors read the pods' log files, Alloy from their start (it keeps no position across a switch), Fluent Bit from the offset it keeps on the node. Lines of pods deleted meanwhile, or rotated out of the files, are lost.
 * *A switch reruns the setup Job.* Its log then shows the policies updated and `add` refused for indices already managed (`failures: true`), which is expected; `change_policy` moves them to the policy's latest version.
 
-[[6-retention-and-replicas-from-git]]
+[[section-6-retention-and-replicas-from-git]]
 === 6. Retention and replicas, from Git
 
 * *Retention like the Grafana profile.* Two ISM policies delete daily indices by age: `logs-7d` (`+identity-provider-*+`, `+security-auditlog-*+`) and `traces-3d` (`+jaeger-span-*+`, `+jaeger-service-*+`), as Loki and Tempo keep them. A policy's `ism_template` attaches it to indices created later.

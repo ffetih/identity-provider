@@ -1,6 +1,7 @@
 # The documentation site's one component (Antora). Pages live in docs/modules/<module>/pages;
 # antora-playbook.yml at the repository root builds the site.
-name: identity-provider
+# Named ROOT so its pages sit at the site root (no component segment in the URLs).
+name: ROOT
 title: identity-provider
 version: ~
 start_page: ROOT:index.adoc

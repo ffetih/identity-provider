@@ -4,7 +4,6 @@ site:
   title: identity-provider
   # Where CI publishes it (GitHub Pages). Links stay relative, so a local build works the same.
   url: https://ffetih.github.io/identity-provider
-  start_page: identity-provider::index.adoc
 content:
   sources:
     - url: .
@@ -34,4 +33,6 @@ asciidoc:
     icons: font
     experimental: ''
 output:
+  # Start from an empty folder, so pages that moved or were removed don't linger from older builds.
+  clean: true
   dir: build/site

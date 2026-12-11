@@ -9,17 +9,17 @@ Phase 5 (plan §6.2) moves the platform from Docker Compose to a local k3d clust
 
 == Decision
 
-[[1-manifests-live-in-this-repository-under-deploy]]
+[[section-1-manifests-live-in-this-repository-under-deploy]]
 === 1. Manifests live in this repository, under `deploy/`
 
 One product, one repository: a pull request that changes code can change its deployment in the same review. Argo CD watches `deploy/` on `main`. A separate GitOps repository is the usual choice when many teams deploy many services; that isn't this project's situation.
 
-[[2-plain-manifests-and-kustomize-no-helm-chart-or-operator-for-keycloak]]
+[[section-2-plain-manifests-and-kustomize-no-helm-chart-or-operator-for-keycloak]]
 === 2. Plain manifests and Kustomize, no Helm chart or operator for Keycloak
 
 Postgres, Keycloak, and the facade are plain Kubernetes manifests (Deployments or a StatefulSet, Services, ConfigMaps, Secrets, Ingress), composed with Kustomize. Every setting stays visible in Git, which matters for a project whose point is to understand each piece. The Keycloak Operator or a Helm chart would save YAML but hide most of the configuration that xref:0001-management-plane-and-oidc-plane.adoc[ADR-0001], xref:0006-tenant-api-authentication-and-isolation.adoc[ADR-0006], and xref:0010-login-theme.adoc[ADR-0010] depend on (hostname, issuer, health, theme).
 
-[[3-two-images-built-by-ci-and-published-to-ghcr]]
+[[section-3-two-images-built-by-ci-and-published-to-ghcr]]
 === 3. Two images, built by CI and published to GHCR
 
 [cols=",,",options="header",]
@@ -35,7 +35,7 @@ The facade image packages the jar that the build job just tested (passed on as a
 
 Baking the theme into the Keycloak image answers xref:0010-login-theme.adoc[ADR-0010]'s open question for Kubernetes: no volume or ConfigMap is needed, and the theme version always matches the image.
 
-[[4-public-issuer-internal-admin-api]]
+[[section-4-public-issuer-internal-admin-api]]
 === 4. Public issuer, internal Admin API
 
 Keycloak is reached two ways. Tenants and browsers use the public hostname through the Ingress, which is what the `issuer` claim must contain. The facade calls Keycloak's Admin API and JWKS through the cluster-internal Service, never through the Ingress. The facade already separates these (`identity-provider.issuer-base-url` versus `identity-provider.keycloak.base-url`, xref:0006-tenant-api-authentication-and-isolation.adoc[ADR-0006]), so the manifests only need to set both.

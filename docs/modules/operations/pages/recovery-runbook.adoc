@@ -25,7 +25,7 @@ NS=identity-provider
 |The `age` private key is lost |6
 |===
 
-[[1-create-a-temporary-master-admin]]
+[[section-1-create-a-temporary-master-admin]]
 == 1. Create a temporary master admin
 
 Keycloak's `kc.sh bootstrap-admin` adds an admin user to `master` directly in the database. Keycloak's documentation asks for all Keycloak nodes to be stopped first, so the platform's sign-ins and the facade's engine calls are down for the next few minutes (the facade answers `503`, ADR-0009).
@@ -89,7 +89,7 @@ The facade's service account doesn't show up: Keycloak leaves service-account us
 
 Keep this shell open for sections 2 to 4. If a pause gets long, `kcadm` answers "Session has expired": `master`'s session ends after 30 minutes without use. Run `kcadm config credentials …` again; the temporary admin is still there.
 
-[[2-reset-the-operators-password]]
+[[section-2-reset-the-operators-password]]
 == 2. Reset the operator's password
 
 Inside the pod (section 1). The new password is temporary: the operator must replace it at the next sign-in, at `http://localhost:8180/realms/platform/account`.
@@ -101,7 +101,7 @@ kcadm set-password -r platform --username operator --temporary   # prompts for t
 
 The operator's username is `BOOTSTRAP_OPERATOR_USERNAME` in `deploy/base/configmap.yaml` (`operator`).
 
-[[3-rotate-the-facades-service-account-secret]]
+[[section-3-rotate-the-facades-service-account-secret]]
 == 3. Rotate the facade's service-account secret
 
 The secret lives in two places that must agree: Keycloak's client `identity-provider-admin` in `master`, and `IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET` in `deploy/overlays/local/secret.enc.yaml`, which both the facade and the bootstrap Job read. Change Git first, then Keycloak, then restart the facade. Do 3.1 before section 1, so the temporary admin exists only for 3.2.
@@ -143,7 +143,7 @@ Then run the bootstrap Job once more: in the Argo CD UI, `identity-provider` →
 
 Check that the facade reaches Keycloak: the "Keycloak calls by outcome" panel shows `SUCCESS` for the token endpoint, or call any Operator API endpoint.
 
-[[4-delete-the-temporary-admin-and-check-i4]]
+[[section-4-delete-the-temporary-admin-and-check-i4]]
 == 4. Delete the temporary admin and check I4
 
 Inside the pod:
@@ -165,7 +165,7 @@ kubectl -n $NS exec -it deploy/keycloak -- /opt/keycloak/bin/kcadm.sh config cre
 # expected: "Invalid user credentials"
 ----
 
-[[5-rotate-grafanas-admin-password]]
+[[section-5-rotate-grafanas-admin-password]]
 == 5. Rotate Grafana's admin password
 
 Grafana keeps its users in a database on the pod's own disk (no persistent volume), so a restarted pod creates the admin from the Secret again.
@@ -180,7 +180,7 @@ kubectl -n monitoring rollout restart deploy/kube-prometheus-stack-grafana
 
 Dashboards come back from their ConfigMaps (ADR-0018 §7); anything changed by hand in Grafana's UI is lost, as on every restart.
 
-[[6-the-age-private-key-is-lost]]
+[[section-6-the-age-private-key-is-lost]]
 == 6. The age private key is lost
 
 Without the private key nobody can decrypt the `*.enc.yaml` files: KSOPS fails, and Argo CD can no longer sync `identity-provider` or `monitoring`. The workloads keep running, because their Secrets already exist in the cluster. Recover from those live Secrets:
