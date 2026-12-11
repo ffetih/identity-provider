@@ -14,6 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docs:
+    # The documentation site: the YAML copies in it still match deploy/, and it builds without warnings.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: YAML copies match deploy/
+        run: npm run docs:check
+      - name: Build the site (warnings fail it)
+        run: npm run docs
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15

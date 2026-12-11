@@ -11,6 +11,10 @@ Developer book::
 A conversational tour of the system for contributors, from the two planes to the code layout.
 Start with xref:developer-book:00-how-to-use-this-book.adoc[How to use this book].
 
+How the deployment works::
+xref:platform:index.adoc[The deploy/ folder explained], manifest by manifest, for developers and
+operators.
+
 Runbooks::
 xref:operations:operator-runbook.adoc[Operator Runbook] for tenants, the audit log and the alerts;
 xref:operations:recovery-runbook.adoc[Recovery and Rotation Runbook] for lost access and platform
@@ -37,7 +41,9 @@ xref:operations:drill-d1-profile-round-trip.adoc[D1: switch the monitoring profi
 
 [source,bash]
 ----
-npx --yes antora@3.2.3 antora-playbook.yml
+npm ci
+npm run docs          # builds; a warning fails the build
+npm run docs:check    # the YAML copies in the pages still match deploy/
 ----
 
 Open `build/site/index.html`; from WSL: `explorer.exe "$(wslpath -w build/site/index.html)"`.

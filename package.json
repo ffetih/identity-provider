@@ -1,0 +1,13 @@
+{
+  "name": "identity-provider-docs",
+  "private": true,
+  "description": "Builds the documentation site (Antora) and checks the YAML copies in it.",
+  "scripts": {
+    "docs": "antora --log-failure-level=warn antora-playbook.yml",
+    "docs:check": "node docs/check-yaml-copies.mjs"
+  },
+  "devDependencies": {
+    "antora": "3.2.3",
+    "mermaid": "12.4.1"
+  }
+}
