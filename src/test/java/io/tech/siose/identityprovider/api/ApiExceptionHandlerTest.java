@@ -145,7 +145,8 @@ class ApiExceptionHandlerTest {
     void security401ReturnsProblemDetailAndPreservesWwwAuthenticate() throws Exception {
         mockMvc.perform(get("/v1/operator/whoami"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE))
+                // A bare challenge: no resource_metadata pointing at a path the public door doesn't route.
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value(ProblemTypes.UNAUTHORIZED.toString()))
                 .andExpect(jsonPath("$.status").value(401));
