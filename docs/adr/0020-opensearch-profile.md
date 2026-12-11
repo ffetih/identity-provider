@@ -83,11 +83,21 @@ the new profile's Applications and prunes the old ones (ADR-0018 §8).
   Tempo's did (its PVC is from before #141). Loki's chart deletes it by default
   (`whenDeleted: Delete`): the first switch (#141) lost Loki's logs, found in
   drill D1 (#152), and its values now say `whenDeleted: Retain`. OpenSearch's
-  is checked in D1.
+  chart sets no policy, so Kubernetes keeps it (`Retain`). D1 switched there
+  and back: all three volumes stayed, OpenSearch came back with its indices.
 - **Data sources leave with their component.** Each component's data source
   file says `prune: true`, so Grafana deletes its data sources when a switch
   removes the file. Without it Grafana kept them until its pod restarted
-  (seen after #141 and #144, and in drill D1, #152).
+  (seen after #141 and #144). D1: Loki and Tempo left without a restart.
+- **The switch is not seamless.** Argo CD removes the old profile before the
+  new one is ready, so for a few minutes no backend receives anything. Spans
+  sent then are lost after the Collector's retries. Logs mostly survive: both
+  collectors read the pods' log files, Alloy from their start (it keeps no
+  position across a switch), Fluent Bit from the offset it keeps on the node.
+  Lines of pods deleted meanwhile, or rotated out of the files, are lost.
+- **A switch reruns the setup Job.** Its log then shows the policies updated
+  and `add` refused for indices already managed (`failures: true`), which is
+  expected; `change_policy` moves them to the policy's latest version.
 
 ### 6. Retention and replicas, from Git
 
