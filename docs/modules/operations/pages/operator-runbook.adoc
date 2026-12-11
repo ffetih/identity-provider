@@ -215,6 +215,27 @@ sum(count_over_time({app="identity-provider", audit="true"} | json | auditAction
 
 Loki is not an archive: it lives in the cluster it audits. Export anything you need to keep longer.
 
+In the OpenSearch profile (ADR-0020), Fluent Bit ships the same lines to OpenSearch, which keeps them 7 days (the `logs-7d` policy). The facade's JSON fields sit under `json.`. In OpenSearch Dashboards, Discover, index pattern `identity-provider-*`, DQL:
+
+[source,text]
+----
+# All audit lines
+json.audit:true
+
+# One tenant, only refusals
+json.audit:true and json.tenantId:acme and json.auditOutcome:denied
+
+# Everything about one request: quote the id, the field is split into words
+json.correlationId:"<id>"
+
+# Refused tokens; the histogram above the list is the graph
+json.auditAction:"auth.rejected"
+----
+
+Unquoted, `json.correlationId:d2-*` finds nothing: OpenSearch stores `d2-b-bad-token` as the words `d2`, `b`, `bad` and `token`. A single word (`json.correlationId:d2`) finds every id that contains it.
+
+From an audit line to its trace: copy `json.traceId` into Jaeger's *Lookup by Trace ID* (in the Grafana profile, Loki's *View trace* link opens it in Tempo). A request without a token writes no audit line; a refused token does, with `tenantId` taken from the path, so refusals for a tenant that doesn't exist show someone probing. xref:drill-d2-refused-request.adoc[Drill D2] walks through it with real requests.
+
 [[alerts]]
 == Alerts
 
