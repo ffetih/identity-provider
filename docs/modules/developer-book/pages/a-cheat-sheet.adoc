@@ -20,7 +20,7 @@
 | `/v1/operator/**`
 
 | Tenant API
-| `/v1/tenants/{tenantId}/**`
+| `/v1/tenants/\{tenantId}/**`
 
 | Platform account console
 | `/realms/platform/account`
@@ -61,19 +61,19 @@
 | Need | Open
 
 | Product contract
-| `docs/plan.md`
+| xref:project:plan.adoc[Plan]
 
 | Decision record
 | `docs/adr/0001` … `0009`
 
 | Test ↔ invariant matrix
-| `docs/testing.md`
+| xref:reference:testing.adoc[Testing]
 
 | Operator curl flow
 | xref:operations:operator-runbook.adoc[Operator Runbook]
 
 | Keycloak quirks we rely on
-| `docs/keycloak-behaviour.md`
+| xref:reference:keycloak-behaviour.adoc[Keycloak behaviour]
 
 | HTTP contracts
 | `docs/api/*.yaml`

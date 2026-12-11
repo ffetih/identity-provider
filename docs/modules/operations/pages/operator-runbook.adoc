@@ -120,7 +120,7 @@ curl -fsS -X POST http://localhost:8180/realms/acme/protocol/openid-connect/toke
   -d 'client_secret=<CLIENT_SECRET>' | jq '{token_type, expires_in}'
 ----
 
-From here the tenant backend takes over: see the link:https://github.com/ffetih/identity-provider/blob/main/docs/tenant-api-guide.md[Tenant API Guide].
+From here the tenant backend takes over: see the xref:reference:tenant-api-guide.adoc[Tenant API Guide].
 
 [[4-list-and-inspect-tenants]]
 == 4. List and inspect tenants

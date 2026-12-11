@@ -12,7 +12,7 @@ against a single static `platform` realm, the Tenant API serves an open-ended se
 of onboarded tenants and must enforce:
 
 - **I5 (cross-tenant isolation):** a credential of Tenant A receives `401` on
-  every `/v1/tenants/{B}/...` endpoint (amended from `403` in `plan.md` so
+  every `/v1/tenants/{B}/...` endpoint (amended from `403` in the plan (`docs/modules/project/pages/plan.adoc`) so
   cross-tenant and unknown-tenant responses stay identical).
 - **I9 (suspended tenant refused everywhere):** ADR-0004 notes that disabling a
   tenant's realm stops new token issuance immediately, but access tokens already
@@ -163,7 +163,7 @@ reason.
   `GET /admin/realms/{tenantId}` call to Keycloak. A motivated caller could
   still craft unsigned fake JWTs with matching `iss` to amplify load on
   Keycloak; mitigating that belongs to ingress/API rate limiting (open question
-  in `docs/plan.md` §7).
+  in `docs/modules/project/pages/plan.adoc` §7).
 - If Keycloak is unreachable, Tenant API requests fail closed rather than
   serving stale auth state.
 - **When to revisit:** add a short-TTL cache (with explicit invalidation on

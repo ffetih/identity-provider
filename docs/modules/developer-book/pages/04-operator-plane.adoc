@@ -45,7 +45,7 @@ Token from a tenant realm with a forged role claim? Signature fails — wrong JW
 | `GET /v1/operator/tenants`
 | List managed tenants
 
-| `GET /v1/operator/tenants/{id}`
+| `GET /v1/operator/tenants/\{id}`
 | Inspect one tenant
 
 | `POST .../suspend`

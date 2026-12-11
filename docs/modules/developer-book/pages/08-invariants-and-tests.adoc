@@ -2,7 +2,7 @@
 = Invariants: the house rules with automated bouncers
 
 Most codebases have "we should probably…" comments. This one has **I1–I11**
-and a verification matrix in `docs/testing.md` that names the test which
+and a verification matrix in xref:reference:testing.adoc[Testing] that names the test which
 proves each rule — plus a "breaks when" mutation hint.
 
 That culture is the product.
@@ -78,7 +78,7 @@ not proven yet.
 * Every test class: Javadoc naming the ADR/invariant + `@DisplayName`
 * Every test method: `@DisplayName` states observable behaviour
 * Surefire/Failsafe use phrased names in XML — CI "Test results" stays readable
-* Characterization tests pin Keycloak quirks (`docs/keycloak-behaviour.md`)
+* Characterization tests pin Keycloak quirks (xref:reference:keycloak-behaviour.adoc[Keycloak behaviour])
 * `ArchitectureTest` (ArchUnit) fails the build on package cycles or outward
   dependencies
 
@@ -100,7 +100,7 @@ You "accidentally" log `credential.clientSecret()` in
 
 Which test should go red first?
 
-_Look at the I10 rows in `docs/testing.md` — e.g.
+_Look at the I10 rows in xref:reference:testing.adoc[Testing] — e.g.
 `OperatorTenantControllerTest#returns409WhenTenantAlreadyExistsAndNeverRepeatsOrLogsSecret`
 and friends. If nothing goes red, the matrix has a hole; fix the matrix, not
 your conscience._
@@ -125,4 +125,4 @@ Coverage report: `target/site/jacoco/index.html` (also uploaded in CI).
 * Real Keycloak ITs are mandatory for auth wiring.
 * Display names and the verification matrix are documentation.
 * OpenAPI snapshots enforce contract + I11.
-* If you add a rule, add a row to `docs/testing.md`.
+* If you add a rule, add a row to xref:reference:testing.adoc[the verification matrix].

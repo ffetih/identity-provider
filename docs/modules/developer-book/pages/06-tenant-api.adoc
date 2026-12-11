@@ -18,7 +18,7 @@ JwtDecoder.** That's how cross-tenant bugs are born. ADR-0006 is the seatbelt.
 
 For every request under `/v1/tenants/**`:
 
-. Parse `{tenantId}` with `TenantId` rules. Invalid / reserved → `401`
+. Parse `\{tenantId}` with `TenantId` rules. Invalid / reserved → `401`
   (before any store lookup).
 . Cheap pre-filter: bearer present? JWT-shaped? Unverified `iss` equals the
   *expected* issuer for that path tenant? Else `401`.
@@ -64,7 +64,7 @@ configuration(@AuthenticatedTenant Tenant tenant) { ... }
 ----
 
 The argument resolver ensures the authenticated tenant matches the path
-`{tenantId}`. Mismatch → `AccessDeniedException`. Don't re-implement this
+`\{tenantId}`. Mismatch → `AccessDeniedException`. Don't re-implement this
 with string compares in every method.
 
 == What's exposed today
@@ -107,7 +107,7 @@ The point: path drives trust, not the token's self-description._
 
 == Bullet Points
 
-* Path `{tenantId}` chooses trust — not the JWT's unverified `iss`.
+* Path `\{tenantId}` chooses trust — not the JWT's unverified `iss`.
 * Unknown / provisioning / cross-tenant → **401** (I5 shape).
 * Suspended + still-valid JWT → **403** on Tenant API (I9).
 * Use `@AuthenticatedTenant`; don't freestyle path binding.

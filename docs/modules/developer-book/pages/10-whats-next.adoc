@@ -38,7 +38,7 @@
 
 * Enforce **I1–I3** at the Ingress layer: expose only tenant OIDC endpoints and
   the Tenant API — never Keycloak Admin Console/API, `master`/`platform` OIDC,
-  `/realms/{tenant}/account`, or the Operator API
+  `/realms/\{tenant}/account`, or the Operator API
 * Ship `themes/identity-provider` into the cluster deployment (image layer or
   mounted volume) so the unbranded login theme works outside local Compose
 * Keep all secrets encrypted with SOPS + age in GitOps manifests
@@ -52,7 +52,7 @@
 
 * Do tenants need rate limits / quotas on the Tenant API in v1?
 
-If you invent an answer in code without updating `docs/plan.md`, future
+If you invent an answer in code without updating xref:project:plan.adoc[the plan], future
 oncall will invent a different answer. Prefer one written decision.
 
 == How to keep the codebase (and your brain) happy
@@ -60,7 +60,7 @@ oncall will invent a different answer. Prefer one written decision.
 . Change behaviour → change/add a test with a display name humans can read
 . Change a public schema → update OpenAPI snapshot
 . Change a security property → update ADR or add a new ADR (ADR-0010+)
-. Change an invariant → update `docs/testing.md` matrix *in the same PR*
+. Change an invariant → update the xref:reference:testing.adoc[verification matrix] *in the same PR*
 
 [sidebar]
 .Final pep talk

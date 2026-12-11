@@ -1,0 +1,4 @@
+* Project
+** xref:plan.adoc[Architecture and v1 plan]
+** Releases
+*** xref:release-v0.5.0.adoc[v0.5.0]
