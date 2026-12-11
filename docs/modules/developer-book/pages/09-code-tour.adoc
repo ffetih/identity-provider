@@ -5,13 +5,14 @@ Package layout under `src/main/java/io/tech/siose/identityprovider/`:
 
 [source,text]
 ----
-api/          ProblemDetail handler, OpenAPI config, problem type URIs
+api/          ProblemDetail handler, OpenAPI config, problem type URIs, CorrelationIdFilter
+audit/        @Audited, AuditInterceptor, AuditLog: one log line per state change (ADR-0016)
 bootstrap/    @Profile("bootstrap") one-shot wiring
 client/       Tenant OIDC client domain (types, service, store port)
-keycloak/     Adapters + Admin REST DTOs + bootstrap + MasterTokenClient
+keycloak/     Adapters + Admin REST DTOs + bootstrap + MasterTokenClient; engine-call spans
 operator/     Operator HTTP controllers
 role/         Tenant RBAC role domain (types, service, store port, I7 guard)
-security/     Filter chains, tenant resolver, converters, handlers
+security/     Filter chains, tenant resolver, converters, handlers; refused-request audit
 shared/       Transport-neutral error categories (depends on nothing)
 tenant/       Tenant domain (id, status, onboarding, lifecycle, store port)
 tenantapi/    Tenant HTTP controllers (configuration, clients, users, roles)
@@ -20,13 +21,33 @@ user/         Tenant user domain (types, service, store port, temporary password
 
 == Dependency direction (draw this on a whiteboard)
 
-[source,text]
-----
-operator, tenantapi, security, api  ──┐   (HTTP, auth, error mapping)
-                                      ├──>  tenant, client, user, role  ──>  shared
-keycloak                            ──┘   (adapter: implements the store ports)
-bootstrap ──> keycloak                     (one-shot startup wiring)
-----
+[.mermaid]
+....
+flowchart TB
+  subgraph edge["The edge: HTTP, auth, error mapping"]
+    direction LR
+    operator
+    tenantapi
+    security
+    api
+  end
+  subgraph domain["The domain"]
+    direction LR
+    tenant
+    client
+    user
+    role
+  end
+  keycloak["keycloak<br/>adapter: implements the store ports"]
+  bootstrap["bootstrap<br/>one-shot startup wiring"]
+  audit["audit<br/>cross-cutting, depends on none of ours"]
+  shared["shared<br/>depends on nothing"]
+  edge --> domain
+  keycloak --> domain
+  bootstrap --> keycloak
+  domain --> shared
+  operator & tenantapi & security --> audit
+....
 
 Every arrow points *inward*, towards the domain:
 
@@ -37,6 +58,8 @@ Every arrow points *inward*, towards the domain:
 * Domain packages (`tenant`, `client`, `user`, `role`) must *not* depend on
   Spring Web, HTTP concepts, or Keycloak JSON types.
 * `shared` depends on no other package of ours.
+* `audit` is used only by the edge (controllers mark methods `@Audited`, security records
+  refused requests) and imports none of our packages, so it can never pull the domain outward.
 * Only `+keycloak/*+` speaks Admin REST.
 
 These rules are not just a drawing: `ArchitectureTest` (ArchUnit) fails the
@@ -44,6 +67,48 @@ build on a package cycle or an outward dependency.
 
 If you find yourself importing `ClientRepresentation` into `tenantapi`, stop:
 that type belongs to the adapter, and the controller should only see domain types.
+
+== One request, three threads to follow it by
+
+When something goes wrong in production, nobody attaches a debugger. You follow a request by
+what it left behind: a correlation id, an audit line and a trace. Here's where each one is made:
+
+[.mermaid]
+....
+sequenceDiagram
+  autonumber
+  participant C as Caller
+  participant F as CorrelationIdFilter (api)
+  participant S as Security chain (security)
+  participant K as Controller + AuditInterceptor
+  participant E as Keycloak adapter (keycloak)
+  C->>F: request (maybe X-Correlation-Id)
+  F->>F: keep a safe id or make one, put it in the MDC
+  F->>S: every log line from here carries correlationId
+  alt token missing, bad or for another tenant
+    S-->>C: 401 / 403 problem + X-Correlation-Id
+    Note over S: audit line auth.rejected or access.denied
+  else allowed
+    S->>K: @Audited("client.create")
+    K->>E: Admin REST call (a child span, query string removed)
+    E-->>K: result
+    K-->>C: response + X-Correlation-Id
+    Note over K: afterCompletion: audit line with the final status
+  end
+....
+
+* *Correlation id* (`api/CorrelationIdFilter`): registered first, so even a 401 carries it. The
+  caller gets it back as `X-Correlation-Id`; that's all a caller ever sees (ADR-0019 §6).
+* *Audit line* (`audit/AuditLog`): one line on the `AUDIT` logger (JSON with `"audit": true` in the cluster),
+  identifiers only, never bodies, tokens or secrets (I10). It also counts toward the
+  `identity.provider.audit.events` metric, tagged by action and outcome only.
+* *Trace*: Spring's observations make the spans, OTLP carries them out. Two classes keep the
+  traces clean: `keycloak/QueryFreeClientRequestObservationConvention` drops query strings
+  (`?username=…`) from engine-call spans, and `security/SecurityObservationsInsideRequests` stops
+  probes and scrapes on port 9000 from starting traces of their own (ADR-0019).
+
+The log line has the `traceId`, so the correlation id leads you to the log, and the log leads you
+to the trace. The xref:operations:operator-runbook.adoc[operator runbook] has the log queries.
 
 == Patterns you'll see on repeat
 
@@ -56,6 +121,8 @@ that type belongs to the adapter, and the controller should only see domain type
 * **`toString()` overrides** that redact secrets (I10).
 * **`@ConditionalOnWebApplication`** so bootstrap profile doesn't load MVC
   security chains.
+* **`@Audited("thing.verb")`** on every state-changing controller method; reads are not
+  audited.
 
 == Adding a new Tenant API resource (checklist)
 
@@ -66,6 +133,7 @@ that type belongs to the adapter, and the controller should only see domain type
 . Domain exceptions extend a `shared` base class (not found, conflict,
   forbidden, validation) with a stable `code`; add the matching `ProblemTypes`
   constant for tests. No new handler method is needed.
+. `@Audited("resource.verb")` on every method that changes state
 . OpenAPI annotations → update snapshot YAML
 . Unit tests + Keycloak IT + rows in xref:reference:testing.adoc[the verification matrix]
 . Guard any I7/I8/I9/I10/I11 implications explicitly
@@ -90,5 +158,6 @@ writing `TenantClientServiceTest` will thank present-you.
 * Domain inside; Keycloak at the edge; HTTP at the edge.
 * Ports + adapters keep I11 possible.
 * Bootstrap is isolated by Spring profile.
+* Correlation id → audit line → trace: three threads, made in `api`, `audit` and the observations.
 * New features copy the clients sandwich.
 * Tests and verification-matrix rows ship with the feature, not "later."

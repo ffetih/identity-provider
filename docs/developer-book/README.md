@@ -2,6 +2,11 @@
 
 AsciiDoc developer book: a conversational mental model of the system for contributors.
 
+Read it on the documentation site (`npm run docs`, then the *Developer book* module): that's where
+its Mermaid diagrams are drawn and its links to the other modules work. The standalone build below
+is an offline or PDF copy; there the diagrams show as their text and cross-module links don't
+resolve.
+
 ## Render HTML
 
 Requires [Asciidoctor](https://asciidoctor.org/) on your `PATH`:

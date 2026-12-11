@@ -1,7 +1,7 @@
 [[app-cheat]]
 = Cheat sheet (stick this near your monitor)
 
-== URLs (local)
+== URLs: Compose (part one of Chapter 3)
 
 [cols="1,2", options="header"]
 |===
@@ -25,6 +25,37 @@
 | Platform account console
 | `/realms/platform/account`
 |===
+
+== URLs: k3d cluster (part two of Chapter 3)
+
+[cols="1,2", options="header"]
+|===
+| What | Where
+
+| Public door (Tenant API, tenant OIDC)
+| `http://id.localtest.me:8080`, no forward needed
+
+| Operator door: `platform` realm
+| `http://localhost:8180` after `port-forward svc/keycloak 8180:8080`
+
+| Operator door: facade
+| `http://localhost:8081` after `port-forward svc/identity-provider 8081:8080 9000:9000`
+
+| Facade health and metrics
+| `http://localhost:9000/actuator/health`, same forward
+
+| Argo CD
+| `https://localhost:8443`
+
+| Grafana, Prometheus
+| `http://localhost:3000`, `http://localhost:9090`
+
+| OpenSearch Dashboards, Jaeger (OpenSearch profile)
+| `http://localhost:5601`, `http://localhost:16686`
+|===
+
+Every forward and the password one-liners are in xref:operations:daily-access.adoc[Daily access].
+A forward dies silently when its pod is replaced: `pgrep -af port-forward`, then start it again.
 
 == Audiences & clients
 
@@ -60,7 +91,7 @@
 |===
 | Need | Open
 
-| Product contract
+| Product contract, roadmap
 | xref:project:plan.adoc[Plan]
 
 | Decision record
@@ -69,11 +100,23 @@
 | Test ↔ invariant matrix
 | xref:reference:testing.adoc[Testing]
 
-| Operator curl flow
-| xref:operations:operator-runbook.adoc[Operator Runbook]
+| Calling the Tenant API from a tenant backend
+| xref:reference:tenant-api-guide.adoc[Tenant API Guide]
 
 | Keycloak quirks we rely on
 | xref:reference:keycloak-behaviour.adoc[Keycloak behaviour]
+
+| What a manifest in `deploy/` does
+| xref:platform:index.adoc[How the deployment works]
+
+| Operator curl flow, audit log, alerts
+| xref:operations:operator-runbook.adoc[Operator Runbook]
+
+| Lost access, rotating platform secrets
+| xref:operations:recovery-runbook.adoc[Recovery and Rotation Runbook]
+
+| Port-forwards, passwords, tokens
+| xref:operations:daily-access.adoc[Daily access]
 
 | HTTP contracts
 | `docs/api/*.yaml`
@@ -85,4 +128,8 @@
 * Secrets leave the building once; logs never RSVP them.
 * Public JSON does not say Keycloak (issuer URL exempt).
 * MockMvc `jwt()` is not cryptographic proof.
-* New feature = domain + adapter + controller + handler + snapshot + matrix row.
+* New feature = domain + adapter + controller + `@Audited` + snapshot + matrix row.
+* A new public route is an ADR-0013 change; `verify-ingress.sh` has the last word.
+* The cluster mirrors Git: a `kubectl edit` is undone, a merged `newTag` is not.
+* Follow a request: correlation id → log line → `traceId` → trace.
+* Callers get an `X-Correlation-Id`, never a link into the monitoring stack.

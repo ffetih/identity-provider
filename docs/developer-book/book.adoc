@@ -94,6 +94,7 @@ include::../modules/developer-book/pages/a-cheat-sheet.adoc[]
 [colophon]
 == Colophon
 
-Written in AsciiDoc so it can grow into an Antora site later (plan Phase 6).
+Written in AsciiDoc, and now also a module of the documentation site (Antora), where its
+Mermaid diagrams are drawn; this standalone build shows them as text.
 Tone inspired by the Head First series: conversation first, jargon second,
 invariants forever.
