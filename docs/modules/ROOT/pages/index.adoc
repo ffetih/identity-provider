@@ -7,8 +7,8 @@ directly with OpenID Connect.
 
 [IMPORTANT]
 ====
-This site is being built. Today it holds the developer book; the runbooks, the drills, the API
-guide and the architecture decisions move here next.
+This site is being built. Today it holds the developer book and the first drill; the runbooks,
+the API guide and the architecture decisions move here next.
 ====
 
 == Where to start
@@ -16,6 +16,10 @@ guide and the architecture decisions move here next.
 Developer book::
 A conversational tour of the system for contributors, from the two planes to the code layout.
 Start with xref:developer-book:00-how-to-use-this-book.adoc[How to use this book].
+
+Drills::
+Runbooks practised on the live cluster, one step at a time, with what each step showed.
+xref:operations:drill-d1-profile-round-trip.adoc[D1: switch the monitoring profile and back].
 
 == Build this site
 
