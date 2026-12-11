@@ -3,28 +3,32 @@
 
 If you remember only one diagram from this book, make it this one.
 
-[source,text]
-----
-                    Internet (eventually)
-                            |
-          +-----------------+------------------+
-          |                                    |
-          v                                    v
- /v1/tenants/{id}/...              Tenant OIDC only
- (Tenant Management API)           login / token / JWKS / discovery
-          |                                    |
-          v                                    |
-   +--------------+     private Admin API      |
-   | Spring Boot  |--------------------------->|  Keycloak
-   | Facade       |                            |  + PostgreSQL
-   +--------------+                            |
-          ^
-          |  kubectl port-forward (no public Ingress)
- /v1/operator/...
-----
+[.mermaid]
+....
+flowchart TB
+  net(["Internet<br/>tenant backends, end users' browsers"])
+  traefik{{"Public door: Traefik allowlist<br/>id.localtest.me"}}
+  never["Never routed, Traefik's own 404<br/>/admin, master and platform realms,<br/>/v1/operator, /actuator"]:::blocked
+  subgraph A["Plane A: management, our code"]
+    facade["Spring Boot facade<br/>Tenant API, Operator API"]
+  end
+  subgraph B["Plane B: OIDC, Keycloak"]
+    kc["Keycloak + PostgreSQL<br/>tenant realms: login, token, JWKS, discovery"]
+  end
+  ops(["Operator<br/>kubectl port-forward"])
+  net --> traefik
+  traefik -->|"/v1/tenants/{id}/..."| facade
+  traefik -->|"/realms/{tenant}/ OIDC endpoints only"| kc
+  traefik -.->|"anything else"| never
+  facade -->|"private Admin API<br/>service account in master"| kc
+  ops -.->|"/v1/operator/..."| facade
+  ops -.->|"platform realm"| kc
+  classDef blocked fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+....
 
-Left side = *Management plane* (our code). +
-Right side = *OIDC / Auth plane* (Keycloak protocol endpoints).
+Plane A = *Management plane* (our code). +
+Plane B = *OIDC / Auth plane* (Keycloak protocol endpoints). +
+The operator never comes through the public door: the dashed lines are a `kubectl port-forward`.
 
 ADR-0001 carved this in stone so we don't accidentally invent a third plane
 called "just this one admin shortcut."
@@ -53,7 +57,7 @@ Owns:
 * Discovery + JWKS
 * Login themes / login-actions
 
-Must *never* expose publicly (Phase 5 Ingress allowlist — invariants I1–I3):
+Must *never* be public (the Ingress allowlist, invariants I1–I3, checked by `deploy/verify-ingress.sh`):
 
 * `+/admin/**+` and Admin Console
 * `master` and `platform` realm OIDC paths
@@ -62,8 +66,9 @@ Must *never* expose publicly (Phase 5 Ingress allowlist — invariants I1–I3):
 [CAUTION]
 ====
 In local Compose, Keycloak is bound to `127.0.0.1:8180`. That is a *dev
-convenience*, not the production exposure model. Production story = cluster
-internal Admin API + strict Ingress allowlist.
+convenience*, not the exposure model. The exposure model is the diagram above, and the k3d
+cluster runs exactly that: the Admin API only inside the cluster, a strict allowlist at the door
+(Chapter 3, part two, and xref:platform:network.adoc[The network]).
 ====
 
 == Realms you must keep straight
