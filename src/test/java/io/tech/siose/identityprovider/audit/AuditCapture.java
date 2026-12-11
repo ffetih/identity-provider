@@ -40,9 +40,14 @@ public final class AuditCapture implements AutoCloseable {
         return new AuditCapture();
     }
 
-    /** Each audit line's key-value pairs plus its MDC correlation id, in order. */
+    /** Each audit line's key-value pairs plus its MDC tenant and correlation id, in order. */
     public List<Map<String, Object>> events() {
         return appender.list.stream().map(AuditCapture::fields).toList();
+    }
+
+    /** The logging events themselves, for checks on how a line is rendered. */
+    public List<ILoggingEvent> rawEvents() {
+        return List.copyOf(appender.list);
     }
 
     /** The formatted messages, for checks over the whole line. */
@@ -65,9 +70,11 @@ public final class AuditCapture implements AutoCloseable {
         if (pairs != null) {
             pairs.forEach(pair -> fields.put(pair.key, pair.value));
         }
-        String correlationId = event.getMDCPropertyMap().get("correlationId");
-        if (correlationId != null) {
-            fields.put("correlationId", correlationId);
+        for (String key : List.of("tenantId", "correlationId")) {
+            String value = event.getMDCPropertyMap().get(key);
+            if (value != null) {
+                fields.put(key, value);
+            }
         }
         return fields;
     }

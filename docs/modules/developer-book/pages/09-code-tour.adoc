@@ -5,7 +5,7 @@ Package layout under `src/main/java/io/tech/siose/identityprovider/`:
 
 [source,text]
 ----
-api/          ProblemDetail handler, OpenAPI config, problem type URIs, CorrelationIdFilter
+api/          ProblemDetail handler, OpenAPI config, problem type URIs, correlation id and tenant in the MDC
 audit/        @Audited, AuditInterceptor, AuditLog: one log line per state change (ADR-0016)
 bootstrap/    @Profile("bootstrap") one-shot wiring
 client/       Tenant OIDC client domain (types, service, store port)
@@ -99,6 +99,9 @@ sequenceDiagram
 
 * *Correlation id* (`api/CorrelationIdFilter`): registered first, so even a 401 carries it. The
   caller gets it back as `X-Correlation-Id`; that's all a caller ever sees (ADR-0019 §6).
+* *Tenant in the MDC* (`api/TenantLogContextInterceptor`): once the handler is mapped, the
+  path's `\{tenantId}` goes into the MDC, so the controller's and the adapters' lines carry
+  `tenantId` like the audit line (ADR-0016 §2).
 * *Audit line* (`audit/AuditLog`): one line on the `AUDIT` logger (JSON with `"audit": true` in the cluster),
   identifiers only, never bodies, tokens or secrets (I10). It also counts toward the
   `identity.provider.audit.events` metric, tagged by action and outcome only.

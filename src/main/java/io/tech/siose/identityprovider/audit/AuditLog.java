@@ -16,6 +16,11 @@ import org.springframework.web.util.UriUtils;
  * lines from application lines. The message repeats them for the human-readable console format.
  * The correlation id comes from the MDC set by {@code CorrelationIdFilter}.
  *
+ * <p>The tenant goes into the MDC for the line, not in a key-value pair. During a request
+ * {@code TenantLogContextInterceptor} already has it there, and Spring Boot's ECS JSON refuses a
+ * name that is both an MDC entry and a key-value pair ("Duplicate nested pairs"): the line would
+ * be lost. One source for {@code tenantId} also means one JSON field for every line of the request.
+ *
  * <p>Each record also counts toward {@value #EVENTS_METRIC}, tagged with the action and the outcome
  * only (ADR-0017): enough to graph and alert on, for example, a burst of {@code auth.rejected},
  * without putting tenants or actors into metric labels. The log line stays the place for details.
@@ -27,6 +32,8 @@ public class AuditLog {
 
     private static final Logger log = LoggerFactory.getLogger(LOGGER_NAME);
     private static final int MAX_VALUE_LENGTH = 200;
+    // The same MDC key as TenantLogContextInterceptor's (the audit package depends on no other).
+    private static final String TENANT_ID = "tenantId";
 
     private final MeterRegistry meterRegistry;
 
@@ -52,19 +59,24 @@ public class AuditLog {
                 .addKeyValue("actorType", event.actor().type())
                 .addKeyValue("actor", safe(event.actor().id()))
                 .addKeyValue("resource", resource);
+        String requestTenantId = MDC.get(TENANT_ID);
         if (tenantId != null) {
-            line = line.addKeyValue("tenantId", tenantId);
+            MDC.put(TENANT_ID, tenantId);
         }
-        line.log(
-                "AUDIT {} {} (status={}) actor={}:{} tenant={} resource={} correlationId={}",
-                event.action(),
-                event.outcome().value(),
-                event.httpStatus(),
-                event.actor().type(),
-                safe(event.actor().id()),
-                tenantId == null ? "-" : tenantId,
-                resource,
-                MDC.get("correlationId"));
+        try {
+            line.log(
+                    "AUDIT {} {} (status={}) actor={}:{} tenant={} resource={} correlationId={}",
+                    event.action(),
+                    event.outcome().value(),
+                    event.httpStatus(),
+                    event.actor().type(),
+                    safe(event.actor().id()),
+                    tenantId == null ? "-" : tenantId,
+                    resource,
+                    MDC.get("correlationId"));
+        } finally {
+            restoreTenantId(requestTenantId);
+        }
         if (meterRegistry != null) {
             meterRegistry
                     .counter(
@@ -74,6 +86,15 @@ public class AuditLog {
                             "outcome",
                             event.outcome().value())
                     .increment();
+        }
+    }
+
+    /** Leaves the MDC as the request had it: the interceptor's tenant, or none. */
+    private static void restoreTenantId(String requestTenantId) {
+        if (requestTenantId != null) {
+            MDC.put(TENANT_ID, requestTenantId);
+        } else {
+            MDC.remove(TENANT_ID);
         }
     }
 
