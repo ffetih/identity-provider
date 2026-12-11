@@ -7,3 +7,4 @@ start_page: ROOT:index.adoc
 nav:
   - modules/ROOT/nav.adoc
   - modules/developer-book/nav.adoc
+  - modules/operations/nav.adoc
