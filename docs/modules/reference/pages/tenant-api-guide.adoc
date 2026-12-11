@@ -1,6 +1,6 @@
 = Tenant API Guide
 
-How a tenant's backend uses the Tenant Management API (`/v1/tenants/\{tenantId}/**`) once an operator has onboarded the tenant. This picks up where the xref:operations:operator-runbook.adoc[Operator Runbook] ends: the operator has run step 3 and handed you the one-time `clientSecret` of your `tenant-management` client.
+How a tenant's backend uses the Tenant Management API (`+/v1/tenants/{tenantId}/**+`) once an operator has onboarded the tenant. This picks up where the xref:operations:operator-runbook.adoc[Operator Runbook] ends: the operator has run step 3 and handed you the one-time `clientSecret` of your `tenant-management` client.
 
 The examples use tenant `acme`, the facade at `http://localhost:8080`, and Keycloak's token endpoint at `http://localhost:8180`, as in a local setup. The full contract is in link:https://github.com/ffetih/identity-provider/blob/main/docs/api/tenant-api.yaml[`docs/api/tenant-api.yaml`].
 
@@ -24,7 +24,7 @@ TENANT_TOKEN=$(curl -fsS -X POST http://localhost:8180/realms/acme/protocol/open
   -d "client_secret=$TENANT_SECRET" | jq -r .access_token)
 ----
 
-Tokens live 5 minutes; request a new one when it expires. A token of tenant `acme` works only on `/v1/tenants/acme/**`: on any other tenant's path it gets `401` (I5).
+Tokens live 5 minutes; request a new one when it expires. A token of tenant `acme` works only on `+/v1/tenants/acme/**+`: on any other tenant's path it gets `401` (I5).
 
 [[2-read-your-oidc-configuration]]
 == 2. Read your OIDC configuration
@@ -118,7 +118,7 @@ curl -fsS http://localhost:8080/v1/tenants/acme/users/$USER_ID/roles \
   -H "Authorization: Bearer $TENANT_TOKEN" | jq .
 ----
 
-* Role names are 2–64 lowercase characters and may contain `.`, `_`, `:` and `-`. Keycloak's built-in names (`offline_access`, `uma_authorization`, `default-roles-*`) are reserved.
+* Role names are 2–64 lowercase characters and may contain `.`, `_`, `:` and `-`. Keycloak's built-in names (`offline_access`, `uma_authorization`, `+default-roles-*+`) are reserved.
 * Only roles created through this API exist for you: built-in and admin roles can't be read or assigned (I7, ADR-0008).
 * Assign (`PUT`) and unassign (`DELETE`) are idempotent. Deleting a role removes it from every user.
 

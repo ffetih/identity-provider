@@ -31,13 +31,13 @@ bootstrap ──> keycloak                     (one-shot startup wiring)
 Every arrow points *inward*, towards the domain:
 
 * Controllers and security depend on domain services, never the other way round.
-* `keycloak/*` depends on the domain because it *implements* its ports
+* `+keycloak/*+` depends on the domain because it *implements* its ports
   (`TenantStore`, `TenantClientStore`, `TenantUserStore`, `TenantRoleStore`);
   the domain never imports it.
 * Domain packages (`tenant`, `client`, `user`, `role`) must *not* depend on
   Spring Web, HTTP concepts, or Keycloak JSON types.
 * `shared` depends on no other package of ours.
-* Only `keycloak/*` speaks Admin REST.
+* Only `+keycloak/*+` speaks Admin REST.
 
 These rules are not just a drawing: `ArchitectureTest` (ArchUnit) fails the
 build on a package cycle or an outward dependency.

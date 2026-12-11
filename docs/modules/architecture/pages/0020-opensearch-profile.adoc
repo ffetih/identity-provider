@@ -38,7 +38,7 @@ Audit lines are found in Dashboards → Discover with `json.audit:true`, by tena
 [[4-jaeger-for-traces-read-in-its-own-ui]]
 === 4. Jaeger for traces, read in its own UI
 
-The `traces-jaeger` component installs Jaeger v2 (chart `jaeger` 4.21.0, Jaeger 2.23, built on the OpenTelemetry Collector) as one all-in-one process that stores spans in OpenSearch (`jaeger-span-*`, `jaeger-service-*`). The component points the `traces-backend` Service at Jaeger's OTLP gRPC port, so the shared Collector (xref:0019-tracing.adoc[ADR-0019] §2) and its masking rule (xref:0019-tracing.adoc[ADR-0019] §5) are unchanged.
+The `traces-jaeger` component installs Jaeger v2 (chart `jaeger` 4.21.0, Jaeger 2.23, built on the OpenTelemetry Collector) as one all-in-one process that stores spans in OpenSearch (`+jaeger-span-*+`, `+jaeger-service-*+`). The component points the `traces-backend` Service at Jaeger's OTLP gRPC port, so the shared Collector (xref:0019-tracing.adoc[ADR-0019] §2) and its masking rule (xref:0019-tracing.adoc[ADR-0019] §5) are unchanged.
 
 Traces are read in Jaeger's UI (`port-forward svc/jaeger 16686`), not in Grafana. Grafana's Jaeger plugin reads Jaeger's internal `/api`, which Jaeger 2.23 no longer answers (`GET /api/services` is 404; only the documented `/api/v3` answers). Grafana's gRPC mode for Jaeger (`jaegerEnableGrpcEndpoint`) is a public preview; this is reconsidered when it is stable (#142).
 
@@ -55,10 +55,10 @@ Switching is a pull request that changes the profile line. Argo CD installs the 
 [[6-retention-and-replicas-from-git]]
 === 6. Retention and replicas, from Git
 
-* *Retention like the Grafana profile.* Two ISM policies delete daily indices by age: `logs-7d` (`identity-provider-*`, `security-auditlog-*`) and `traces-3d` (`jaeger-span-*`, `jaeger-service-*`), as Loki and Tempo keep them. A policy's `ism_template` attaches it to indices created later.
-* *No replica for Fluent Bit's indices.* An index template sets `number_of_replicas: 0` for `identity-provider-*`; Jaeger sets it for its own.
+* *Retention like the Grafana profile.* Two ISM policies delete daily indices by age: `logs-7d` (`+identity-provider-*+`, `+security-auditlog-*+`) and `traces-3d` (`+jaeger-span-*+`, `+jaeger-service-*+`), as Loki and Tempo keep them. A policy's `ism_template` attaches it to indices created later.
+* *No replica for Fluent Bit's indices.* An index template sets `number_of_replicas: 0` for `+identity-provider-*+`; Jaeger sets it for its own.
 * *Applied by a Job.* The files are in `components/storage-opensearch/setup/`; the `opensearch-setup` Job (an Argo CD PostSync hook) applies them after every sync, waits for OpenSearch first, and also attaches the policies to existing indices and moves them to a policy's latest version. Every call is idempotent, so Git stays the source.
-* *Data is deleted by hand, once.* Indices no policy matches, like the `jaeger-jaeger-*` ones from before #143, are deleted with one documented call, not by the Job.
+* *Data is deleted by hand, once.* Indices no policy matches, like the `+jaeger-jaeger-*+` ones from before #143, are deleted with one documented call, not by the Job.
 
 == Alternatives considered
 

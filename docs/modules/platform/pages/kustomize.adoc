@@ -1,0 +1,176 @@
+= Kustomize: one base, one overlay
+:description: How deploy/base and deploy/overlays/local become the manifests Argo CD applies.
+
+Kustomize builds plain YAML out of plain YAML: no templates, no variables. A *base* holds what
+every environment shares; an *overlay* points at the base and adds or changes what one environment
+needs. `kustomize build` prints the result, and that result is what Argo CD applies.
+
+[.mermaid]
+....
+flowchart TB
+  base["deploy/base<br/>namespace, ConfigMap,<br/>Postgres, Keycloak, facade,<br/>bootstrap Job, NetworkPolicies"]
+  overlay["deploy/overlays/local<br/>Ingress routes, middleware,<br/>image tags"]
+  sops["secret.enc.yaml<br/>(encrypted)"]
+  ksops{{"KSOPS generator<br/>decrypts in memory"}}
+  build["kustomize build"]
+  out[("one stream of manifests<br/>Deployments, Services,<br/>Secret, IngressRoutes, ...")]
+  base --> overlay --> build
+  sops --> ksops --> build
+  build --> out
+....
+
+== The base
+
+.deploy/base/kustomization.yaml
+[source,yaml]
+----
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels: # <1>
+  - pairs:
+      app.kubernetes.io/part-of: identity-provider
+    includeSelectors: false # <2>
+    includeTemplates: true # <3>
+resources: # <4>
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - keycloak.yaml
+  - bootstrap-job.yaml
+  - identity-provider.yaml
+  - networkpolicies.yaml
+----
+<1> One label added to every object, so `kubectl get all -l app.kubernetes.io/part-of=identity-provider`
+finds the whole application.
+<2> Not added to selectors: a Deployment's `spec.selector` can't change after creation, and adding a
+label there later would make every Deployment fail to update.
+<3> Added to pod templates, so the pods carry it too (metrics and logs can filter on it).
+<4> The files, in order. Each is an ordinary manifest that works with `kubectl apply -f` as well.
+
+[TIP]
+.Developer view
+====
+Every manifest in `base/` is readable on its own: there is no `{{ .Values.x }}` to resolve in your
+head. To see exactly what the cluster gets, build it: `kustomize build deploy/base`.
+====
+
+== The overlay
+
+.deploy/overlays/local/kustomization.yaml
+[source,yaml]
+----
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base # <1>
+  - ingressroute.yaml # <2>
+  - strip-trace-context.yaml
+generators:
+  - ksops-generator.yaml # <3>
+images: # <4>
+  - name: ghcr.io/ffetih/identity-provider
+  # ...
+  - name: ghcr.io/ffetih/identity-provider-keycloak
+  # ...
+----
+<1> The whole base, as it is.
+<2> What only this cluster needs: the public door (Traefik routes, ADR-0013) and the middleware
+that removes incoming trace context (ADR-0019 §6).
+<3> A *generator* produces objects instead of reading them from a file. This one turns
+`secret.enc.yaml` into a Secret, decrypting it during the build (next section).
+<4> The image tags, one `newTag: "sha-…"` per image. Kustomize rewrites every `image:` field that
+names these images. CI changes these lines after each build of `main`, which is why they are left
+out of this copy.
+
+[NOTE]
+.Operator view
+====
+To roll back the facade, put the previous `newTag` back and merge: Argo CD applies the old image.
+The tag is a commit hash (`sha-…`), so every running image points at the exact source it was
+built from.
+====
+
+== The generator: secrets that never exist as files
+
+.deploy/overlays/local/ksops-generator.yaml
+[source,yaml]
+----
+apiVersion: viaduct.ai/v1
+kind: ksops
+metadata:
+  name: identity-provider-secret-generator
+  annotations:
+    config.kubernetes.io/function: | # <1>
+      exec:
+        path: ksops
+files:
+  - ./secret.enc.yaml # <2>
+----
+<1> An *exec function*: Kustomize runs the `ksops` program and takes the objects it prints. Kustomize
+allows this only with `--enable-alpha-plugins --enable-exec`.
+<2> The SOPS-encrypted file. `ksops` decrypts it with the `age` key and prints a plain Secret, which
+goes straight to the cluster; the plaintext never touches the disk.
+
+Argo CD needs both the flags and the program. Two patches to its own installation provide them:
+
+.deploy/argocd/argocd-cm-patch.yaml
+[source,yaml]
+----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  kustomize.buildOptions: --enable-alpha-plugins --enable-exec # <1>
+----
+<1> Every `kustomize build` Argo CD runs gets these flags.
+
+.deploy/argocd/argocd-repo-server-patch.yaml
+[source,yaml]
+----
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: install-ksops # <1>
+          image: viaductoss/ksops:v4.3.2
+      containers:
+        - name: argocd-repo-server
+          env:
+            - name: SOPS_AGE_KEY_FILE # <2>
+              value: /sops-age/keys.txt
+          volumeMounts:
+            - mountPath: /usr/local/bin/kustomize # <3>
+              name: custom-tools
+              subPath: kustomize
+            - mountPath: /usr/local/bin/ksops
+              name: custom-tools
+              subPath: ksops
+      volumes:
+        - name: sops-age # <4>
+          secret:
+            secretName: sops-age
+----
+<1> Before the repo server starts, an init container copies `ksops` and a matching `kustomize` into
+a shared `emptyDir`.
+<2> Where SOPS finds the private `age` key.
+<3> The repo server's own `kustomize` is replaced by the copied one, and `ksops` is put on its `PATH`.
+<4> The `age` private key, a Secret created by hand once (it is the one secret that can't come from
+Git, because it decrypts the others).
+
+[WARNING]
+.Operator view
+====
+Without `ksops` and the key, the build fails, not the secret: Argo CD shows a sync error on the
+whole Application. The same happens on a laptop: `kustomize build deploy/overlays/local` needs
+`ksops` on the `PATH` and the key in `~/.config/sops/age/keys.txt`. To look at a profile's
+Applications without decrypting anything, see Monitoring step 8 in `deploy/README.md`.
+====
+
+== Try it
+
+[source,bash]
+----
+kustomize build deploy/base | grep -E '^kind:' | sort | uniq -c    # what the base makes
+kustomize build deploy/base | grep -A3 'part-of'                    # the shared label
+----

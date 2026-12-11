@@ -56,10 +56,10 @@ Both rely on the facade writing the trace id into its log lines (§4). They exis
 [[5-query-string-values-are-masked-in-the-collector]]
 === 5. Query-string values are masked in the Collector
 
-A `transform` processor runs before batching and replaces every query value with `***`, keeping the names: `search=alice@acme.com&max=20` becomes `search=***&max=***`. It covers `url.query`, `url.full`, `http.url` and `http.target`; paths and fragments are untouched.
+A `transform` processor runs before batching and replaces every query value with `+***+`, keeping the names: `search=alice@acme.com&max=20` becomes `+search=***&max=***+`. It covers `url.query`, `url.full`, `http.url` and `http.target`; paths and fragments are untouched.
 
 * *A full mask, not a partial one.* Troubleshooting uses the route, path, status, duration, size and error events. A query value, whole, partial, hashed or reduced to its shape, adds nothing there and can still identify someone. The names stay: they show which call it was.
-* *Checked by a query.* In Tempo, `{ span.url.query =~ ".*=[^*&].*" }` lists any span with an unmasked value; empty is the expected result (deploy README, Monitoring step 5).
+* *Checked by a query.* In Tempo, `+{ span.url.query =~ ".*=[^*&].*" }+` lists any span with an unmasked value; empty is the expected result (deploy README, Monitoring step 5).
 * *Not retroactive.* Spans stored before the rule keep their values until Tempo's retention (3 days) removes them.
 
 [[6-trace-context-stops-at-the-edge-callers-get-an-id-not-a-link]]

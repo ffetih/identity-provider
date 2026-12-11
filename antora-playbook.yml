@@ -1,5 +1,5 @@
 # Builds the documentation site from this repository's working tree (docs/).
-#   npx --yes antora@3.2.3 antora-playbook.yml   ->  build/site/index.html
+#   npm ci && npm run docs   ->  build/site/index.html  (versions pinned in package.json)
 site:
   title: identity-provider
   start_page: identity-provider::index.adoc
@@ -12,10 +12,19 @@ ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
-  # Our own header (docs/supplemental-ui/partials/header-content.hbs) over the default UI's sample one.
-  supplemental_files: ./docs/supplemental-ui
+  # Our header and footer over the default UI's samples, and Mermaid for the diagrams
+  # (copied from node_modules: run `npm ci` first).
+  supplemental_files:
+    - path: partials/header-content.hbs
+      contents: ./docs/supplemental-ui/partials/header-content.hbs
+    - path: partials/footer-content.hbs
+      contents: ./docs/supplemental-ui/partials/footer-content.hbs
+    - path: js/vendor/mermaid.min.js
+      contents: ./node_modules/mermaid/dist/mermaid.min.js
 asciidoc:
   attributes:
+    # Previous / next links at the bottom of every page, in the order of the navigation.
+    page-pagination: ''
     icons: font
     experimental: ''
 output:

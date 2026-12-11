@@ -1,6 +1,6 @@
 = Operator Runbook
 
-Step-by-step commands to start the facade locally, sign in as an operator using the Device Authorization Grant (`operator-cli`), and manage tenants through the Operator API (`/v1/operator/**`).
+Step-by-step commands to start the facade locally, sign in as an operator using the Device Authorization Grant (`operator-cli`), and manage tenants through the Operator API (`+/v1/operator/**+`).
 
 Lost access, or a platform secret to rotate (the operator's password, the facade's service-account secret, Grafana's admin, the `age` key): see the xref:recovery-runbook.adoc[Recovery and Rotation Runbook].
 
@@ -15,7 +15,7 @@ Lost access, or a platform secret to rotate (the operator's password, the facade
 
 The cluster has two doors (ADR-0013):
 
-* *Public door*, `http://id.localtest.me:8080` through the Ingress: the Tenant API and tenant sign-in only. `/v1/operator/**`, `/admin/**`, and the `master` and `platform` realms answer `404` there.
+* *Public door*, `http://id.localtest.me:8080` through the Ingress: the Tenant API and tenant sign-in only. `+/v1/operator/**+`, `+/admin/**+`, and the `master` and `platform` realms answer `404` there.
 * *Operator door*, `kubectl port-forward`: the `platform` realm and the Operator API.
 
 Open the operator door in a separate terminal and keep it running:

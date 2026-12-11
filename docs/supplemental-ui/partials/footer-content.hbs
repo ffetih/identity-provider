@@ -1,0 +1,19 @@
+{{!-- Our footer, and Mermaid: diagrams are written as text in the pages ([.mermaid] literal blocks)
+      and drawn in the browser by mermaid.min.js, which the build copies from node_modules (package.json).
+      No external service at build or view time. --}}
+<footer class="footer">
+  <p>identity-provider documentation. Source: <a href="https://github.com/ffetih/identity-provider/tree/main/docs">docs/</a> in the repository.</p>
+</footer>
+<script src="{{{uiRootPath}}}/js/vendor/mermaid.min.js"></script>
+<script>
+  // Replace each whole [.mermaid] block (its outer div carries the role too) with one element of
+  // a class of its own, so Mermaid reads only the diagram text.
+  document.querySelectorAll('.literalblock.mermaid').forEach(function (block) {
+    var div = document.createElement('div')
+    div.className = 'mermaid-diagram'
+    div.textContent = block.querySelector('pre').textContent
+    block.replaceWith(div)
+  })
+  mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' })
+  mermaid.run({ querySelector: '.mermaid-diagram' })
+</script>

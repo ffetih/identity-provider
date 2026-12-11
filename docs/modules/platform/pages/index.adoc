@@ -1,0 +1,114 @@
+= How the deployment works
+:description: The deploy/ folder explained for developers and operators: what each manifest does and why.
+
+`deploy/` holds everything that runs identity-provider on Kubernetes: plain manifests composed with
+Kustomize, delivered by Argo CD, with secrets encrypted in Git. These pages read it file by file, at
+an intermediate level: you know what a Pod, a Deployment and a Service are; here is how this
+project puts them together, and why.
+
+Each page has the same parts:
+
+* a diagram of the piece,
+* the YAML itself, trimmed, with numbered callouts (a CI check keeps these copies equal to the files),
+* a *developer view*: what it means for the application and its code,
+* an *operator view*: which setting changes what, and where it breaks.
+
+== The big picture
+
+Nobody runs `kubectl apply` for the application. Git holds the desired state; Argo CD, running in
+the cluster, keeps comparing it with what is there and applies the difference.
+
+[.mermaid]
+....
+flowchart LR
+  dev([You]) -- pull request --> git[(GitHub<br/>main)]
+  ci[CI: tests,<br/>images] -- image tag --> git
+  subgraph cluster [k3d cluster]
+    argo[Argo CD] -- applies --> app[identity-provider<br/>namespace]
+    argo -- applies --> mon[monitoring<br/>namespace]
+  end
+  argo -- polls --> git
+....
+
+Two Applications are registered by hand, once; everything else comes from Git:
+
+[cols="1,2,3"]
+|===
+|Application |Path in Git |What it installs
+
+|`identity-provider`
+|`deploy/overlays/local`
+|Postgres, Keycloak, the facade, the bootstrap Job, the Ingress routes, NetworkPolicies, secrets
+
+|`monitoring`
+|`deploy/monitoring`
+|Child Applications for Prometheus and Grafana, and the logs and traces backends of the chosen profile
+|===
+
+== The map of deploy/
+
+[source,text]
+----
+deploy/
+  argocd/        # the two Applications, and Argo CD's own patches (KSOPS)
+  base/          # the application: namespace, Postgres, Keycloak, facade, bootstrap Job, NetworkPolicies
+  overlays/
+    local/       # the local cluster: image tags, Ingress routes, encrypted secrets
+  k3d/           # cluster add-ons: the CoreDNS entry and the gateway Service for the public hostname
+  monitoring/    # base + components + profiles (Prometheus, Grafana, logs, traces)
+  check-secrets-encrypted.sh, verify-ingress.sh, verify-networkpolicies.sh
+----
+
+== The root Application
+
+.deploy/argocd/application.yaml
+[source,yaml]
+----
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: identity-provider
+  namespace: argocd # <1>
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ffetih/identity-provider.git
+    targetRevision: main # <2>
+    path: deploy/overlays/local # <3>
+  destination:
+    server: https://kubernetes.default.svc # <4>
+    namespace: identity-provider
+  syncPolicy:
+    automated:
+      prune: true # <5>
+      selfHeal: true # <6>
+    syncOptions:
+      - CreateNamespace=true
+    retry: # <7>
+      limit: 5
+----
+<1> Applications are objects in Argo CD's own namespace, not in the application's.
+<2> The branch Argo CD follows. A merge to `main` is a deployment.
+<3> A Kustomize directory: Argo CD runs `kustomize build` on it, with KSOPS for the secrets (see xref:kustomize.adoc[Kustomize]).
+<4> "This cluster": Argo CD deploys into the cluster it runs in.
+<5> An object removed from Git is removed from the cluster.
+<6> A change made by hand in the cluster is put back to what Git says.
+<7> A first sync can fail on a fresh cluster (a CRD not installed yet); retry instead of waiting for
+the next commit.
+
+[TIP]
+.Developer view
+====
+You don't deploy; you merge. The facade's new image reaches the cluster when CI writes its tag into
+`deploy/overlays/local/kustomization.yaml` and that commit lands on `main`. To see what is running,
+read Git, not the cluster.
+====
+
+[NOTE]
+.Operator view
+====
+`selfHeal` means a `kubectl edit` lasts seconds. To change something, change Git; to stop Argo CD
+for a repair (as the recovery runbook does), switch off automated sync on the Application first,
+and back on afterwards. `prune` means deleting a file deletes the object, including a PVC if the
+file defined one.
+====

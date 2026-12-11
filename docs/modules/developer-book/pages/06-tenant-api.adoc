@@ -16,7 +16,7 @@ JwtDecoder.** That's how cross-tenant bugs are born. ADR-0006 is the seatbelt.
 
 == The authentication algorithm (tattoo-worthy)
 
-For every request under `/v1/tenants/**`:
+For every request under `+/v1/tenants/**+`:
 
 . Parse `\{tenantId}` with `TenantId` rules. Invalid / reserved → `401`
   (before any store lookup).
@@ -77,15 +77,15 @@ with string compares in every method.
 | Done
 | issuer + discoveryUrl
 
-| `.../clients/**`
+| `+.../clients/**+`
 | Done
 | CRUD + secret rotate
 
-| `.../users/**`
+| `+.../users/**+`
 | Done
 | CRUD + search + temporary password reset (ADR-0007)
 
-| `.../roles/**`
+| `+.../roles/**+`
 | Done
 | CRUD + user role assignment + I7 admin role protection (ADR-0008)
 |===

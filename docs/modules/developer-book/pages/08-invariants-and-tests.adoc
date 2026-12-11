@@ -68,7 +68,7 @@ That culture is the product.
 
 [WARNING]
 ====
-MockMvc's `jwt()` *skips* the real `JwtDecoder`. Wiring bugs only die in `*IT`
+MockMvc's `jwt()` *skips* the real `JwtDecoder`. Wiring bugs only die in `+*IT+`
 tests with real tokens. A security property "proven" only with MockMvc is
 not proven yet.
 ====
