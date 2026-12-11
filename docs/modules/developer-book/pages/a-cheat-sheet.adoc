@@ -64,7 +64,7 @@
 | xref:project:plan.adoc[Plan]
 
 | Decision record
-| `docs/adr/0001` … `0009`
+| xref:architecture:index.adoc[Architecture decisions]
 
 | Test ↔ invariant matrix
 | xref:reference:testing.adoc[Testing]

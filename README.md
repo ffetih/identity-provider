@@ -38,7 +38,7 @@ flowchart LR
 ## Documentation
 
 - **Plan & Invariants:** [docs/modules/project/pages/plan.adoc](docs/modules/project/pages/plan.adoc)
-- **Architecture Decisions:** [ADR-0001](docs/adr/0001-management-plane-and-oidc-plane.md) · [ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md) · [ADR-0003](docs/adr/0003-operator-authentication.md) · [ADR-0004](docs/adr/0004-tenant-metadata-in-keycloak-realm-attributes.md) · [ADR-0005](docs/adr/0005-resumable-tenant-onboarding.md) · [ADR-0006](docs/adr/0006-tenant-api-authentication-and-isolation.md) · [ADR-0007](docs/adr/0007-tenant-users.md) · [ADR-0008](docs/adr/0008-tenant-roles.md) · [ADR-0009](docs/adr/0009-identity-engine-failures.md) · [ADR-0010](docs/adr/0010-login-theme.md) · [ADR-0011](docs/adr/0011-intra-tenant-resource-server-audience.md) · [ADR-0012](docs/adr/0012-kubernetes-deployment.md) · [ADR-0013](docs/adr/0013-ingress-allowlist.md) · [ADR-0014](docs/adr/0014-in-cluster-isolation.md) · [ADR-0015](docs/adr/0015-sops-and-argocd-gitops.md) · [ADR-0016](docs/adr/0016-structured-and-audit-logging.md) · [ADR-0017](docs/adr/0017-metrics-and-management-port.md) · [ADR-0018](docs/adr/0018-monitoring-stack.md) · [ADR-0019](docs/adr/0019-tracing.md) · [ADR-0020](docs/adr/0020-opensearch-profile.md)
+- **Architecture Decisions:** [ADR-0001](docs/modules/architecture/pages/0001-management-plane-and-oidc-plane.adoc) · [ADR-0002](docs/modules/architecture/pages/0002-bootstrap-keycloak-with-java-command.adoc) · [ADR-0003](docs/modules/architecture/pages/0003-operator-authentication.adoc) · [ADR-0004](docs/modules/architecture/pages/0004-tenant-metadata-in-keycloak-realm-attributes.adoc) · [ADR-0005](docs/modules/architecture/pages/0005-resumable-tenant-onboarding.adoc) · [ADR-0006](docs/modules/architecture/pages/0006-tenant-api-authentication-and-isolation.adoc) · [ADR-0007](docs/modules/architecture/pages/0007-tenant-users.adoc) · [ADR-0008](docs/modules/architecture/pages/0008-tenant-roles.adoc) · [ADR-0009](docs/modules/architecture/pages/0009-identity-engine-failures.adoc) · [ADR-0010](docs/modules/architecture/pages/0010-login-theme.adoc) · [ADR-0011](docs/modules/architecture/pages/0011-intra-tenant-resource-server-audience.adoc) · [ADR-0012](docs/modules/architecture/pages/0012-kubernetes-deployment.adoc) · [ADR-0013](docs/modules/architecture/pages/0013-ingress-allowlist.adoc) · [ADR-0014](docs/modules/architecture/pages/0014-in-cluster-isolation.adoc) · [ADR-0015](docs/modules/architecture/pages/0015-sops-and-argocd-gitops.adoc) · [ADR-0016](docs/modules/architecture/pages/0016-structured-and-audit-logging.adoc) · [ADR-0017](docs/modules/architecture/pages/0017-metrics-and-management-port.adoc) · [ADR-0018](docs/modules/architecture/pages/0018-monitoring-stack.adoc) · [ADR-0019](docs/modules/architecture/pages/0019-tracing.adoc) · [ADR-0020](docs/modules/architecture/pages/0020-opensearch-profile.adoc)
 - **Verification Matrix & Testing:** [docs/modules/reference/pages/testing.adoc](docs/modules/reference/pages/testing.adoc)
 - **Keycloak 26.8.2 Behaviour Characterization:** [docs/modules/reference/pages/keycloak-behaviour.adoc](docs/modules/reference/pages/keycloak-behaviour.adoc)
 - **Operator Runbook:** [docs/modules/operations/pages/operator-runbook.adoc](docs/modules/operations/pages/operator-runbook.adoc) — includes the k3d operator door, reading the audit log, and the alerts
@@ -78,7 +78,7 @@ To stop the stack:
 ## Bootstrapping Keycloak
 
 The `bootstrap` profile runs a one-shot setup without starting a web server (see
-[ADR-0002](docs/adr/0002-bootstrap-keycloak-with-java-command.md)): it configures
+[ADR-0002](docs/modules/architecture/pages/0002-bootstrap-keycloak-with-java-command.adoc)): it configures
 `identity-provider-admin` in `master`, creates the `platform` realm and operator
 account, verifies the service account, and deletes the temporary bootstrap admin.
 
@@ -105,7 +105,7 @@ Keycloak will require setting a new password immediately.
 ## Container images
 
 CI builds two images on every pull request and publishes them to GHCR from
-`main` and release tags ([ADR-0012](docs/adr/0012-kubernetes-deployment.md)):
+`main` and release tags ([ADR-0012](docs/modules/architecture/pages/0012-kubernetes-deployment.adoc)):
 
 - `ghcr.io/ffetih/identity-provider`: the facade (`Dockerfile`)
 - `ghcr.io/ffetih/identity-provider-keycloak`: Keycloak with the login theme (`docker/keycloak/Dockerfile`)

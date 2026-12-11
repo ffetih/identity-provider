@@ -1,10 +1,10 @@
 # Kubernetes Deployment (`deploy/`)
 
-Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/adr/0012-kubernetes-deployment.md)).
+Plain Kubernetes manifests composed with Kustomize (see [ADR-0012](../docs/modules/architecture/pages/0012-kubernetes-deployment.adoc)).
 
 ## Local `k3d` quickstart (GitOps with Argo CD + SOPS)
 
-See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` + KSOPS design.
+See [ADR-0015](../docs/modules/architecture/pages/0015-sops-and-argocd-gitops.adoc) for the SOPS + `age` + KSOPS design.
 
 1. Create the local cluster and its add-ons (in-cluster DNS for `id.localtest.me`, ADR-0013):
    ```bash
@@ -45,12 +45,12 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
    kubectl -n identity-provider rollout status deployment/identity-provider --timeout=3m
    ```
 
-5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/adr/0014-in-cluster-isolation.md)):
+5. Verify the inner wall (NetworkPolicies, [ADR-0014](../docs/modules/architecture/pages/0014-in-cluster-isolation.adoc)):
    ```bash
    deploy/verify-networkpolicies.sh
    ```
 
-6. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/adr/0013-ingress-allowlist.md)), from the host and from inside the cluster:
+6. Verify the public Ingress allowlist (I1–I3, [ADR-0013](../docs/modules/architecture/pages/0013-ingress-allowlist.adoc)), from the host and from inside the cluster:
    ```bash
    deploy/verify-ingress.sh
    kubectl run ingress-probe --rm -i --restart=Never --image=curlimages/curl \
@@ -73,9 +73,9 @@ bootstrapped before ADR-0013 keeps its old issuer; recreate it (`k3d cluster del
 
 ## Monitoring (Prometheus, Grafana, and a logs and traces profile)
 
-See [ADR-0017](../docs/adr/0017-metrics-and-management-port.md),
-[ADR-0018](../docs/adr/0018-monitoring-stack.md) and
-[ADR-0020](../docs/adr/0020-opensearch-profile.md). Prometheus and Grafana are in every profile;
+See [ADR-0017](../docs/modules/architecture/pages/0017-metrics-and-management-port.adoc),
+[ADR-0018](../docs/modules/architecture/pages/0018-monitoring-stack.adoc) and
+[ADR-0020](../docs/modules/architecture/pages/0020-opensearch-profile.adoc). Prometheus and Grafana are in every profile;
 logs and traces come from the profile chosen in `deploy/monitoring/kustomization.yaml`:
 `profiles/grafana` (Alloy, Loki, Tempo; about 2–2.5 GB of memory) or `profiles/opensearch`
 (Fluent Bit, OpenSearch, Jaeger; about 1.7 GB more). The OpenSearch profile needs step 7 first.

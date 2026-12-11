@@ -5,11 +5,6 @@ identity-provider rents identity to tenants: each tenant gets its own realm in K
 its users, roles and clients through a small API instead of Keycloak's Admin API. End users sign in
 directly with OpenID Connect.
 
-[IMPORTANT]
-====
-This site is being built. The architecture decisions move here next.
-====
-
 == Where to start
 
 Developer book::
@@ -29,6 +24,10 @@ xref:reference:keycloak-behaviour.adoc[Keycloak behaviour we rely on].
 Project::
 xref:project:plan.adoc[The architecture and v1 plan], with the roadmap and the notes still to sort;
 release notes from xref:project:release-v0.5.0.adoc[v0.5.0].
+
+Architecture decisions::
+xref:architecture:index.adoc[Twenty records], from the two planes (ADR-0001) to the OpenSearch
+profile (ADR-0020): what was decided, why, and what it costs.
 
 Drills::
 Runbooks practised on the live cluster, one step at a time, with what each step showed.

@@ -10,3 +10,4 @@ nav:
   - modules/operations/nav.adoc
   - modules/reference/nav.adoc
   - modules/project/nav.adoc
+  - modules/architecture/nav.adoc
