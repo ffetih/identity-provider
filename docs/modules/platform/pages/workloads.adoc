@@ -1,0 +1,265 @@
+= The workloads: Postgres, Keycloak, the facade and bootstrap
+:description: The four things that run in the identity-provider namespace, their probes, settings and order.
+
+Four workloads run in the `identity-provider` namespace. Three keep running; one runs once after
+every sync and stops.
+
+[.mermaid]
+....
+flowchart LR
+  cm[/"ConfigMap<br/>identity-provider-config"/]
+  sec[/"Secret<br/>identity-provider-secrets"/]
+  subgraph ns [namespace identity-provider]
+    fac["facade<br/>Deployment<br/>8080 API · 9000 health"]
+    kc["Keycloak<br/>Deployment<br/>8080 HTTP · 9000 health"]
+    pg[("Postgres<br/>StatefulSet<br/>5432 + 1Gi volume")]
+    job["bootstrap<br/>Job (after each sync)"]
+  end
+  fac -- "Admin API, JWKS" --> kc
+  job -- "realms, clients, operator" --> kc
+  kc -- JDBC --> pg
+  cm -. env .-> fac & kc & job & pg
+  sec -. env .-> fac & kc & job & pg
+....
+
+== Settings: one ConfigMap, one Secret
+
+Every container reads its settings as environment variables from two objects: the ConfigMap for
+what may be read in Git, the Secret (decrypted from `secret.enc.yaml`, see
+xref:kustomize.adoc[Kustomize]) for passwords.
+
+.deploy/base/configmap.yaml
+[source,yaml]
+----
+data:
+  KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak # <1>
+  # Public door (Ingress, ADR-0013): tenants, end users, and their apps.
+  KC_HOSTNAME: http://id.localtest.me:8080 # <2>
+  IDENTITY_PROVIDER_ISSUER_BASE_URL: http://id.localtest.me:8080
+  IDENTITY_PROVIDER_KEYCLOAK_BASE_URL: http://keycloak:8080 # <3>
+  # Operator door (kubectl port-forward on 8180): the platform realm only.
+  IDENTITY_PROVIDER_OPERATOR_ISSUER: http://localhost:8180/realms/platform # <4>
+  # ...
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs # <5>
+  # ...
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otlp.monitoring.svc.cluster.local:4318 # <6>
+----
+<1> `postgres` is a Service name: inside the namespace, a Service's name is its DNS name.
+<2> The public address Keycloak puts into every token's `iss`. Tokens must name the address
+clients use, not an internal one.
+<3> The facade talks to Keycloak inside the cluster, by Service name, without leaving the cluster.
+<4> Operator tokens come from the `platform` realm, reached only through `port-forward`, so their
+issuer is the forwarded address.
+<5> Spring Boot writes one JSON object per log line (ADR-0016).
+<6> Traces go to the monitoring profile's stable `otlp` Service, whatever the backend (ADR-0019 §1).
+
+[TIP]
+.Developer view
+====
+A setting in this ConfigMap is an environment variable in the container, and Spring Boot's relaxed
+binding puts `IDENTITY_PROVIDER_KEYCLOAK_BASE_URL` over `identity-provider.keycloak.base-url` from
+`application.yaml`. To change a value for the cluster, change it here; `application.yaml` keeps the
+defaults for running on your machine (`http://localhost:8180`).
+====
+
+== Postgres: a StatefulSet with its own volume
+
+.deploy/base/postgres.yaml
+[source,yaml]
+----
+spec:
+  clusterIP: None # <1>
+  selector:
+    app: postgres
+---
+kind: StatefulSet
+spec:
+  serviceName: postgres
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"] # <2>
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates: # <3>
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+----
+<1> A *headless* Service: no virtual IP, the name resolves to the pod itself. Usual for databases.
+<2> Ready when Postgres accepts connections, not merely when the process started.
+<3> The StatefulSet creates one PVC per pod (`data-postgres-0`) and keeps it when the pod is replaced.
+
+[NOTE]
+.Operator view
+====
+The data lives in the PVC, not in the pod: deleting the pod is safe, deleting the PVC deletes
+Keycloak's database (realms, users, clients). Whether the PVC also survives deleting the
+StatefulSet depends on its retention policy (Postgres: Kubernetes' default, `Retain`; drill D1
+showed why it is worth checking).
+====
+
+== Keycloak: one replica, replaced, not rolled
+
+.deploy/base/keycloak.yaml
+[source,yaml]
+----
+kind: Deployment
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # <1>
+  template:
+    spec:
+      containers:
+        - name: keycloak
+          image: ghcr.io/ffetih/identity-provider-keycloak # <2>
+          args:
+            - start
+            - --optimized # <3>
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: 9000
+            failureThreshold: 30 # <4>
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 9000
+----
+<1> The old pod stops before the new one starts. Two Keycloak pods of different versions on one
+database, as a rolling update would make for a moment, is not something Keycloak promises to handle.
+<2> Our image: Keycloak with the login theme and the build-time options (tracing) baked in.
+<3> Start without re-running Keycloak's build step: faster, and runtime options can't change
+build-time ones (setting one at runtime stops this start, as Phase 6b found out).
+<4> Up to 30 × 5 s for the first start (database migrations); liveness and readiness only begin
+after it.
+
+[WARNING]
+.Operator view
+====
+`Recreate` means a short outage on every change to this Deployment: sign-ins and token requests
+fail for the seconds Keycloak needs to start. Change it deliberately, outside busy hours.
+====
+
+== The facade: the API, its health, its limits
+
+.deploy/base/identity-provider.yaml
+[source,yaml]
+----
+spec:
+  ports:
+    - name: http
+      port: 8080
+    - name: management # <1>
+      port: 9000
+---
+kind: Deployment
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true # <2>
+        runAsUser: 999
+      containers:
+        - name: identity-provider
+          image: ghcr.io/ffetih/identity-provider
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: IDENTITY_PROVIDER_ISSUER_BASE_URL
+              valueFrom:
+                configMapKeyRef: # <3>
+                  name: identity-provider-config
+                  key: IDENTITY_PROVIDER_ISSUER_BASE_URL
+            # ...
+            - name: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+              valueFrom:
+                secretKeyRef: # <4>
+                  name: identity-provider-secrets
+                  key: IDENTITY_PROVIDER_SERVICE_ACCOUNT_SECRET
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness # <5>
+              port: management
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+          resources:
+            requests:
+              cpu: 150m # <6>
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+----
+<1> Health and metrics on their own port (ADR-0017): no Ingress route points at 9000, and a
+NetworkPolicy lets only Prometheus reach it.
+<2> Never root; the numeric id because the kubelet can't check a user *name* against `runAsNonRoot`.
+<3> One variable, one key: a missing key fails the pod's start loudly instead of running with a gap.
+<4> The service-account secret comes from the Secret, never from the ConfigMap.
+<5> Spring Boot's probe groups: *liveness* says "restart me" only for a broken JVM, *readiness* says
+"don't send me traffic" while a dependency is down.
+<6> A request reserves capacity on the node; the memory limit is where the kernel kills the
+container (the `IdentityProviderMemoryNearLimit` alert fires at 90 %).
+
+[TIP]
+.Developer view
+====
+The facade isn't ready until Spring says so: a new pod gets traffic only after `readiness` is `UP`,
+and an old one is removed only after that. A slow start delays a rollout, it doesn't break it,
+until the startup probe gives up (24 × 5 s).
+====
+
+== Bootstrap: a Job after every sync
+
+.deploy/base/bootstrap-job.yaml
+[source,yaml]
+----
+kind: Job
+metadata:
+  name: identity-provider-bootstrap
+  annotations:
+    argocd.argoproj.io/hook: PostSync # <1>
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation # <2>
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-keycloak # <3>
+          image: busybox:1.37
+      containers:
+        - name: bootstrap
+          image: ghcr.io/ffetih/identity-provider # <4>
+          args:
+            - --spring.profiles.active=bootstrap
+----
+<1> Argo CD runs it after the sync's other objects are applied and healthy.
+<2> The previous run's Job is deleted just before the next one is created, so its log stays
+readable until then (`kubectl logs job/identity-provider-bootstrap`).
+<3> Keycloak's Deployment can be available before its Admin API answers; the init container waits
+for `/health/ready` (5 minutes at most) so bootstrap runs once instead of crash-looping.
+<4> The facade's own image with another Spring profile: the bootstrap code (ADR-0002) ships with
+the facade and can't drift from it.
+
+[NOTE]
+.Operator view
+====
+Bootstrap is idempotent: it creates what is missing and changes nothing that exists, so running it
+after every sync is safe. A failed run shows as a failed sync in Argo CD; its log is in the Job.
+====

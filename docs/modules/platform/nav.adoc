@@ -1,2 +1,3 @@
 * xref:index.adoc[How the deployment works]
 ** xref:kustomize.adoc[Kustomize: one base, one overlay]
+** xref:workloads.adoc[The workloads]
