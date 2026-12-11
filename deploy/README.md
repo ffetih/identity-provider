@@ -196,12 +196,19 @@ logs and traces come from the profile chosen in `deploy/monitoring/kustomization
    ```bash
    kubectl -n monitoring logs job/opensearch-setup               # what the last run applied
    OS_PW=$(kubectl -n monitoring get secret opensearch-admin -o jsonpath='{.data.password}' | base64 -d)
-   os() { curl -sk -u "admin:$OS_PW" "https://localhost:9200/$1"; }
+   # os PATH [curl options...]: the path first, then any extra curl options (-X, -d, ...)
+   os() { p=$1; shift; curl -sk -u "admin:$OS_PW" -H 'Content-Type: application/json' "$@" "https://localhost:9200/$p"; }
    os '_cat/indices?v&s=index&h=health,index,rep,docs.count,store.size'   # all green
    os '_plugins/_ism/explain/identity-provider-*,jaeger-*?pretty' | grep -E '"index"|policy_id"'
    ```
    An index that no policy matches stays until it is deleted by hand, e.g. Jaeger's indices from
-   before #143: `curl -sk -u "admin:$OS_PW" -X DELETE 'https://localhost:9200/jaeger-jaeger-*'`.
+   before #143: `os 'jaeger-jaeger-*' -X DELETE`. Which operations fill the span indices:
+   ```bash
+   os 'jaeger-span-*/_search?size=0' -d '{"aggs":{"svc":{"terms":{"field":"process.serviceName","size":5},
+     "aggs":{"ops":{"terms":{"field":"operationName","size":5}}}}}}' | grep -oE '"key":"[^"]*","doc_count":[0-9]+'
+   ```
+   `_cat/allocation` shows the node's disk, not the PVC's size: k3d's `local-path` volumes are
+   directories on the node and don't enforce their `5Gi`.
 
 8. Switch profiles (and back). Change the one line, check which Applications it brings, and
    merge it as a pull request; Argo CD installs the new profile and prunes the old one:
