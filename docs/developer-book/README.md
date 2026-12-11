@@ -26,10 +26,10 @@ asciidoctor-pdf -D docs/developer-book/dist docs/developer-book/book.adoc
 ## Layout
 
 ```text
-book.adoc                 # master document (includes all chapters)
-images/cover.svg          # cover: two planes reaching one identity engine
-chapters/                 # preface + chapters + appendix
+book.adoc                 # master document: includes the chapters as one book
 README.md                 # this file
+../modules/developer-book/pages/    # the chapters, also pages of the documentation site (Antora)
+../modules/developer-book/images/   # cover: two planes reaching one identity engine
 ```
 
 `dist/` is generated output — keep it out of Git if you render locally

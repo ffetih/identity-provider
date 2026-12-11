@@ -1,0 +1,27 @@
+= identity-provider
+:description: A multi-tenant identity facade over Keycloak, and how to run, operate and change it.
+
+identity-provider rents identity to tenants: each tenant gets its own realm in Keycloak, and manages
+its users, roles and clients through a small API instead of Keycloak's Admin API. End users sign in
+directly with OpenID Connect.
+
+[IMPORTANT]
+====
+This site is being built. Today it holds the developer book; the runbooks, the drills, the API
+guide and the architecture decisions move here next.
+====
+
+== Where to start
+
+Developer book::
+A conversational tour of the system for contributors, from the two planes to the code layout.
+Start with xref:developer-book:00-how-to-use-this-book.adoc[How to use this book].
+
+== Build this site
+
+[source,bash]
+----
+npx --yes antora@3.2.3 antora-playbook.yml
+----
+
+Open `build/site/index.html`.
