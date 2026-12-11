@@ -3,6 +3,7 @@
 [![CI](https://github.com/ffetih/identity-provider/actions/workflows/ci.yml/badge.svg)](https://github.com/ffetih/identity-provider/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ffetih/identity-provider)](https://github.com/ffetih/identity-provider/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-site-c45c26)](https://ffetih.github.io/identity-provider/)
 
 A central, isolated, multi-tenant B2B identity provider facade built with **Java 25**, **Spring Boot 4.2**, and **Keycloak 26**. Companies rent isolated identity spaces for their own applications through an engine-agnostic REST API — never seeing Keycloak, its realms, or its admin credentials.
 
@@ -48,6 +49,8 @@ flowchart LR
 - **Operator Runbook:** [Operator Runbook](https://ffetih.github.io/identity-provider/operations/operator-runbook.html) — includes the k3d operator door, reading the audit log, and the alerts
 - **Recovery and Rotation Runbook:** [Recovery and Rotation Runbook](https://ffetih.github.io/identity-provider/operations/recovery-runbook.html) — break-glass temporary admin, the operator's password, the service-account secret, Grafana's admin, a lost `age` key
 - **Daily Access (cheat sheet):** [Daily Access](https://ffetih.github.io/identity-provider/operations/daily-access.html) — port-forwards, passwords to the clipboard, tokens, deploy checks, trace and log queries on the local cluster
+- **Drills:** [D1: profile round trip](https://ffetih.github.io/identity-provider/operations/drill-d1-profile-round-trip.html) · [D2: follow a refused request](https://ffetih.github.io/identity-provider/operations/drill-d2-refused-request.html) — runbooks practised on the live cluster, one screen at a time, with what each step showed
+- **Release notes:** [v0.5.0](https://ffetih.github.io/identity-provider/project/release-v0.5.0.html)
 - **Tenant API Guide:** [Tenant API Guide](https://ffetih.github.io/identity-provider/reference/tenant-api-guide.html) — token, clients, users, roles, errors, sign-in
 - **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 
@@ -91,7 +94,7 @@ client.
 ```bash
 ./mvnw package -DskipTests
 set -a && source .env && set +a
-java -jar target/identity-provider-0.1.0-SNAPSHOT.jar --spring.profiles.active=bootstrap
+java -jar target/identity-provider-*.jar --spring.profiles.active=bootstrap
 ```
 
 Re-running the command after a successful bootstrap logs that Keycloak is already
@@ -103,6 +106,17 @@ For the operator's first sign-in, open
 `http://localhost:8180/realms/platform/account` and log in with
 `BOOTSTRAP_OPERATOR_USERNAME` and `BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD` —
 Keycloak will require setting a new password immediately.
+
+Then start the facade itself (or run it from your IDE, with the same environment):
+
+```bash
+set -a && source .env && set +a
+java -jar target/identity-provider-*.jar
+curl -fsS http://localhost:9000/actuator/health   # health and metrics live on port 9000
+```
+
+The APIs listen on `http://localhost:8080`; the [Operator Runbook](https://ffetih.github.io/identity-provider/operations/operator-runbook.html)
+walks through signing in as an operator and onboarding the first tenant.
 
 ## Container images
 
@@ -147,7 +161,17 @@ flowchart LR
   stored by Tempo (ADR-0019). A second profile swaps logs and traces for Fluent Bit, OpenSearch
   and Jaeger by one line in Git (ADR-0020).
 - **Proof:** `deploy/verify-ingress.sh` and `deploy/verify-networkpolicies.sh` check the walls on a
-  live cluster.
+  live cluster; the [drills](https://ffetih.github.io/identity-provider/operations/drill-d2-refused-request.html) practise the runbooks on it.
+
+## Build and test
+
+```bash
+./mvnw verify                 # unit tests, integration tests against a real Keycloak (Testcontainers: needs Docker), coverage
+npm ci && npm run docs:check && npm run docs   # the documentation site, into build/site
+```
+
+Each test names the invariant or ADR it proves; the [verification matrix](https://ffetih.github.io/identity-provider/reference/testing.html)
+lists them. The coverage report is `target/site/jacoco/index.html`.
 
 ## Code formatting
 

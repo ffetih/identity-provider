@@ -84,7 +84,7 @@ Bootstrap is a *one-shot Java command*, not a shell script museum:
 ----
 ./mvnw package -DskipTests
 set -a && source .env && set +a
-java -jar target/identity-provider-0.1.0-SNAPSHOT.jar \
+java -jar target/identity-provider-*.jar \
   --spring.profiles.active=bootstrap
 ----
 
@@ -120,7 +120,7 @@ That's not a bug; that's the temporary-password policy doing its job.
 [source,bash]
 ----
 set -a && source .env && set +a
-java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
+java -jar target/identity-provider-*.jar
 curl -fsS http://localhost:9000/actuator/health
 ----
 
