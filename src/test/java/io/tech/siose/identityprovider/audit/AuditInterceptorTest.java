@@ -121,6 +121,51 @@ class AuditInterceptorTest {
         }
     }
 
+    @Test
+    @DisplayName("A percent-encoded path is recorded decoded, so one resource is always written the same way")
+    void percentEncodedResourceIsRecordedDecoded() throws Exception {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("PUT", "/v1/tenants/acme/users/u1/roles/orders%3Aread");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setStatus(204);
+
+        try (AuditCapture audit = AuditCapture.start()) {
+            interceptor.afterCompletion(request, response, handler("assignRole"), null);
+
+            assertThat(audit.single()).containsEntry("resource", "/v1/tenants/acme/users/u1/roles/orders:read");
+        }
+    }
+
+    @Test
+    @DisplayName("An encoded line break in the path is decoded, then neutralised")
+    void encodedLineBreakInResourceIsNeutralised() throws Exception {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("PUT", "/v1/tenants/acme/users/u1/roles/x%0AAUDIT%20forged");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setStatus(400);
+
+        try (AuditCapture audit = AuditCapture.start()) {
+            interceptor.afterCompletion(request, response, handler("assignRole"), null);
+
+            assertThat(audit.single()).containsEntry("resource", "/v1/tenants/acme/users/u1/roles/x_AUDIT forged");
+            assertThat(audit.messages().getFirst()).doesNotContain("\n");
+        }
+    }
+
+    @Test
+    @DisplayName("A path that isn't valid percent-encoding is recorded as sent")
+    void invalidPercentEncodingIsKeptAsSent() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/tenants/acme/roles/bad%zz");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setStatus(400);
+
+        try (AuditCapture audit = AuditCapture.start()) {
+            interceptor.afterCompletion(request, response, handler("assignRole"), null);
+
+            assertThat(audit.single()).containsEntry("resource", "/v1/tenants/acme/roles/bad%zz");
+        }
+    }
+
     private static void authenticate(Map<String, Object> claims) {
         Jwt.Builder token = Jwt.withTokenValue("token").header("alg", "none").subject("subject-1");
         claims.forEach(token::claim);
@@ -138,6 +183,9 @@ class AuditInterceptorTest {
 
         @Audited("client.delete")
         void deleteClient() {}
+
+        @Audited("user.role.assign")
+        void assignRole() {}
 
         void list() {}
     }
