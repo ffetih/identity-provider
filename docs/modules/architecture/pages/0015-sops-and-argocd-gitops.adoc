@@ -17,9 +17,9 @@ We need a lightweight, self-contained GitOps setup for local `k3d` (and future c
 [[1-sops--age-for-secrets-in-git]]
 === 1. SOPS + `age` for secrets in Git
 
-* `.sops.yaml` pins the `age` public key and encrypts only `^(data|stringData)$` in `deploy/.*\.enc\.yaml$`. Kubernetes metadata (`kind`, `metadata.name`, `namespace`) stays readable in Git diffs while secret values are encrypted.
+* `.sops.yaml` pins the `age` public key and encrypts only `^(data|stringData)$` in `+deploy/.*\.enc\.yaml$+`. Kubernetes metadata (`kind`, `metadata.name`, `namespace`) stays readable in Git diffs while secret values are encrypted.
 * The `age` private key (`keys.txt`) is never committed to Git; it lives on the operator's workstation (`~/.config/sops/age/keys.txt`) and is loaded once into the `argocd` namespace as a Secret named `sops-age`.
-* `deploy/overlays/local/secret.enc.yaml` replaces the manual `secret.yaml` workflow. Plaintext values are never written under a `*.enc.yaml` name; `deploy/check-secrets-encrypted.sh` runs in CI and fails on any committed `*.enc.yaml` that has no `sops` block or holds a value that isn't `ENC[...]`.
+* `deploy/overlays/local/secret.enc.yaml` replaces the manual `secret.yaml` workflow. Plaintext values are never written under a `+*.enc.yaml+` name; `deploy/check-secrets-encrypted.sh` runs in CI and fails on any committed `+*.enc.yaml+` that has no `sops` block or holds a value that isn't `ENC[...]`.
 
 [[2-ksops-inside-argo-cds-repo-server]]
 === 2. KSOPS inside Argo CD's `repo-server`

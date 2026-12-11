@@ -16,7 +16,7 @@ The platform is rented to tenants, so the number of tenants, users and clients h
 [[1-actuator-moves-to-a-management-port-9000]]
 === 1. Actuator moves to a management port: 9000
 
-`management.server.port: 9000`. The application port 8080 serves the Operator and Tenant APIs only; `/actuator/**` doesn't exist there. Port 9000 is the same number Keycloak uses, so both workloads read alike: *8080 traffic, 9000 management*.
+`management.server.port: 9000`. The application port 8080 serves the Operator and Tenant APIs only; `+/actuator/**+` doesn't exist there. Port 9000 is the same number Keycloak uses, so both workloads read alike: *8080 traffic, 9000 management*.
 
 * No Ingress route points at 9000. Even a mistake in the allowlist can't expose it, because the route targets the Service's 8080 port.
 * The NetworkPolicies open 9000 only to Prometheus: pods labelled `app.kubernetes.io/name: prometheus` *in* the `monitoring` namespace. The label alone, in any other namespace, is not enough.

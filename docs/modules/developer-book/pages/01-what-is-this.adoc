@@ -39,10 +39,10 @@ your brain should itch. That's invariant **I11** waving at you.
 
 | *Operator*
 | Platform owner. Onboards, suspends, activates tenants; rotates management
-  credentials. Uses `/v1/operator/**`.
+  credentials. Uses `+/v1/operator/**+`.
 
 | *Tenant backend*
-| Customer's server app. Manages users/roles/clients via `/v1/tenants/\{id}/**`
+| Customer's server app. Manages users/roles/clients via `+/v1/tenants/{id}/**+`
   with an M2M `client_credentials` token.
 
 | *End user*
@@ -112,4 +112,4 @@ everything else stays clean.
 * Four actors: operator, tenant backend, end user, resource server.
 * Management API vocabulary must stay engine-agnostic (I11).
 * End-user auth is standard OIDC; the facade does not proxy passwords.
-* Keycloak is an implementation detail behind `keycloak/*` adapters.
+* Keycloak is an implementation detail behind `+keycloak/*+` adapters.

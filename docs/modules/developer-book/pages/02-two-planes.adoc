@@ -33,8 +33,8 @@ called "just this one admin shortcut."
 
 Owns:
 
-* Operator API: `/v1/operator/**`
-* Tenant API: `/v1/tenants/\{tenantId}/**`
+* Operator API: `+/v1/operator/**+`
+* Tenant API: `+/v1/tenants/{tenantId}/**+`
 * Policy enforcement *before* talking to Keycloak
 * Least-privilege service account calls to Keycloak Admin API
 
@@ -55,7 +55,7 @@ Owns:
 
 Must *never* expose publicly (Phase 5 Ingress allowlist — invariants I1–I3):
 
-* `/admin/**` and Admin Console
+* `+/admin/**+` and Admin Console
 * `master` and `platform` realm OIDC paths
 * Operator API
 
@@ -103,8 +103,8 @@ resource server (no facade hop required for validation).
 
 In `SecurityConfiguration`:
 
-1. `@Order(1)` → `/v1/operator/**` → platform JWT + `ROLE_operator`
-2. `@Order(2)` → `/v1/tenants/**` → path-bound tenant JWT + `ROLE_tenant_management`
+1. `@Order(1)` → `+/v1/operator/**+` → platform JWT + `ROLE_operator`
+2. `@Order(2)` → `+/v1/tenants/**+` → path-bound tenant JWT + `ROLE_tenant_management`
 3. `@Order(3)` → everything else → deny, except the actuator paths (served only on the management port 9000)
 
 If a request somehow matches the wrong chain, you'll see 401/403 that feel

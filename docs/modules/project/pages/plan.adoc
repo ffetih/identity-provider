@@ -52,7 +52,7 @@ Tenants manage that space exclusively through `identity-provider`'s public Tenan
 ----
 
 * *Management plane (Spring Boot facade):* Exposes the public Tenant API (`/v1/tenants/\{tenantId}/...`) and the internal-only Operator API (`/v1/operator/...`). Communicates with Keycloak's Admin API exclusively over the private cluster network (`ClusterIP`).
-* *Auth / OIDC plane (Keycloak):* Handles end-user login, token issuance, logout, OIDC discovery (`.well-known/openid-configuration`), and JWKS. Only these public protocol paths for active tenants are exposed through Ingress; the Keycloak Admin Console and `/admin/**` are never exposed externally.
+* *Auth / OIDC plane (Keycloak):* Handles end-user login, token issuance, logout, OIDC discovery (`.well-known/openid-configuration`), and JWKS. Only these public protocol paths for active tenants are exposed through Ingress; the Keycloak Admin Console and `+/admin/**+` are never exposed externally.
 
 [[32-end-user-sign-in--machine-clients]]
 === 3.2 End-User Sign-In & Machine Clients
@@ -86,7 +86,7 @@ Tenants manage that space exclusively through `identity-provider`'s public Tenan
 * *`master` realm:* Used *only* by `identity-provider`'s own confidential service account to manage tenant realms. No human logs into `master`.
 * *`platform` realm:* Dedicated realm for human operator authentication to the Operator API.
 * *Bootstrap admin deletion:* The initial Keycloak bootstrap admin account is deleted immediately after environment initialization.
-* *No public Ingress for operator access:* The Operator API (`/v1/operator/**`) has no Ingress route; the operator reaches it exclusively via `kubectl port-forward`.
+* *No public Ingress for operator access:* The Operator API (`+/v1/operator/**+`) has no Ingress route; the operator reaches it exclusively via `kubectl port-forward`.
 * *Break-glass recovery:* If operator access or service account credentials are lost, recovery is performed from inside the cluster using Keycloak's `kc.sh bootstrap-admin` command, followed by deleting the temporary bootstrap account again.
 
 [[42-tenant-backend-authorization]]
@@ -102,11 +102,11 @@ Tenants manage that space exclusively through `identity-provider`'s public Tenan
 [cols=",,",options="header",]
 |===
 |Surface |Exposure |Notes
-|Tenant Management API (`/v1/tenants/**`) |Public Ingress |Authenticated via tenant M2M bearer token
+|Tenant Management API (`+/v1/tenants/**+`) |Public Ingress |Authenticated via tenant M2M bearer token
 |Tenant OIDC Auth Plane |Public Ingress |Strict allowlist: authorization, token, logout, userinfo, discovery, JWKS, plus the login form's `login-actions` and theme `resources` paths
 |`master` and `platform` realm OIDC paths |*Blocked at Ingress* |Internal cluster / `port-forward` only
-|Keycloak Admin Console & `/admin/**` |*Blocked at Ingress* |Never exposed publicly
-|Operator API (`/v1/operator/**`) |*Blocked at Ingress* |Accessed via `kubectl port-forward`
+|Keycloak Admin Console & `+/admin/**+` |*Blocked at Ingress* |Never exposed publicly
+|Operator API (`+/v1/operator/**+`) |*Blocked at Ingress* |Accessed via `kubectl port-forward`
 |PostgreSQL |Cluster-internal only |Accessible only by Keycloak (and platform metadata store if added)
 |===
 
@@ -196,7 +196,7 @@ Each invariant is checked by an automated test.
 . *Phase 2 — Operator Plane & Tenant Lifecycle:* Tenant onboarding, reserved-name validation, inspect/list, suspend/activate, credential rotation, integration tests.
 . *Phase 3 — Tenant Management API & Isolation:* Tenant-scoped bearer auth with strict cross-tenant negative tests; Users, Roles (RBAC), and OIDC Clients CRUD + secret rotation.
 . *Phase 4 — End-User OIDC Verification:* Minimal themed login page, end-to-end verification of Authorization Code + PKCE sign-in, Resource Server JWT validation via JWKS, M2M client credentials flow, and suspend-blocks-access verification.
-. *Phase 5 — Kubernetes, GitOps & Hardening:* k3d cluster, Kubernetes manifests delivered by Argo CD, SOPS-encrypted secrets, Ingress allowlist verification (confirming `/admin/**`, `master`, `platform`, and `/v1/operator/**` are unreachable externally), and structured audit logging.
+. *Phase 5 — Kubernetes, GitOps & Hardening:* k3d cluster, Kubernetes manifests delivered by Argo CD, SOPS-encrypted secrets, Ingress allowlist verification (confirming `+/admin/**+`, `master`, `platform`, and `+/v1/operator/**+` are unreachable externally), and structured audit logging.
 * *Phase 5b — Progressive delivery (optional):* Argo Rollouts canary for the facade; Argo Workflows running the cluster checks (I1–I3, NetworkPolicies) after each sync, triggered by Argo Events.
 . *Phase 6 — Observability & Documentation:* Metrics and logs with a dashboard (Prometheus, Grafana, and Grafana Loki fed by Grafana Alloy, installed from their Helm charts as Argo CD Applications; Loki keeps the ADR-0016 audit log off the node), alerts linked to operational runbooks (onboarding, credential rotation, break-glass recovery), and the documentation site. Facade metrics on a separate management port (ADR-0017).
 * *Phase 6b — Traces:* OpenTelemetry traces from the facade and Keycloak into Grafana Tempo, carried by Alloy; log ↔ trace links in Grafana. `deploy/monitoring` moves to a base + components + profiles layout, with Tempo as its first component.
@@ -212,7 +212,7 @@ Each invariant is checked by an automated test.
 ** D7 — Cluster restart (`k3d cluster stop` / `start`): every Application healthy again, data still there.
 ** D8 — The age key is lost (recovery runbook §6). The riskiest one, last, after checking the copy of `keys.txt`.
 * *Notes to fold into the docs* (collected during 6b; sorted out with the documentation site):
-** Keycloak's own HTTP spans record the query string (`url.query`, e.g. `search=alice@acme.com`): an OpenTelemetry Collector behind the `otlp` Service masks query values (`search=***`, names kept). Values never help troubleshooting here (route, path, status, duration, size and error events do), so a full mask is enough. Done in #131/#132, written up in ADR-0019 §2 and §5.
+** Keycloak's own HTTP spans record the query string (`url.query`, e.g. `search=alice@acme.com`): an OpenTelemetry Collector behind the `otlp` Service masks query values (`+search=***+`, names kept). Values never help troubleshooting here (route, path, status, duration, size and error events do), so a full mask is enough. Done in #131/#132, written up in ADR-0019 §2 and §5.
 ** The Collector logs `grpc: Server.processRPC failed to write status: ... transport is closing` warnings, most likely from Keycloak's exporter closing its stream early. Harmless so far: `otelcol_receiver_refused_spans` 0 and accepted = sent.
 ** Keycloak sends spans outside requests. Measured on 2026-12-11 in OpenSearch: about 500 spans a minute, 99.9 % of all spans; 96 % are one periodic job (`DefaultKeycloakTransactionManager.commit`, `JtaTransactionWrapper.commit` and `SELECT keycloak.OFFLINE_USER_SESSION`, about 50,000 each), then `JGROUPS_PING`. Options: (a) drop Keycloak traces whose root is not an HTTP request (decided per trace, in the Collector), (b) drop these operations by name (simple, breaks when Keycloak renames them), (c) turn off Keycloak's JDBC tracing (also hides the database time inside real logins). First look at one trace's structure in Jaeger. Jaeger also traces its own UI queries (`/api/v3/traces`, `GetTrace`): small, could be turned off.
 ** Counting spans: `_cat/indices` counts Lucene documents, and Jaeger's spans keep tags and references as nested documents (about 12 per span); `_count` gives the number of spans.
@@ -221,8 +221,8 @@ Each invariant is checked by an automated test.
 ** A "daily access" cheat sheet: port-forwards (Argo CD, Grafana, Prometheus, operator door), reading the Argo CD and Grafana admin passwords into the clipboard without printing them, test tokens, rollout and image checks, Tempo and Loki queries, managing background port-forwards.
 ** Runbook note: an Argo CD sync stuck on a failing deploy (retry/backoff, `operationState`, Terminate and Sync in the UI).
 ** Local test data: the test user `alice` in tenant `acme` (temporary password made predictable by shell history expansion) was deleted on 2026-12-10, after rotating `acme`'s management secret. Lesson: never put `!` inside double quotes in bash.
-** 6c: OpenSearch kept every daily index, and Fluent Bit's indices asked for one replica, which a single node can't place (yellow). Fixed by ISM policies (logs 7 days, traces 3 days) and an index template, applied by a PostSync Job (ADR-0020 §6); the indices from before #143 (`jaeger-jaeger-*`) are deleted by hand once.
-** OpenSearch's own daily indices: `security-auditlog-*` is in the logs policy; `top_queries-*` (Query Insights) is left to that plugin. Check that it cleans them up.
+** 6c: OpenSearch kept every daily index, and Fluent Bit's indices asked for one replica, which a single node can't place (yellow). Fixed by ISM policies (logs 7 days, traces 3 days) and an index template, applied by a PostSync Job (ADR-0020 §6); the indices from before #143 (`+jaeger-jaeger-*+`) are deleted by hand once.
+** OpenSearch's own daily indices: `+security-auditlog-*+` is in the logs policy; `+top_queries-*+` (Query Insights) is left to that plugin. Check that it cleans them up.
 ** 6c: switching profiles keeps every backend's PVC, and Grafana keeps a removed datasource until its pod restarts (deploy README, Monitoring step 8).
 ** Trace links from applications: a tenant-facing UI such as acme-portal shows the `X-Correlation-Id`, never a link into the monitoring stack (ADR-0019 §6). If operator tools need a link, a stable `trace-ui/trace/\{id}` address that each traces component redirects (Grafana Explore or Jaeger) keeps the backend out of them, like `otlp` does for sending.
 ** Incoming `traceparent` was trusted at the public door: a caller chose the trace id, and `sampled=00` hid a refused request from tracing. Fixed by a Traefik middleware (ADR-0019 §6).

@@ -11,7 +11,7 @@ Three layers decide who reaches what:
 
 [.mermaid]
 ....
-flowchart LR
+flowchart TB
   browser([Browser, tenant app]) -- "id.localtest.me:8080" --> lb[k3d load balancer<br/>:8080 → :80]
   lb --> traefik[Traefik<br/>entrypoint web]
   traefik -- "/v1/tenants/**" --> fac[facade :8080]
@@ -50,7 +50,7 @@ spec:
       match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/(protocol/openid-connect/(auth|token|userinfo|certs|logout|logout/logout-confirm)|\.well-known/openid-configuration)$`) && !PathRegexp(`^/realms/(master|platform)/`)' # <4>
 ----
 <1> Traefik's plain-HTTP entrypoint; the k3d load balancer maps the host's `8080` to it.
-<2> Only the Tenant API: `/v1/operator/**` and `/actuator/**` match no route. `..` is refused as
+<2> Only the Tenant API: `+/v1/operator/**+` and `+/actuator/**+` match no route. `..` is refused as
 defence in depth.
 <3> Removes incoming `traceparent`, `tracestate` and `baggage` (ADR-0019 §6): callers can't choose
 our trace ids or sampling.

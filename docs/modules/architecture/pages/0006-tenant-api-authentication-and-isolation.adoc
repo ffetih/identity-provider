@@ -5,7 +5,7 @@ Date: 2026-12-06
 
 == Context
 
-Phase 3 introduces the Tenant Management API (`/v1/tenants/\{tenantId}/**`, plan §5.2), called by each tenant's backend using its confidential `tenant-management` service-account client. Unlike the Operator API (xref:0003-operator-authentication.adoc[ADR-0003]), which validates tokens against a single static `platform` realm, the Tenant API serves an open-ended set of onboarded tenants and must enforce:
+Phase 3 introduces the Tenant Management API (`+/v1/tenants/{tenantId}/**+`, plan §5.2), called by each tenant's backend using its confidential `tenant-management` service-account client. Unlike the Operator API (xref:0003-operator-authentication.adoc[ADR-0003]), which validates tokens against a single static `platform` realm, the Tenant API serves an open-ended set of onboarded tenants and must enforce:
 
 * *I5 (cross-tenant isolation):* a credential of Tenant A receives `401` on every `/v1/tenants/\{B}/...` endpoint (amended from `403` in the plan (`docs/modules/project/pages/plan.adoc`) so cross-tenant and unknown-tenant responses stay identical).
 * *I9 (suspended tenant refused everywhere):* xref:0004-tenant-metadata-in-keycloak-realm-attributes.adoc[ADR-0004] notes that disabling a tenant's realm stops new token issuance immediately, but access tokens already issued remain cryptographically valid for up to 300 s. Signature validation alone is not enough to enforce I9 on the Tenant API.
@@ -16,9 +16,9 @@ Plan §7 also leaves open what HTTP status the Tenant API should return for a te
 == Decision
 
 [[1-dedicated-securityfilterchain-for-v1tenants]]
-=== 1. Dedicated `SecurityFilterChain` for `/v1/tenants/**`
+=== 1. Dedicated `SecurityFilterChain` for `+/v1/tenants/**+`
 
-Add a second ordered `SecurityFilterChain` (`@Order(2)`) matching `/v1/tenants/**`, sitting between the Operator chain (`@Order(1)`, `/v1/operator/**`) and the fallback deny-all chain (`@Order(3)`, denying everything except `/actuator/health`; see xref:0017-metrics-and-management-port.adoc[ADR-0017] for the management port):
+Add a second ordered `SecurityFilterChain` (`@Order(2)`) matching `+/v1/tenants/**+`, sitting between the Operator chain (`@Order(1)`, `+/v1/operator/**+`) and the fallback deny-all chain (`@Order(3)`, denying everything except `/actuator/health`; see xref:0017-metrics-and-management-port.adoc[ADR-0017] for the management port):
 
 * Stateless (`SessionCreationPolicy.STATELESS`), CSRF disabled.
 * Reuses `ProblemDetailSecurityHandlers` so 401 and 403 responses are RFC 9457 `ProblemDetail` payloads with `WWW-Authenticate` headers and no engine terms (I11).

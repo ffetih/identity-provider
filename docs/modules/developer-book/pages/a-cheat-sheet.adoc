@@ -17,10 +17,10 @@
 | `http://localhost:8180` (loopback)
 
 | Operator API
-| `/v1/operator/**`
+| `+/v1/operator/**+`
 
 | Tenant API
-| `/v1/tenants/\{tenantId}/**`
+| `+/v1/tenants/{tenantId}/**+`
 
 | Platform account console
 | `/realms/platform/account`

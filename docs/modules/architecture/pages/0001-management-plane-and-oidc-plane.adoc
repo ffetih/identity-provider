@@ -16,8 +16,8 @@ Split the platform into two planes with distinct responsibilities and default-de
 
 Network exposure at Ingress follows an explicit allowlist:
 
-* *Public:* `/v1/tenants/**` on the Spring Boot facade, and only tenant OIDC protocol paths on Keycloak (authorization, token, logout, userinfo, discovery, JWKS, plus the login form's `login-actions` and theme `resources` paths).
-* *Never public (blocked at Ingress):* Keycloak Admin Console and `/admin/**`, all `master` and `platform` realm paths, and the Operator API (`/v1/operator/**`, accessed exclusively via `kubectl port-forward`).
+* *Public:* `+/v1/tenants/**+` on the Spring Boot facade, and only tenant OIDC protocol paths on Keycloak (authorization, token, logout, userinfo, discovery, JWKS, plus the login form's `login-actions` and theme `resources` paths).
+* *Never public (blocked at Ingress):* Keycloak Admin Console and `+/admin/**+`, all `master` and `platform` realm paths, and the Operator API (`+/v1/operator/**+`, accessed exclusively via `kubectl port-forward`).
 
 Tenant API authentication: see xref:0002-bootstrap-keycloak-with-java-command.adoc[ADR-0002] (planned).
 

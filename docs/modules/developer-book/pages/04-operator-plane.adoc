@@ -18,7 +18,7 @@ High-level dance (details in the xref:operations:operator-runbook.adoc[Operator 
 1. CLI asks Keycloak for a device code
 2. Human opens the verification URL and approves
 3. CLI polls for tokens
-4. CLI calls `/v1/operator/**` with `Authorization: Bearer …`
+4. CLI calls `+/v1/operator/**+` with `Authorization: Bearer …`
 
 The facade validates:
 

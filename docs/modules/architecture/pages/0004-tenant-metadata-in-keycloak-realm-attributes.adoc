@@ -5,7 +5,7 @@ Date: 2026-12-03
 
 == Context
 
-Phase 2 introduces the Operator API (`/v1/operator/tenants/**`), which must onboard, list, inspect, suspend, and reactivate tenants (plan §5.1). For each tenant, v1 needs a small set of metadata: `tenantId`, `displayName`, `status` (`ACTIVE` or `SUSPENDED`), `createdAt`, and `issuer`. Plan §3.3 scopes v1 to tens of operator-onboarded B2B tenants, and plan §5.3 leaves billing, quotas, and persistent audit history out of v1. Plan §7 leaves open whether this metadata should live in Keycloak realm attributes or in a small database owned by the facade.
+Phase 2 introduces the Operator API (`+/v1/operator/tenants/**+`), which must onboard, list, inspect, suspend, and reactivate tenants (plan §5.1). For each tenant, v1 needs a small set of metadata: `tenantId`, `displayName`, `status` (`ACTIVE` or `SUSPENDED`), `createdAt`, and `issuer`. Plan §3.3 scopes v1 to tens of operator-onboarded B2B tenants, and plan §5.3 leaves billing, quotas, and persistent audit history out of v1. Plan §7 leaves open whether this metadata should live in Keycloak realm attributes or in a small database owned by the facade.
 
 == Decision
 
@@ -13,7 +13,7 @@ In v1, *Keycloak is the sole source of truth* for tenant metadata; the facade do
 
 * *Status lives only in `enabled`:* a tenant's status is derived strictly from its Keycloak realm's `enabled` flag (`ACTIVE` when `true`, `SUSPENDED` when `false`). No separate status attribute is stored, so status cannot drift. Suspending a tenant (`enabled=false`) is expected to make Keycloak refuse end-user sign-in and token issuance — including for the tenant's management client — enforcing invariant *I9* directly inside Keycloak rather than in facade code. This is verified by the suspend issue's integration test (I9).
 * *Managed marker (defense in depth):* onboarding sets realm attribute `identity-provider.tenant=true`. Listing tenants filters on this marker even though Keycloak already limits which realms the service account can see.
-* *Namespaced metadata attributes:* extra v1 fields live in `identity-provider.*` realm attributes, starting with `identity-provider.created-at` (ISO-8601 UTC). `displayName` uses the native realm `displayName` field, and `issuer` is derived from `KC_HOSTNAME` + `/realms/\{tenantId}`.
+* *Namespaced metadata attributes:* extra v1 fields live in `+identity-provider.*+` realm attributes, starting with `identity-provider.created-at` (ISO-8601 UTC). `displayName` uses the native realm `displayName` field, and `issuer` is derived from `KC_HOSTNAME` + `/realms/\{tenantId}`.
 
 [cols=",",options="header",]
 |===
