@@ -17,36 +17,71 @@
 
 | 3
 | Tenant API + isolation
-| Done (`v0.3.0`) — auth, configuration, clients, users, roles, error mapping (ADR-0006..0009)
+| Done (`v0.3.0`): auth, configuration, clients, users, roles, error mapping (ADR-0006..0009)
 
 | 4
 | End-user OIDC verification + I6 + custom login theme
-| Done (`v0.4.0`) — PKCE (`S256`), JWKS & I6, M2M, custom login theme, ADR-0010..0011
+| Done (`v0.4.0`): PKCE (`S256`), JWKS & I6, M2M, custom login theme, ADR-0010..0011
 
 | 5
-| k3d / Argo CD / SOPS / Ingress allowlist (I1–I3)
-| Next
+| k3d, Argo CD, SOPS, Ingress allowlist (I1–I3), audit log
+| Done (`v0.5.0`): ADR-0012..0016, see xref:platform:index.adoc[How the deployment works]
 
 | 6
-| Micrometer / OTel + docs site
-| Planned (this AsciiDoc book is a head start)
+| Metrics, logs, alerts, runbooks, traces, a second observability profile, this site
+| In progress (`v0.6.0`): ADR-0017..0020; the drills and the close-out are left
 |===
 
-== Near-term build advice
+Phase 5b (Argo Rollouts canary, Argo Workflows running the cluster checks after each sync) is
+optional and not started.
 
-*When you build Phase 5 (Kubernetes, GitOps, Ingress allowlist):*
+== Where Phase 6 stands
 
-* Enforce **I1–I3** at the Ingress layer: expose only tenant OIDC endpoints and
-  the Tenant API — never Keycloak Admin Console/API, `master`/`platform` OIDC,
-  `/realms/\{tenant}/account`, or the Operator API
-* Ship `themes/identity-provider` into the cluster deployment (image layer or
-  mounted volume) so the unbranded login theme works outside local Compose
-* Keep all secrets encrypted with SOPS + age in GitOps manifests
+[.mermaid]
+....
+flowchart TB
+  A["Metrics on port 9000, dashboard, alerts<br/>ADR-0017, ADR-0018"]:::done
+  B["Runbooks linked from the alerts"]:::done
+  C["6b: traces, OpenTelemetry into Tempo<br/>ADR-0019"]:::done
+  D["6c: second profile, Fluent Bit, OpenSearch, Jaeger<br/>ADR-0020"]:::done
+  E["OpenSearch retention, edge trace context"]:::done
+  F["Documentation site<br/>you are reading it"]:::done
+  G["Drills D1 to D8<br/>D1 done"]:::todo
+  H["Collector filter for<br/>Keycloak background spans"]:::todo
+  I["v0.6.0 close-out<br/>release notes, tag"]:::todo
+  A --> B --> C --> D --> E --> F --> G --> H --> I
+  classDef done fill:#dcfce7,stroke:#15803d
+  classDef todo fill:#fef9c3,stroke:#a16207
+....
+
+The order and the open notes live in xref:project:plan.adoc[the plan], section 6.2. The drills are
+the interesting part for a developer: each one runs a runbook on the live cluster, one step at a
+time, and every surprise becomes a fix in its own pull request. D1 alone found a Loki volume that
+a profile switch deleted (xref:operations:drill-d1-profile-round-trip.adoc[D1: profile round trip]).
+
+== Build advice for the code you'll touch next
 
 *When you touch security:*
 
 * Prefer extending ADR-0006's path-bound model over "quick" issuer sniffing
-* Add IT coverage with real tokens — MockMvc alone lies
+* Add IT coverage with real tokens: MockMvc alone lies
+
+*When you touch the deployment:*
+
+* A new public route is an ADR-0013 change: extend the allowlist, then run
+  `deploy/verify-ingress.sh` from the host *and* from a pod
+* A new pod or port needs its NetworkPolicy (ADR-0014); `deploy/verify-networkpolicies.sh` proves it
+* Secrets go in as `*.enc.yaml` only; `deploy/check-secrets-encrypted.sh` refuses plaintext
+* The platform pages copy YAML from `deploy/`. Change one of those files and
+  `npm run docs:check` tells you which page is now out of date
+
+*When you touch observability:*
+
+* The facade's contract is JSON logs on stdout, Prometheus metrics on port 9000 and OTLP traces
+  to the `otlp` Service. Keep to it and both monitoring profiles keep working (ADR-0020)
+* Never put a secret or a search value in a log line or a span attribute; the Collector masks
+  query strings, don't rely on it for anything else (ADR-0019)
+* Callers get an `X-Correlation-Id`, never a link into the monitoring stack (ADR-0019 §6)
 
 == Open product questions (from the plan)
 
@@ -59,8 +94,10 @@ oncall will invent a different answer. Prefer one written decision.
 
 . Change behaviour → change/add a test with a display name humans can read
 . Change a public schema → update OpenAPI snapshot
-. Change a security property → update ADR or add a new ADR (ADR-0010+)
+. Change a security property → update an ADR or add a new one (the next number is ADR-0021)
 . Change an invariant → update the xref:reference:testing.adoc[verification matrix] *in the same PR*
+. Change an alert → keep its `runbook_url` pointing at a real anchor in the
+  xref:operations:operator-runbook.adoc[operator runbook]
 
 [sidebar]
 .Final pep talk
@@ -75,8 +112,9 @@ When in doubt, re-read Chapter 2 and the invariant table.
 
 == Bullet Points
 
-* Phase 4 (`v0.4.0`) is complete; Phase 5 (Kubernetes, GitOps, Ingress allowlist I1–I3) is next.
-* Phases 5–6 add hard exposure controls and observability.
+* Phases 1–5 are released (`v0.5.0`); Phase 6 (`v0.6.0`) is down to the drills and the close-out.
+* A route, a pod or a secret each has its own checking script; run it.
+* The facade's observability contract is three lines: JSON stdout, port 9000, OTLP.
 * Document decisions where the next developer will look.
-* Tests + ADRs + OpenAPI snapshots are the review checklist.
+* Tests + ADRs + OpenAPI snapshots + `docs:check` are the review checklist.
 * Don't punch holes in the planes.

@@ -26,8 +26,25 @@ I break this?" moments. So this book does a few things on purpose:
 == Who this book is *not* for
 
 * Someone looking for a Keycloak admin tutorial (we hide that on purpose).
-* Someone expecting Kubernetes manifests or Ingress allowlist enforcement to be
-  finished yet (Phase 4 / `v0.4.0` is done; Phase 5–6 are next).
+* Someone looking for a Kubernetes course. The cluster has its own guide,
+  xref:platform:index.adoc[How the deployment works]; this book stays with the facade, its rules
+  and its code, and points there when a chapter touches the cluster.
+
+== Where this book sits
+
+The site has more than one book on its shelf. This one explains *why* the code is shaped the way
+it is; the others answer different questions.
+
+[.mermaid]
+....
+flowchart TB
+  you([You, new to the repo]) --> book
+  book["Developer book<br/>why the facade looks like this"]
+  book -- "how is it deployed?" --> platform["How the deployment works<br/>deploy/, manifest by manifest"]
+  book -- "how do I run it day to day?" --> ops["Runbooks and drills<br/>operations"]
+  book -- "what exactly is the rule?" --> ref["Reference<br/>Tenant API guide, testing matrix"]
+  book -- "why was it decided?" --> adr["Architecture decisions<br/>ADR-0001 to ADR-0020"]
+....
 
 == How the chapters fit together
 
@@ -42,7 +59,7 @@ I break this?" moments. So this book does a few things on purpose:
 | Management plane vs OIDC plane — never mix them up again.
 
 | 3
-| Compose + bootstrap + facade: your local lab.
+| Your local lab: Compose for coding, the k3d cluster for the real thing.
 
 | 4
 | Operator API, device flow, `ROLE_operator`.
@@ -63,7 +80,7 @@ I break this?" moments. So this book does a few things on purpose:
 | Package tour: where new code belongs.
 
 | 10
-| What's next and how not to paint yourself into a corner.
+| Where the project stands, and how not to paint yourself into a corner.
 |===
 
 [sidebar]

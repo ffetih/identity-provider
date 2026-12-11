@@ -14,13 +14,13 @@ That culture is the product.
 | ID | Rule
 
 | I1
-| Keycloak Admin API/Console unreachable externally (Phase 5)
+| Keycloak Admin API/Console unreachable externally (`deploy/verify-ingress.sh`)
 
 | I2
-| `master` / `platform` OIDC not on public Ingress (Phase 5)
+| `master` / `platform` OIDC not on public Ingress (`deploy/verify-ingress.sh`)
 
 | I3
-| Operator API not on public Ingress (Phase 5)
+| Operator API not on public Ingress (`deploy/verify-ingress.sh`)
 
 | I4
 | No human left in `master` after bootstrap
@@ -47,6 +47,15 @@ That culture is the product.
 | No `realm`/`keycloak` in public schemas/errors (issuer URL exception)
 |===
 
+[NOTE]
+====
+I1–I3 are not Java tests. They are properties of the public door, so a script checks them
+against the running cluster: `deploy/verify-ingress.sh` sends each forbidden path (encoded,
+upper-case and `../` variants included) and expects Traefik's own 404. Run it from the host and
+from a pod; xref:platform:network.adoc[The network] shows the allowlist it checks. These scripts
+run by hand, not in CI, because CI has no cluster.
+====
+
 == Test pyramid they actually use
 
 [cols="1,2,2", options="header"]
@@ -64,6 +73,10 @@ That culture is the product.
 | Integration
 | Testcontainers + real Keycloak 26.8.2
 | Tokens, bootstrap, stores
+
+| Cluster
+| `deploy/verify-*.sh` against k3d
+| Ingress allowlist (I1–I3), NetworkPolicies
 |===
 
 [WARNING]
