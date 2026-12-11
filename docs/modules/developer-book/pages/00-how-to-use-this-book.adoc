@@ -78,7 +78,7 @@ Everything else is an implementation detail that ADRs can argue about.
 
 [TIP]
 ====
-Keep https://github.com/ffetih/identity-provider/blob/main/docs/plan.md[`docs/plan.md`]
+Keep xref:project:plan.adoc[the plan]
 open in another tab. This book teaches the mental model; the plan is the
 contract.
 ====

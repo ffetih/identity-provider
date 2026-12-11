@@ -40,4 +40,4 @@ to `.gitignore` if you want belt-and-suspenders).
 
 - Prefer short chapters with **Bullet Points** at the end.
 - Cross-link ADRs/plan with relative paths from the repo when useful.
-- Keep the voice conversational; put normative contracts in `docs/plan.md` / ADRs.
+- Keep the voice conversational; put normative contracts in the plan (`docs/modules/project/pages/plan.adoc`) and the ADRs.

@@ -41,7 +41,7 @@ protected (ADR-0006, #74), and its service-account user is protected too.
 A service-account user is recognised by its username prefix,
 `service-account-`. Keycloak names these users `service-account-<clientId>`. The
 `serviceAccountClientId` field is not populated in user responses (pinned in
-`docs/keycloak-behaviour.md`), so the prefix is the only reliable signal.
+`docs/modules/reference/pages/keycloak-behaviour.adoc`), so the prefix is the only reliable signal.
 `Username` reserves the prefix, so no tenant user can carry it. That prevents a
 user being hidden by mistake, and a user that looks like a service account.
 

@@ -67,7 +67,7 @@ that type belongs to the adapter, and the controller should only see domain type
   forbidden, validation) with a stable `code`; add the matching `ProblemTypes`
   constant for tests. No new handler method is needed.
 . OpenAPI annotations → update snapshot YAML
-. Unit tests + Keycloak IT + rows in `docs/testing.md`
+. Unit tests + Keycloak IT + rows in xref:reference:testing.adoc[the verification matrix]
 . Guard any I7/I8/I9/I10/I11 implications explicitly
 
 [sidebar]
@@ -91,4 +91,4 @@ writing `TenantClientServiceTest` will thank present-you.
 * Ports + adapters keep I11 possible.
 * Bootstrap is isolated by Spring profile.
 * New features copy the clients sandwich.
-* Tests and `testing.md` rows ship with the feature, not "later."
+* Tests and verification-matrix rows ship with the feature, not "later."

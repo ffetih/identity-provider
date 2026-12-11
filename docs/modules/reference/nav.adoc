@@ -1,0 +1,4 @@
+* Reference
+** xref:tenant-api-guide.adoc[Tenant API Guide]
+** xref:testing.adoc[Testing and the verification matrix]
+** xref:keycloak-behaviour.adoc[Keycloak behaviour we rely on]

@@ -1,6 +1,6 @@
 = Daily Access (local k3d cluster)
 
-The commands used every day on the local cluster, in one place. Details and background live in the xref:operator-runbook.adoc[Operator Runbook], the link:https://github.com/ffetih/identity-provider/blob/main/docs/tenant-api-guide.md[Tenant API Guide] and link:https://github.com/ffetih/identity-provider/blob/main/deploy/README.md[deploy/README.md]. This page is a cheat sheet.
+The commands used every day on the local cluster, in one place. Details and background live in the xref:operator-runbook.adoc[Operator Runbook], the xref:reference:tenant-api-guide.adoc[Tenant API Guide] and link:https://github.com/ffetih/identity-provider/blob/main/deploy/README.md[deploy/README.md]. This page is a cheat sheet.
 
 Two rules hold for everything below:
 

@@ -20,7 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration tests of the Keycloak Admin REST API adapter. Several tests also pin Keycloak
- * behaviour the platform relies on; see {@code docs/keycloak-behaviour.md}.
+ * behaviour the platform relies on; see {@code docs/modules/reference/pages/keycloak-behaviour.adoc}.
  */
 @Testcontainers
 @DisplayName("KeycloakAdminApi against real Keycloak (ADR-0002, ADR-0003, ADR-0004)")
