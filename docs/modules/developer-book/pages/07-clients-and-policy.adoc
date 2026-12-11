@@ -33,7 +33,7 @@ Keycloak Admin with lipstick." We enforce platform policy first (plan §4.4).
 
 == HTTP map
 
-Base: `/v1/tenants/{tenantId}/clients`
+Base: `/v1/tenants/\{tenantId}/clients`
 
 [cols="2,3", options="header"]
 |===
@@ -45,16 +45,16 @@ Base: `/v1/tenants/{tenantId}/clients`
 | `GET /`
 | List managed clients (sorted), never includes `tenant-management`
 
-| `GET /{clientId}`
+| `GET /\{clientId}`
 | Inspect one
 
-| `PUT /{clientId}`
+| `PUT /\{clientId}`
 | Update displayName / enabled / redirectUris (type immutable)
 
-| `DELETE /{clientId}`
+| `DELETE /\{clientId}`
 | Remove
 
-| `POST /{clientId}/credentials/rotate`
+| `POST /\{clientId}/credentials/rotate`
 | New secret; public clients → `409 public-client-secret`
 |===
 

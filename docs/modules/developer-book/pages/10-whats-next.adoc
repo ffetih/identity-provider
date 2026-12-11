@@ -38,7 +38,7 @@
 
 * Enforce **I1–I3** at the Ingress layer: expose only tenant OIDC endpoints and
   the Tenant API — never Keycloak Admin Console/API, `master`/`platform` OIDC,
-  `/realms/{tenant}/account`, or the Operator API
+  `/realms/\{tenant}/account`, or the Operator API
 * Ship `themes/identity-provider` into the cluster deployment (image layer or
   mounted volume) so the unbranded login theme works outside local Compose
 * Keep all secrets encrypted with SOPS + age in GitOps manifests

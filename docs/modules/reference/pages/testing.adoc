@@ -257,7 +257,7 @@ These run against the live k3d cluster (see "How to run"). Each line of the scri
 |===
 |Requirement |Check |Proves |Breaks when (mutation check)
 |I1 |`verify-ingress.sh`, section "I1" |`/admin/**`, the Admin Console and the admin theme files get Traefik's own 404 |(expected) adding a `PathPrefix(/admin)` route to `ingressroute.yaml`
-|I2 |`verify-ingress.sh`, section "I2" |Every OIDC, login and account path of `master` and `platform` is blocked, including encoded (`%6Daster`), upper-case and `../` variants |(expected) removing `!PathRegexp(^/realms/(master|platform)/)` from a Keycloak route
+|I2 |`verify-ingress.sh`, section "I2" |Every OIDC, login and account path of `master` and `platform` is blocked, including encoded (`%6Daster`), upper-case and `../` variants |(expected) removing `!PathRegexp(^/realms/(master\|platform)/)` from a Keycloak route
 |I3 |`verify-ingress.sh`, section "I3" |`/v1/operator/**` and `/actuator/**` have no route, also through `/v1/tenants/../` |(expected) widening the Tenant API route to `PathPrefix(/v1/)`
 |ADR-0013 |`verify-ingress.sh`, sections "Allowed" and "Everything else" |Tenant API and the tenant OIDC endpoints are routed; device flow, introspection, client registration, account console and a wrong `Host` are not |(expected) dropping the `$` anchor from the OIDC endpoint regex
 |ADR-0013 §2 |`verify-ingress.sh` run from a pod |Pods reach the public issuer through CoreDNS → `identity-gateway` → Traefik and get the same allowlist |(expected) deleting the `coredns-custom` ConfigMap

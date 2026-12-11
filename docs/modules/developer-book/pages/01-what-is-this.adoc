@@ -42,7 +42,7 @@ your brain should itch. That's invariant **I11** waving at you.
   credentials. Uses `/v1/operator/**`.
 
 | *Tenant backend*
-| Customer's server app. Manages users/roles/clients via `/v1/tenants/{id}/**`
+| Customer's server app. Manages users/roles/clients via `/v1/tenants/\{id}/**`
   with an M2M `client_credentials` token.
 
 | *End user*
@@ -65,7 +65,7 @@ backend code.
 Public URLs look like:
 
 * `/v1/operator/tenants`
-* `/v1/tenants/{tenantId}/clients`
+* `/v1/tenants/\{tenantId}/clients`
 
 Public schemas say `tenantId`, `issuer`, `discoveryUrl` — not `realmName`.
 
@@ -75,7 +75,7 @@ in the `keycloak` adapter package. Controllers must not import Keycloak DTOs.
 [sidebar]
 .There are no Dumb Questions
 ****
-*Q: If we wrap Keycloak, why not hide `/realms/{id}` in the issuer URL too?*
+*Q: If we wrap Keycloak, why not hide `/realms/\{id}` in the issuer URL too?*
 
 *A:* v1 keeps Keycloak's native issuer path on purpose. Standard OIDC clients
 configure one `issuer` and discover everything else. Rewriting issuer paths

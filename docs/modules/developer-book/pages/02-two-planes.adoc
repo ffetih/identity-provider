@@ -34,7 +34,7 @@ called "just this one admin shortcut."
 Owns:
 
 * Operator API: `/v1/operator/**`
-* Tenant API: `/v1/tenants/{tenantId}/**`
+* Tenant API: `/v1/tenants/\{tenantId}/**`
 * Policy enforcement *before* talking to Keycloak
 * Least-privilege service account calls to Keycloak Admin API
 
@@ -80,7 +80,7 @@ internal Admin API + strict Ingress allowlist.
 | Human operators
 | Device-flow client `operator-cli`
 
-| `{tenantId}`
+| `\{tenantId}`
 | That tenant's users + M2M clients
 | One realm per tenant
 |===
@@ -114,6 +114,6 @@ If a request somehow matches the wrong chain, you'll see 401/403 that feel
 
 * Management plane = Spring Boot facade APIs + policy.
 * OIDC plane = Keycloak protocol endpoints for tenant end users.
-* `master` is machine-only; `platform` is operators; `{tenantId}` is a tenant.
+* `master` is machine-only; `platform` is operators; `\{tenantId}` is a tenant.
 * Operator API is intentionally not public Ingress material (I3).
 * Three security filter chains, deny-by-default at the end.
