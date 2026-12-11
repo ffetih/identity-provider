@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Architecture rules from the package review: dependencies point inward, top-level packages have
- * no cycles, and the domain packages never depend on web, security, or adapter code.
+ * no cycles, and the domain packages never depend on web, security, audit, or adapter code. The
+ * {@code shared} and {@code audit} packages depend on no other package of ours.
  */
 @DisplayName("Architecture: inward dependencies and no package cycles")
 class ArchitectureTest {
@@ -36,7 +37,7 @@ class ArchitectureTest {
 
     @Test
     @DisplayName(
-            "Domain packages (tenant, client, user, role) do not depend on web, security, adapter, or bootstrap packages")
+            "Domain packages (tenant, client, user, role) do not depend on web, security, audit, adapter, or bootstrap packages")
     void domainPackagesDoNotDependOnOuterPackages() {
         noClasses()
                 .that()
@@ -45,6 +46,7 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(
                         ROOT + ".api..",
+                        ROOT + ".audit..",
                         ROOT + ".security..",
                         ROOT + ".operator..",
                         ROOT + ".tenantapi..",
@@ -63,12 +65,36 @@ class ArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(
                         ROOT + ".api..",
+                        ROOT + ".audit..",
                         ROOT + ".bootstrap..",
                         ROOT + ".client..",
                         ROOT + ".keycloak..",
                         ROOT + ".operator..",
                         ROOT + ".role..",
                         ROOT + ".security..",
+                        ROOT + ".tenant..",
+                        ROOT + ".tenantapi..",
+                        ROOT + ".user..")
+                .check(classes);
+    }
+
+    @Test
+    @DisplayName("The audit package depends on no other application package")
+    void auditPackageDependsOnNoOtherApplicationPackage() {
+        noClasses()
+                .that()
+                .resideInAPackage(ROOT + ".audit..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        ROOT + ".api..",
+                        ROOT + ".bootstrap..",
+                        ROOT + ".client..",
+                        ROOT + ".keycloak..",
+                        ROOT + ".operator..",
+                        ROOT + ".role..",
+                        ROOT + ".security..",
+                        ROOT + ".shared..",
                         ROOT + ".tenant..",
                         ROOT + ".tenantapi..",
                         ROOT + ".user..")
