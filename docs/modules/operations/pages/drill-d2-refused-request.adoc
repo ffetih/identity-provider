@@ -171,7 +171,7 @@ also thin real traces like this one; weigh that when choosing the filter.
 |# |Finding |Fix
 
 |1 |A 401 advertises `resource_metadata` at an address the public door doesn't route.
-|Drop it from the header (planned)
+|Dropped from the header (#175)
 
 |2 |In OpenSearch, a correlation id must be quoted: the field is split into words.
 |Operator runbook, OpenSearch queries (this pull request)
@@ -184,7 +184,12 @@ also thin real traces like this one; weigh that when choosing the filter.
 
 |5 |Keycloak's `…commit` spans are inside real traces too.
 |Input for the Collector filter
+
+|10 |Only the audit line has `tenantId`: a search by tenant misses the controller's line next to it.
+|The tenant goes into the MDC for the whole request (ADR-0016 §2)
 |===
+
+Findings 6 to 9 came from the acme-portal tour that followed the drill; they are in issue #171.
 
 == Lessons
 
