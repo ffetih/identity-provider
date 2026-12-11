@@ -1,0 +1,29 @@
+= Architecture decisions
+:description: The architecture decision records (ADRs) of identity-provider.
+
+Each record states a decision, the context that forced it, the alternatives and the consequences. A record is updated in place when a later decision refines it; its header says when and where.
+
+[cols="1,6,1,2",options="header"]
+|===
+|ADR |Decision |Status |Date
+|xref:0001-management-plane-and-oidc-plane.adoc[ADR-0001] |Separate management plane and OIDC plane |Accepted |2026-12-02
+|xref:0002-bootstrap-keycloak-with-java-command.adoc[ADR-0002] |Bootstrap Keycloak with a Java bootstrap command |Accepted |2026-12-02
+|xref:0003-operator-authentication.adoc[ADR-0003] |Operator authentication for the operator plane |Accepted |2026-12-03
+|xref:0004-tenant-metadata-in-keycloak-realm-attributes.adoc[ADR-0004] |Store v1 tenant metadata in Keycloak realm attributes |Accepted |2026-12-03
+|xref:0005-resumable-tenant-onboarding.adoc[ADR-0005] |Tenant onboarding as a resumable process |Accepted |2026-12-04
+|xref:0006-tenant-api-authentication-and-isolation.adoc[ADR-0006] |Tenant API authentication, cross-tenant isolation, and I9 enforcement |Accepted |2026-12-06
+|xref:0007-tenant-users.adoc[ADR-0007] |Tenant users — identifiers, service accounts, and update semantics |Accepted |2026-12-06
+|xref:0008-tenant-roles.adoc[ADR-0008] |Tenant roles — managed realm roles only |Accepted |2026-12-06
+|xref:0009-identity-engine-failures.adoc[ADR-0009] |How identity engine failures reach the API |Accepted |2026-12-06
+|xref:0010-login-theme.adoc[ADR-0010] |Minimal custom login theme |Accepted |2026-12-07
+|xref:0011-intra-tenant-resource-server-audience.adoc[ADR-0011] |Intra-tenant Resource Server audience scoping |Accepted |2026-12-07
+|xref:0012-kubernetes-deployment.adoc[ADR-0012] |Kubernetes deployment — images, manifests, and GitOps |Accepted |2026-12-07
+|xref:0013-ingress-allowlist.adoc[ADR-0013] |Ingress allowlist and the operator's separate door |Accepted |2026-12-07
+|xref:0014-in-cluster-isolation.adoc[ADR-0014] |In-cluster isolation — NetworkPolicies, pod security, bootstrap ordering |Accepted |2026-12-07
+|xref:0015-sops-and-argocd-gitops.adoc[ADR-0015] |SOPS + age encrypted secrets and Argo CD GitOps delivery |Accepted |2026-12-07
+|xref:0016-structured-and-audit-logging.adoc[ADR-0016] |Structured logging and an audit log |Accepted |2026-12-07
+|xref:0017-metrics-and-management-port.adoc[ADR-0017] |Metrics and a separate management port |Accepted |2026-12-08
+|xref:0018-monitoring-stack.adoc[ADR-0018] |The monitoring stack and log collection |Accepted |2026-12-08
+|xref:0019-tracing.adoc[ADR-0019] |Traces with OpenTelemetry and Tempo |Accepted |2026-12-08
+|xref:0020-opensearch-profile.adoc[ADR-0020] |A second observability profile: OpenSearch, Fluent Bit and Jaeger |Accepted |2026-12-10
+|===
