@@ -6,12 +6,14 @@
 </footer>
 <script src="{{{uiRootPath}}}/js/vendor/mermaid.min.js"></script>
 <script>
-  document.querySelectorAll('.literalblock.mermaid pre').forEach(function (pre) {
+  // Replace each whole [.mermaid] block (its outer div carries the role too) with one element of
+  // a class of its own, so Mermaid reads only the diagram text.
+  document.querySelectorAll('.literalblock.mermaid').forEach(function (block) {
     var div = document.createElement('div')
-    div.className = 'mermaid'
-    div.textContent = pre.textContent
-    pre.closest('.content').replaceWith(div)
+    div.className = 'mermaid-diagram'
+    div.textContent = block.querySelector('pre').textContent
+    block.replaceWith(div)
   })
   mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict' })
-  mermaid.run({ querySelector: 'div.mermaid' })
+  mermaid.run({ querySelector: '.mermaid-diagram' })
 </script>
