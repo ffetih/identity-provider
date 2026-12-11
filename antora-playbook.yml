@@ -2,6 +2,8 @@
 #   npm ci && npm run docs   ->  build/site/index.html  (versions pinned in package.json)
 site:
   title: identity-provider
+  # Where CI publishes it (GitHub Pages). Links stay relative, so a local build works the same.
+  url: https://ffetih.github.io/identity-provider
   start_page: identity-provider::index.adoc
 content:
   sources:

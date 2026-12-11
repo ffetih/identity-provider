@@ -29,6 +29,32 @@ jobs:
         run: npm run docs:check
       - name: Build the site (warnings fail it)
         run: npm run docs
+      - name: Hand the site to the pages job (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  pages:
+    # Publishes the site the docs job just built and checked, from main only. Needs the repository's
+    # Pages source set to "GitHub Actions". Its own concurrency group: a deployment that has started
+    # finishes, a newer one waits.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
 
   build:
     runs-on: ubuntu-latest
