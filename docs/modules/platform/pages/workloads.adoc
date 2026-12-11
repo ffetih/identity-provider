@@ -7,20 +7,18 @@ every sync and stops.
 [.mermaid]
 ....
 flowchart LR
-  cm[/"ConfigMap<br/>identity-provider-config"/]
-  sec[/"Secret<br/>identity-provider-secrets"/]
   subgraph ns [namespace identity-provider]
     fac["facade<br/>Deployment<br/>8080 API · 9000 health"]
+    job["bootstrap<br/>Job, after each sync"]
     kc["Keycloak<br/>Deployment<br/>8080 HTTP · 9000 health"]
     pg[("Postgres<br/>StatefulSet<br/>5432 + 1Gi volume")]
-    job["bootstrap<br/>Job (after each sync)"]
   end
   fac -- "Admin API, JWKS" --> kc
   job -- "realms, clients, operator" --> kc
   kc -- JDBC --> pg
-  cm -. env .-> fac & kc & job & pg
-  sec -. env .-> fac & kc & job & pg
 ....
+
+All four take their settings from the same ConfigMap and Secret, as environment variables.
 
 == Settings: one ConfigMap, one Secret
 

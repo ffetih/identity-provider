@@ -23,6 +23,8 @@ ui:
       contents: ./node_modules/mermaid/dist/mermaid.min.js
 asciidoc:
   attributes:
+    # Previous / next links at the bottom of every page, in the order of the navigation.
+    page-pagination: ''
     icons: font
     experimental: ''
 output:
