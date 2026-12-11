@@ -44,7 +44,7 @@ To confirm the public door hides the operator plane, run `deploy/verify-ingress.
 ----
 ./mvnw package -DskipTests
 set -a && source .env && set +a
-java -jar target/identity-provider-0.1.0-SNAPSHOT.jar
+java -jar target/identity-provider-*.jar
 ----
 
 In a second terminal, verify the facade is up:
