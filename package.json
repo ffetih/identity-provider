@@ -1,10 +1,10 @@
 {
   "name": "identity-provider-docs",
   "private": true,
-  "description": "Builds the documentation site (Antora) and checks the YAML copies in it.",
+  "description": "Builds the documentation site (Antora), checks the YAML copies in it and the developer book's two chapter lists.",
   "scripts": {
     "docs": "antora --log-failure-level=warn antora-playbook.yml",
-    "docs:check": "node docs/check-yaml-copies.mjs"
+    "docs:check": "node docs/check-yaml-copies.mjs && node docs/check-book-chapters.mjs"
   },
   "devDependencies": {
     "antora": "3.2.3",
