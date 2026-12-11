@@ -3,6 +3,12 @@
 
 [.hf-stamp]#WE WROTE THIS FOR YOUR NEURONS#
 
+// The standalone build (docs/developer-book/book.adoc) shows the cover before this chapter.
+ifdef::env-site[]
+[.cover]
+image::cover.svg[Cover: the management plane goes through the facade to the Admin API; the OIDC plane goes straight to the engine's OIDC endpoints,width=100%]
+endif::[]
+
 You're about to learn a system that deliberately *hides* Keycloak from tenants
 while still being honest with operators and developers. That means two
 vocabularies, two security planes, and a pile of invariants with names like

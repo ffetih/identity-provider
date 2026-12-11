@@ -6,3 +6,33 @@
 .doc table.tableblock code {
   overflow-wrap: anywhere;
 }
+
+/* The developer book's own look, as in its standalone build (docs/developer-book/book.adoc).
+   Sidebars are the book's "There are no Dumb Questions" and "Sharpen your pencil" boxes. */
+.doc .sidebarblock {
+  border-left: 6px solid #c45c26;
+  background: #fff8f0;
+}
+
+.doc .sidebarblock > .content > .title {
+  color: #8a3414;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.doc .hf-stamp {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 2px dashed #c45c26;
+  color: #8a3414;
+  font-weight: 700;
+  font-size: 0.85rem;
+  transform: rotate(-2deg);
+}
+
+.doc .imageblock.cover img {
+  width: 100%;
+  border-radius: 4px;
+  box-shadow: 0 12px 40px rgba(20, 24, 32, 0.35);
+}
