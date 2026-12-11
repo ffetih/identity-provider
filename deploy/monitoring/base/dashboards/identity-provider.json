@@ -41,7 +41,7 @@
     {
       "title": "Alert runbooks",
       "type": "link",
-      "url": "https://github.com/ffetih/identity-provider/blob/main/docs/modules/operations/pages/operator-runbook.adoc#alerts",
+      "url": "https://ffetih.github.io/identity-provider/operations/operator-runbook.html#alerts",
       "targetBlank": true
     }
   ],
