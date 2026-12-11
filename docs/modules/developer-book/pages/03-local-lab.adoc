@@ -1,16 +1,52 @@
 [[ch-lab]]
-= Your local lab: Compose, bootstrap, facade
+= Your local lab: Compose for coding, k3d for the real thing
 
-Goal of this chapter: go from empty disk to "health is UP and Keycloak is
+You'll have two labs, and they answer different questions:
+
+[cols="1,2,2", options="header"]
+|===
+| | Compose (part one) | k3d cluster (part two)
+
+| Question it answers
+| "Does my code work?"
+| "Does it work the way we ship it?"
+
+| Facade runs
+| From your IDE, debugger attached
+| As the image CI built, in a pod
+
+| Bootstrap
+| You run it once, by hand
+| A `PostSync` Job after every sync
+
+| Secrets
+| `.env` (never committed)
+| `secret.enc.yaml`, SOPS + age
+
+| Who can reach what
+| Everything on `localhost`
+| A public allowlist and an operator door
+
+| How a change arrives
+| You restart the process
+| Git: merge, new image, Argo CD syncs
+|===
+
+Most days you live in part one. Part two is where the invariants I1–I3, the NetworkPolicies and
+the monitoring stack exist at all.
+
+== Part one: Compose
+
+Goal: go from empty disk to "health is UP and Keycloak is
 bootstrapped" without inventing a second setup path.
 
-== Ingredients
+=== Ingredients
 
 * Docker + Compose
 * Java 25
 * A `.env` file that is *not* committed (copy from `.env.example`)
 
-== Step 1 — Secrets that aren't jokes
+=== Step 1 — Secrets that aren't jokes
 
 [source,bash]
 ----
@@ -24,7 +60,7 @@ Also set `KC_DB_PASSWORD` and `KC_BOOTSTRAP_ADMIN_PASSWORD`. Bootstrap deletes
 the temporary Keycloak bootstrap admin after setup — that password is a
 one-time scaffold, not a lifestyle.
 
-== Step 2 — Start the engine
+=== Step 2 — Start the engine
 
 [source,bash]
 ----
@@ -40,7 +76,7 @@ What you get:
 The facade is *not* in Compose. It runs as a normal Spring Boot process on
 your machine so you can debug it directly from your IDE.
 
-== Step 3 — Bootstrap (ADR-0002)
+=== Step 3 — Bootstrap (ADR-0002)
 
 Bootstrap is a *one-shot Java command*, not a shell script museum:
 
@@ -69,7 +105,7 @@ inspect `master` afterward — least privilege means the runtime account is
 denied `master` on purpose. Don't "fix" that by granting `admin`.
 ====
 
-== Step 4 — First operator password change
+=== Step 4 — First operator password change
 
 Open:
 
@@ -79,7 +115,7 @@ Log in with `BOOTSTRAP_OPERATOR_USERNAME` /
 `BOOTSTRAP_OPERATOR_TEMPORARY_PASSWORD`. Keycloak will force a password change.
 That's not a bug; that's the temporary-password policy doing its job.
 
-== Step 5 — Start the facade
+=== Step 5 — Start the facade
 
 [source,bash]
 ----
@@ -91,6 +127,43 @@ curl -fsS http://localhost:9000/actuator/health
 Health lives on its own port, 9000, next to the Prometheus metrics
 (ADR-0017). On the API port 8080 everything denies by default until a
 matching security chain authenticates you.
+
+== Part two: the same system on k3d
+
+The cluster is not "Compose with more YAML". Nobody starts the facade by hand there: Git holds
+the desired state and Argo CD makes the cluster match it. The step-by-step setup is in
+https://github.com/ffetih/identity-provider/blob/main/deploy/README.md[deploy/README.md];
+xref:platform:index.adoc[How the deployment works] explains every manifest it applies. What
+matters for you as a developer is the loop a code change travels:
+
+[.mermaid]
+....
+flowchart TB
+  code["You change code<br/>tested in part one"] --> pr["Pull request<br/>CI: tests, images built but not pushed"]
+  pr --> merge["Merge to main<br/>CI pushes ghcr.io/ffetih/identity-provider:sha-1a2b3c4"]
+  merge --> bump["Second small PR<br/>newTag: sha-1a2b3c4 in deploy/overlays/local"]
+  bump --> argo["Argo CD sees the change<br/>applies it, runs the bootstrap Job"]
+  argo --> pod["New facade pod<br/>behind the public allowlist"]
+....
+
+The image tag is pinned on purpose: the cluster runs exactly the commit someone chose, never
+"whatever `latest` was". xref:platform:kustomize.adoc[Kustomize] shows where the tag lives.
+
+Once it runs, the cluster has two doors instead of one `localhost`:
+
+* *Public door*, `http://id.localtest.me:8080`: only the Tenant API (`/v1/tenants/**`) and the
+  tenant OIDC endpoints. Everything else gets Traefik's 404. That's I1–I3 in action
+  (xref:platform:network.adoc[The network]).
+* *Operator door*, a `kubectl port-forward`: Keycloak's `platform` realm on `localhost:8180`, the
+  facade on `localhost:8081` and its management port on `localhost:9000`.
+  xref:operations:daily-access.adoc[Daily access] has the commands for every day.
+
+[TIP]
+====
+Want to try your branch in the cluster before merging? Point the Argo CD Application at it for a
+while (`targetRevision`, step 3 of the deploy README) and point it back afterwards. Images are
+only pushed from `main`, so this works for manifest changes, not for new Java code.
+====
 
 [sidebar]
 .There are no Dumb Questions
@@ -104,12 +177,21 @@ language as the runtime (Java), with secrets never logged (I10). See ADR-0002.
 
 *A:* Use Git Bash, WSL, or export the vars manually. The README examples are
 POSIX-flavored; Compose itself is fine on Docker Desktop either way.
+
+*Q: The cluster is running. Can I just `kubectl edit` the facade's Deployment to try something?*
+
+*A:* You can, and Argo CD puts it back almost at once (`selfHeal: true`). That's the point: the
+cluster is a mirror of Git, not a workbench. Try things in part one, or on a branch the
+Application points at.
 ****
 
 == Bullet Points
 
+* Two labs: Compose answers "does my code work?", k3d answers "does it work as shipped?".
 * Compose = Postgres + Keycloak. Facade runs separately.
 * Bootstrap profile = one-shot, idempotent, no web server.
 * Service account secret in `.env` must match what bootstrap configured.
 * Health is public; APIs are not.
 * After bootstrap, change the operator password before you trust the lab.
+* In the cluster a change arrives through Git: merge, image, `newTag`, Argo CD.
+* Two doors in the cluster: the public allowlist and the operator's port-forward.
