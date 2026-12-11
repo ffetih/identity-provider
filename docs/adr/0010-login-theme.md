@@ -56,6 +56,6 @@ tenant's `displayName` without exposing engine branding.
   if passkeys or WebAuthn are enabled in the future their scripts will require
   bringing that import map back into `template.ftl`.
 - Tenants onboarded before this theme existed keep the previous theme until
-  migrated (noted in `docs/operator-runbook.md`).
+  migrated (noted in the Operator Runbook (`docs/modules/operations/pages/operator-runbook.adoc`)).
 - Per-tenant visual branding (custom logo and colours, plan §3.3) is deferred
   to a later release; v1 differentiates tenants by `displayName`.

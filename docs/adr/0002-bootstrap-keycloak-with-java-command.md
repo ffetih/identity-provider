@@ -68,4 +68,4 @@ account can, the command reports "already bootstrapped" and exits successfully.
   separate Secret must keep it inactive and credential-free in the facade.
 - Changing bootstrap-managed settings after the first run requires the
   break-glass procedure (temporary admin via `kc.sh bootstrap-admin`), written
-  down in the [Recovery and Rotation Runbook](../recovery-runbook.md).
+  down in the [Recovery and Rotation Runbook](../modules/operations/pages/recovery-runbook.adoc).

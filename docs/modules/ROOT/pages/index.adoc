@@ -7,7 +7,7 @@ directly with OpenID Connect.
 
 [IMPORTANT]
 ====
-This site is being built. Today it holds the developer book and the first drill; the runbooks,
+This site is being built. Today it holds the developer book, the runbooks and the first drill;
 the API guide and the architecture decisions move here next.
 ====
 
@@ -16,6 +16,11 @@ the API guide and the architecture decisions move here next.
 Developer book::
 A conversational tour of the system for contributors, from the two planes to the code layout.
 Start with xref:developer-book:00-how-to-use-this-book.adoc[How to use this book].
+
+Runbooks::
+xref:operations:operator-runbook.adoc[Operator Runbook] for tenants, the audit log and the alerts;
+xref:operations:recovery-runbook.adoc[Recovery and Rotation Runbook] for lost access and platform
+secrets; xref:operations:daily-access.adoc[Daily Access] for the commands of every day.
 
 Drills::
 Runbooks practised on the live cluster, one step at a time, with what each step showed.

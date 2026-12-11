@@ -1,3 +1,6 @@
 * Operations
+** xref:operator-runbook.adoc[Operator Runbook]
+** xref:recovery-runbook.adoc[Recovery and Rotation Runbook]
+** xref:daily-access.adoc[Daily Access]
 ** Drills
 *** xref:drill-d1-profile-round-trip.adoc[D1: profile round trip]
