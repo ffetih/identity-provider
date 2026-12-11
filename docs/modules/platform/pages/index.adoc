@@ -89,7 +89,7 @@ spec:
 ----
 <1> Applications are objects in Argo CD's own namespace, not in the application's.
 <2> The branch Argo CD follows. A merge to `main` is a deployment.
-<3> A Kustomize directory: Argo CD runs `kustomize build` on it (with KSOPS, see the secrets page).
+<3> A Kustomize directory: Argo CD runs `kustomize build` on it, with KSOPS for the secrets (see xref:kustomize.adoc[Kustomize]).
 <4> "This cluster": Argo CD deploys into the cluster it runs in.
 <5> An object removed from Git is removed from the cluster.
 <6> A change made by hand in the cluster is put back to what Git says.
