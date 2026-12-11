@@ -24,4 +24,12 @@ Start with xref:developer-book:00-how-to-use-this-book.adoc[How to use this book
 npx --yes antora@3.2.3 antora-playbook.yml
 ----
 
-Open `build/site/index.html`.
+Open `build/site/index.html`; from WSL: `explorer.exe "$(wslpath -w build/site/index.html)"`.
+
+[NOTE]
+====
+Antora needs Node.js 18 or later. In WSL, check `which -a node npx` first: if the only one found is
+under `/mnt/c/`, it is Windows' Node, which can't run in a WSL folder (it falls back to
+`C:\Windows` and doesn't find the playbook). Install Node in WSL, for example with nvm:
+`nvm install 22`.
+====

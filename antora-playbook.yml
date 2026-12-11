@@ -12,6 +12,8 @@ ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
+  # Our own header (docs/supplemental-ui/partials/header-content.hbs) over the default UI's sample one.
+  supplemental_files: ./docs/supplemental-ui
 asciidoc:
   attributes:
     icons: font
