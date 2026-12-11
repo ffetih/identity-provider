@@ -13,7 +13,7 @@ password grant into the facade. They use the **Device Authorization Grant**
 with the `operator-cli` client, which is configured with an audience mapper
 for `identity-provider-operator-api`.
 
-High-level dance (details in `docs/operator-runbook.md`):
+High-level dance (details in the xref:operations:operator-runbook.adoc[Operator Runbook]):
 
 1. CLI asks Keycloak for a device code
 2. Human opens the verification URL and approves

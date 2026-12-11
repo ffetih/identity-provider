@@ -100,7 +100,7 @@ exists in `master` (I4), so there is nobody to sign in. Break-glass recovery is
 Keycloak's own `kc.sh bootstrap-admin`, run in a one-off pod from the Keycloak
 image while Keycloak is stopped (as Keycloak's documentation requires), and
 `kcadm.sh` inside the Keycloak pod: it never leaves the cluster. The steps are
-in the [Recovery and Rotation Runbook](../recovery-runbook.md).
+in the [Recovery and Rotation Runbook](../modules/operations/pages/recovery-runbook.adoc).
 
 ### 4. Verification
 

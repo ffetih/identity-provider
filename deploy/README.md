@@ -61,7 +61,7 @@ See [ADR-0015](../docs/adr/0015-sops-and-argocd-gitops.md) for the SOPS + `age` 
    - Public (Ingress): `http://id.localtest.me:8080` — Tenant API (`/v1/tenants/**`) and tenant OIDC endpoints, e.g.
      `curl -s http://id.localtest.me:8080/realms/acme/.well-known/openid-configuration`.
    - Operator (port-forward): the `platform` realm on `localhost:8180` and the facade on `localhost:8081`; see the
-     [Operator Runbook](../docs/operator-runbook.md#on-the-local-k3d-cluster).
+     [Operator Runbook](../docs/modules/operations/pages/operator-runbook.adoc#on-the-local-k3d-cluster).
      ```bash
      kubectl -n identity-provider port-forward svc/keycloak 8180:8080 &
      kubectl -n identity-provider port-forward svc/identity-provider 8081:8080 9000:9000

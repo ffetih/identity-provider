@@ -2,7 +2,7 @@
 
 How a tenant's backend uses the Tenant Management API (`/v1/tenants/{tenantId}/**`)
 once an operator has onboarded the tenant. This picks up where the
-[Operator Runbook](operator-runbook.md) ends: the operator has run step 3 and handed
+[Operator Runbook](modules/operations/pages/operator-runbook.adoc) ends: the operator has run step 3 and handed
 you the one-time `clientSecret` of your `tenant-management` client.
 
 The examples use tenant `acme`, the facade at `http://localhost:8080`, and Keycloak's
