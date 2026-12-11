@@ -1,0 +1,183 @@
+= The network: two doors and an inner wall
+:description: How requests reach the facade and Keycloak, and which pod may talk to which.
+
+Three layers decide who reaches what:
+
+. *The public door*: Traefik routes a short allowlist of paths from `http://id.localtest.me:8080`
+  (ADR-0013). Everything else gets Traefik's own `404`.
+. *The operator door*: `kubectl port-forward`, for the `platform` realm and the Operator API.
+  No route leads there from outside.
+. *The inner wall*: NetworkPolicies decide which pod may open a connection to which (ADR-0014).
+
+[.mermaid]
+....
+flowchart LR
+  browser([Browser, tenant app]) -- "id.localtest.me:8080" --> lb[k3d load balancer<br/>:8080 → :80]
+  lb --> traefik[Traefik<br/>entrypoint web]
+  traefik -- "/v1/tenants/**" --> fac[facade :8080]
+  traefik -- "tenant OIDC paths" --> kc[Keycloak :8080]
+  op([Operator]) -- "kubectl port-forward" --> kc
+  op -- "kubectl port-forward" --> fac
+  traefik -. "any other path" .-> nf["404 from Traefik"]
+....
+
+== The public door: an allowlist, not a blocklist
+
+.deploy/overlays/local/ingressroute.yaml
+[source,yaml]
+----
+kind: IngressRoute
+metadata:
+  name: identity-provider-tenant-api
+spec:
+  entryPoints:
+    - web # <1>
+  routes:
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathPrefix(`/v1/tenants/`) && !PathRegexp(`\.\.`)' # <2>
+      middlewares:
+        - name: strip-trace-context # <3>
+      services:
+        - name: identity-provider
+          port: 8080
+---
+kind: IngressRoute
+metadata:
+  name: keycloak-tenant-oidc
+spec:
+  routes:
+    - kind: Rule
+      match: 'Host(`id.localtest.me`) && PathRegexp(`^/realms/[a-z0-9-]+/(protocol/openid-connect/(auth|token|userinfo|certs|logout|logout/logout-confirm)|\.well-known/openid-configuration)$`) && !PathRegexp(`^/realms/(master|platform)/`)' # <4>
+----
+<1> Traefik's plain-HTTP entrypoint; the k3d load balancer maps the host's `8080` to it.
+<2> Only the Tenant API: `/v1/operator/**` and `/actuator/**` match no route. `..` is refused as
+defence in depth.
+<3> Removes incoming `traceparent`, `tracestate` and `baggage` (ADR-0019 §6): callers can't choose
+our trace ids or sampling.
+<4> Only the tenant OIDC endpoints Keycloak needs for sign-in, by exact path. Traefik's regexes have no
+negative lookahead, so `master` and `platform` are excluded with a second, negated match.
+
+[TIP]
+.Developer view
+====
+A new public endpoint is a change in two places: the controller, and a route here. Until the route
+exists, the endpoint answers `404` from outside even though it works through `port-forward`.
+`deploy/verify-ingress.sh` checks both directions: what must be reachable, and what must not.
+====
+
+== Pods that use the public address
+
+Tokens carry the public issuer, `http://id.localtest.me:8080`. On the host that name resolves to
+`127.0.0.1`; inside a pod, `127.0.0.1` is the pod itself. Two cluster add-ons (`deploy/k3d`,
+applied once per cluster) give pods the same door as browsers:
+
+.deploy/k3d/coredns-custom.yaml
+[source,yaml]
+----
+data:
+  identity-provider.override: |
+    rewrite stop name exact id.localtest.me identity-gateway.kube-system.svc.cluster.local # <1>
+----
+<1> CoreDNS answers `id.localtest.me` with the address of the `identity-gateway` Service.
+
+.deploy/k3d/identity-gateway.yaml
+[source,yaml]
+----
+kind: Service
+metadata:
+  name: identity-gateway
+  namespace: kube-system
+spec:
+  selector:
+    app.kubernetes.io/name: traefik # <1>
+  ports:
+    - name: http
+      port: 8080
+      targetPort: web # <2>
+----
+<1> The Service points at Traefik.
+<2> Port 8080 on the Service is Traefik's `web` entrypoint, so `id.localtest.me:8080` from a pod
+passes through the same allowlist as from the host.
+
+[NOTE]
+.Operator view
+====
+Without these add-ons a fresh cluster fails in a confusing way: the facade can't fetch a tenant's
+signing keys through the issuer, and in-cluster requests time out with `Resolving timed out`.
+`kubectl apply -k deploy/k3d` once per new cluster.
+====
+
+== The inner wall: NetworkPolicies
+
+.deploy/base/networkpolicies.yaml
+[source,yaml]
+----
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {} # <1>
+  policyTypes:
+    - Ingress
+---
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: keycloak # <2>
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+kind: NetworkPolicy
+metadata:
+  name: identity-provider
+spec:
+  ingress:
+    - from:
+        - namespaceSelector: # <3>
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+----
+<1> Every pod in the namespace starts closed: no incoming connection unless a policy below allows it.
+<2> Only Keycloak reaches the database.
+<3> One peer with *both* selectors means "Traefik pods in `kube-system`". Written as two list items,
+it would mean "anything in `kube-system`, or any pod named Traefik anywhere": the most common
+NetworkPolicy mistake.
+
+The whole wall, as a table:
+
+[cols="1,1,3"]
+|===
+|To |Port |Allowed from
+
+|Postgres |5432 |Keycloak
+|Keycloak |8080 |the facade, the bootstrap Job, Traefik
+|Keycloak |9000 |the bootstrap Job (readiness wait), Prometheus
+|facade |8080 |Traefik
+|facade |9000 |Prometheus
+|===
+
+[WARNING]
+.Operator view
+====
+* Probes and `kubectl port-forward` are not blocked: probes come from the node, and port-forward
+  enters the pod from inside its own network namespace.
+* Peers are matched by labels, and anyone allowed to create pods in the namespace can set any
+  label. The wall holds only together with RBAC on who may create pods there.
+* `deploy/verify-networkpolicies.sh` proves each line of the table, positive and negative, on a live
+  cluster.
+====
