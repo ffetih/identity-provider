@@ -1,0 +1,8 @@
+/* Our additions to the default UI's site.css (loaded after it, see partials/head-styles.hbs). */
+
+/* A table is as wide as its longest unbreakable word. Test method names in the verification
+   matrix are 60+ characters of monospace, so the table grew past the article and ran under
+   the "Contents" column. Letting code inside a table break anywhere keeps it in its column. */
+.doc table.tableblock code {
+  overflow-wrap: anywhere;
+}

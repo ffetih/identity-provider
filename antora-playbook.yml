@@ -12,9 +12,13 @@ ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
-  # Our header and footer over the default UI's samples, and Mermaid for the diagrams
-  # (copied from node_modules: run `npm ci` first).
+  # Our header and footer over the default UI's samples, a small stylesheet after the UI's own,
+  # and Mermaid for the diagrams (copied from node_modules: run `npm ci` first).
   supplemental_files:
+    - path: partials/head-styles.hbs
+      contents: ./docs/supplemental-ui/partials/head-styles.hbs
+    - path: css/site-extra.css
+      contents: ./docs/supplemental-ui/css/site-extra.css
     - path: partials/header-content.hbs
       contents: ./docs/supplemental-ui/partials/header-content.hbs
     - path: partials/footer-content.hbs
