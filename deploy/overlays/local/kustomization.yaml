@@ -11,6 +11,6 @@ generators:
 
 images:
   - name: ghcr.io/ffetih/identity-provider
-    newTag: "sha-de73134"
+    newTag: "sha-8ff85bd"
   - name: ghcr.io/ffetih/identity-provider-keycloak
     newTag: "sha-7b6dac2"
