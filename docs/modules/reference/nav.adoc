@@ -1,4 +1,5 @@
 * Reference
 ** xref:tenant-api-guide.adoc[Tenant API Guide]
+** xref:example-tenant-app.adoc[Example tenant application: acme-portal]
 ** xref:testing.adoc[Testing and the verification matrix]
 ** xref:keycloak-behaviour.adoc[Keycloak behaviour we rely on]

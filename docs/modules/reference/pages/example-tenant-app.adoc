@@ -1,0 +1,154 @@
+= Example tenant application: acme-portal
+:description: A small tenant application built only on identity-provider's public contracts, screen by screen.
+
+link:https://github.com/ffetih/acme-portal[acme-portal] is what a tenant builds on top of
+identity-provider: a web portal for the tenant `acme` (Acme Corp) and an orders API behind it. It uses
+only the public contracts, OpenID Connect against the tenant's realm and the
+xref:tenant-api-guide.adoc[Tenant API], never Keycloak's Admin API. This page walks through it screen
+by screen and names what each screen shows about the facade.
+
+== Two identities, two clients
+
+The portal acts in two ways, and each has its own client in the `acme` realm:
+
+[cols="1,1,2",options="header"]
+|===
+|Client |Grant |Used for
+
+|`acme-portal`
+|Authorization code (confidential)
+|A person signs in. Their access token goes to `orders-api`.
+
+|`tenant-management`
+|Client credentials
+|The portal's own calls to the Tenant API (the *Manage users* page). Created at onboarding; its
+secret is in the portal's `.env`.
+|===
+
+[.mermaid]
+....
+flowchart LR
+  B[Browser] -- "1 sign in" --> K["Keycloak, realm acme<br/>id.localtest.me:8080/realms/acme"]
+  B --> P["portal :8083"]
+  P -- "2 the person's token<br/>azp = acme-portal" --> O["orders-api :8082"]
+  P -- "3 tenant-management token" --> F["identity-provider<br/>Tenant API /v1/tenants/acme/…"]
+  F --> K
+....
+
+The screens below were taken on the k3d cluster, signed in as `alice` (role `orders:read`) and as
+`admin` (`orders:read` and `portal:admin`). `setup.sh` in the repository creates both, the
+`acme-portal` client and the two roles, all through the Tenant API.
+
+== 1. Sign in: the tenant's realm, not the portal
+
+image::acme-home-anonymous.png["The portal's home page before sign-in: Acme Corp Portal, Sign in",width=573]
+
+*Sign in* sends the browser to the tenant's realm:
+
+image::acme-login-acme-realm.png["The sign-in page at id.localtest.me:8080/realms/acme/protocol/openid-connect/auth, client_id=acme-portal, titled Acme Corp"]
+
+* The address is `id.localtest.me:8080/realms/acme/…`: the password goes to the identity engine
+  through the public door, never to the portal.
+* *Acme Corp* is the tenant's `displayName`; the page uses the facade's minimal theme, without
+  Keycloak's branding (xref:architecture:0010-login-theme.adoc[ADR-0010]).
+* `client_id=acme-portal` in the address: the realm knows which application asked.
+
+== 2. Who am I: where the roles come from
+
+image::acme-me-alice.png["Who am I for alice: issuer http://id.localtest.me:8080/realms/acme, tenant role orders:read, built-in roles default-roles-acme, offline_access, uma_authorization",width=557]
+
+* *Issuer* is the realm's public address. The portal accepts only tokens from it.
+* The roles are read from the access token (`realm_access.roles`) once, at sign-in. A role assigned
+  later shows up at the next sign-in, not in the current session.
+* *Tenant roles* are the ones the tenant created through the Tenant API. *Built-in roles* are the
+  ones the engine gives every user; identity-provider reserves their names, so a tenant can't create
+  a role that looks like one (xref:architecture:0008-tenant-roles.adoc[ADR-0008]).
+
+The same page for `admin`:
+
+image::acme-me-admin.png["Who am I for admin: tenant roles orders:read and portal:admin",width=551]
+
+[[section-3-orders]]
+== 3. Orders: a resource server that checks who sent the token
+
+image::acme-orders-alice.png["Orders: fetched from acme-orders-api with alice's access token; authenticated at orders-api as alice, azp=acme-portal",width=582]
+
+The portal forwards alice's access token to `orders-api`, which checks three things on its own: the
+issuer, the role `orders:read`, and `azp=acme-portal`, the client the token was issued to. A token
+another client of the same realm got for the same user is refused
+(xref:architecture:0011-intra-tenant-resource-server-audience.adoc[ADR-0011]).
+
+== 4. Signed in, but not allowed
+
+`/admin/users` needs `portal:admin`. alice is signed in but doesn't have it:
+
+image::acme-403-alice.png["The portal's 403 page: You don't have access to this page, with links to Home and Who am I",width=573]
+
+The same two doors as the facade's: no session means *Sign in* (the facade's 401), a session without
+the role means this page (the facade's 403).
+
+== 5. Manage users: the Tenant API behind a page
+
+The home page shows *Manage users* only with `portal:admin`:
+
+image::acme-home-admin.png["The home page for admin: Who am I, Orders, Manage users, Sign out",width=557]
+
+image::acme-manage-users.png["Manage users: admin, alice and bob with their roles, a role picker per user, and a form to create a user with a temporary password",width=847]
+
+Every row and button is a Tenant API call, made with the `tenant-management` token: list users and
+their roles, assign or remove a role, create a user with a temporary password that must be changed at
+first sign-in.
+
+The facade sees only that token, not who is signed in to the portal. Checking `portal:admin` before
+showing this page is the portal's job: whoever can reach the page acts with the tenant's management
+rights. In a real deployment the page and the service holding the management secret would usually be
+separate services.
+
+== 6. The audit trail names the portal, not the person
+
+The facade writes one audit line per change (xref:architecture:0016-structured-and-audit-logging.adoc[ADR-0016]).
+In OpenSearch, `json.actor: tenant-management`:
+
+image::acme-discover-audit.png["Discover: 18 audit lines for tenant acme, every actor tenant-management: client.create, role.create, user.create, user.role.assign and unassign, role.delete; one older resource still encoded as orders%3Aread",link=_images/acme-discover-audit.png,window=_blank]
+
+(Select the picture for the full size.) Three different callers made these changes, read from the
+bottom up:
+
+* `role.delete` of `d2-probe`: an operator's `curl` with the tenant's token, in
+  xref:operations:drill-d2-refused-request.adoc[drill D2].
+* `client.create`, `role.create`, two `user.create` and three `user.role.assign`: `setup.sh`.
+* `user.create` (bob) and every assign and unassign after it: `admin`, on the *Manage users* page.
+
+The actor is the same in every line. The facade sees the client that called it, and all three used
+`tenant-management`. (One older line still has `orders%3Aread`: audit lines are written decoded since
+#174, and lines already written don't change.)
+
+"Which person did it" has to be answered by the tenant's application. acme-portal doesn't do that
+yet. One way: the portal writes its own line ("admin assigned orders:read to bob") and sends the
+same id as `X-Correlation-Id`, which the facade keeps when it is a short, safe token. The two logs
+then meet at that id.
+
+== Run it
+
+The repository's link:https://github.com/ffetih/acme-portal#readme[README] has the steps for Docker
+Compose and for the k3d cluster. On k3d, in short:
+
+. Onboard `acme` (xref:operations:operator-runbook.adoc[Operator Runbook]) and keep its management
+  secret; lost it, rotate it (xref:operations:daily-access.adoc#section-3-tokens[Daily Access, tokens]).
+. Point the portal at the public door, then provision clients, roles and users:
++
+[source,bash]
+----
+export ACME_ISSUER_URI=http://id.localtest.me:8080/realms/acme
+export IDENTITY_PROVIDER_URL=http://id.localtest.me:8080
+export ACME_MANAGEMENT_SECRET='<the management secret>'
+./setup.sh
+----
+. Start each app in its own terminal, with the `.env` that `setup.sh` wrote:
++
+[source,bash]
+----
+set -a && . ./.env && set +a && ./mvnw -pl orders-api spring-boot:run   # :8082
+set -a && . ./.env && set +a && ./mvnw -pl portal spring-boot:run       # :8083
+----
+. Open `http://localhost:8083`.
