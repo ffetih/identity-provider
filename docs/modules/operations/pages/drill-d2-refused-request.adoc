@@ -180,7 +180,7 @@ also thin real traces like this one; weigh that when choosing the filter.
 |Known; the audit line's `resource` names the endpoint
 
 |4 |Daily access's device-flow block runs the token request before the sign-in when pasted whole.
-|Split the block (planned)
+|Split into three steps, with a token-length check
 
 |5 |Keycloak's `…commit` spans are inside real traces too.
 |Input for the Collector filter
