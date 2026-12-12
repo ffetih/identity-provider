@@ -107,3 +107,5 @@ simply omit it. Either way: no admin escape hatch.
 * `tenant-management` is sacred (I7).
 * No password grant / implicit flow (I8).
 * Copy the controller → service → store → keycloak layering for new resources.
+* See it from the tenant's side: xref:reference:example-tenant-app.adoc[acme-portal] creates its client,
+  roles and users through this API, and its audit lines all name `tenant-management`.

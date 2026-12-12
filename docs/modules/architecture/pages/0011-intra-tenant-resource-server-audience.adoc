@@ -22,6 +22,7 @@ We need an explicit v1 stance so tenant developers know how to scope access betw
 == Verification
 
 * `EndUserOidcIT#resourceServerCanRestrictIntraTenantCallersByAzp` provisions two `SERVICE_M2M` clients in `tenant-a` (`billing-worker` and `reports-worker`) and proves that a Resource Server configured with `JwtValidators.createDefaultWithIssuer(issuer)` + an `azp` validator for `billing-worker` accepts `billing-worker`'s token and rejects `reports-worker`'s token with `JwtValidationException`.
+* The example tenant application's `orders-api` applies the rule: issuer, `orders:read` and `azp=acme-portal` (xref:reference:example-tenant-app.adoc#section-3-orders[acme-portal, Orders]).
 
 == Consequences
 

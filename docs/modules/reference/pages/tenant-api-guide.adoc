@@ -2,7 +2,7 @@
 
 How a tenant's backend uses the Tenant Management API (`+/v1/tenants/{tenantId}/**+`) once an operator has onboarded the tenant. This picks up where the xref:operations:operator-runbook.adoc[Operator Runbook] ends: the operator has run step 3 and handed you the one-time `clientSecret` of your `tenant-management` client.
 
-The examples use tenant `acme`, the facade at `http://localhost:8080`, and Keycloak's token endpoint at `http://localhost:8180`, as in a local setup. The full contract is in link:https://github.com/ffetih/identity-provider/blob/main/docs/api/tenant-api.yaml[`docs/api/tenant-api.yaml`].
+The examples use tenant `acme`, the facade at `http://localhost:8080`, and Keycloak's token endpoint at `http://localhost:8180`, as in a local setup. The full contract is in link:https://github.com/ffetih/identity-provider/blob/main/docs/api/tenant-api.yaml[`docs/api/tenant-api.yaml`]. For a whole application built on it, see xref:example-tenant-app.adoc[acme-portal].
 
 == Prerequisites
 

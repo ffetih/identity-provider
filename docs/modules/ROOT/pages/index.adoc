@@ -21,7 +21,8 @@ xref:operations:recovery-runbook.adoc[Recovery and Rotation Runbook] for lost ac
 secrets; xref:operations:daily-access.adoc[Daily Access] for the commands of every day.
 
 Reference::
-xref:reference:tenant-api-guide.adoc[Tenant API Guide] for tenant backends;
+xref:reference:tenant-api-guide.adoc[Tenant API Guide] for tenant backends, and
+xref:reference:example-tenant-app.adoc[acme-portal], an example tenant application, screen by screen;
 xref:reference:testing.adoc[Testing] with the verification matrix;
 xref:reference:keycloak-behaviour.adoc[Keycloak behaviour we rely on].
 

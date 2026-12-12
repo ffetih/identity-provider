@@ -52,6 +52,7 @@ flowchart LR
 - **Drills:** [D1: profile round trip](https://ffetih.github.io/identity-provider/operations/drill-d1-profile-round-trip.html) · [D2: follow a refused request](https://ffetih.github.io/identity-provider/operations/drill-d2-refused-request.html) — runbooks practised on the live cluster, one screen at a time, with what each step showed
 - **Release notes:** [v0.5.0](https://ffetih.github.io/identity-provider/project/release-v0.5.0.html)
 - **Tenant API Guide:** [Tenant API Guide](https://ffetih.github.io/identity-provider/reference/tenant-api-guide.html) — token, clients, users, roles, errors, sign-in
+- **Example tenant application:** [acme-portal](https://ffetih.github.io/identity-provider/reference/example-tenant-app.html) ([repository](https://github.com/ffetih/acme-portal)) — sign-in in the tenant's realm, roles, an `azp`-checking resource server, the Tenant API behind a page, and what the audit log can and can't tell
 - **API Contracts:** [Operator API](docs/api/operator-api.yaml) · [Tenant API](docs/api/tenant-api.yaml)
 
 ## Run locally
