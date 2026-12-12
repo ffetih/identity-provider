@@ -36,3 +36,15 @@
   border-radius: 4px;
   box-shadow: 0 12px 40px rgba(20, 24, 32, 0.35);
 }
+
+/* The header's GitHub menu sits at the right edge: open it leftwards so it stays on screen. */
+.navbar-end .navbar-dropdown {
+  left: auto;
+  right: 0;
+}
+
+.navbar-note {
+  margin-left: 0.4rem;
+  font-size: 0.8em;
+  opacity: 0.7;
+}
