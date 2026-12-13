@@ -101,6 +101,12 @@ input[type="email"]:focus {
   border-color: var(--accent);
 }
 
+/* Hide the base theme's password-visibility toggle button: our minimal layout
+   omits icon fonts and toggle scripts, so it otherwise renders as an empty pill. */
+button[data-password-toggle] {
+  display: none;
+}
+
 input[type="submit"],
 button[type="submit"] {
   width: 100%;

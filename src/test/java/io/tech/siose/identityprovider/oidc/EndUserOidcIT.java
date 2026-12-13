@@ -261,6 +261,7 @@ class EndUserOidcIT {
         assertThat(themeCss.headers().firstValue(HttpHeaders.CONTENT_TYPE).orElse(""))
                 .contains("text/css");
         assertThat(themeCss.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
+        assertThat(themeCss.body()).contains("button[data-password-toggle]");
         captureCookies(loginPage, cookies);
 
         // 3. Submit temporary password -> Keycloak redirects to forced UPDATE_PASSWORD required action (plan §4.4)
