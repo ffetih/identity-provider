@@ -28,6 +28,6 @@ Characterization tests: if one of these fails after a Keycloak upgrade, Keycloak
 |A user-profile violation on `POST`/`PUT /users` (e.g. `<` in `firstName`) returns 400 with `{"field": "<attribute>", "errorMessage": …}` |`KeycloakTenantUserStoreIT` (ADR-0009)
 |`PUT /users/\{id}` with an email another user has returns 409 |`KeycloakTenantUserStoreIT` (ADR-0009)
 |RP-initiated logout honours only URIs in the client attribute `post.logout.redirect.uris` (multi-valued, joined with `##`); without it, or for any other URI, Keycloak shows a 400 "Invalid redirect uri" page |`EndUserOidcIT`, `KeycloakTenantClientStoreIT` (#95)
-|The `base` theme's password field comes with a show-password button marked `data-password-toggle`; without the stock scripts and icon font it renders empty, so the theme hides it by that attribute |`EndUserOidcIT`
+|The `base` login form renders a show-password button (`data-password-toggle`, `aria-label="Show password"`) and loads `passwordVisibility.js`, which switches the label to "Hide password"; its icon classes are empty in `base`, so the theme shows the label as text |`EndUserOidcIT`
 |A logout request with a valid `id_token_hint` skips the "Do you want to log out?" confirmation page and redirects straight to the post-logout URI |`EndUserOidcIT` (#95)
 |===
