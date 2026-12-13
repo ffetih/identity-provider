@@ -101,6 +101,18 @@ input[type="email"]:focus {
   border-color: var(--accent);
 }
 
+/* The base theme gives its form groups no class (kcFormGroupClass is empty in base), so
+   .form-group above never matches there. Space the login and update-password forms by their
+   fixed ids instead: each field block, and the buttons. */
+#kc-form-login > div,
+#kc-passwd-update-form > div {
+  margin-bottom: 16px;
+}
+
+#kc-form-buttons {
+  margin-top: 20px;
+}
+
 /* Hide the base theme's password-visibility toggle button: our minimal layout
    omits icon fonts and toggle scripts, so it otherwise renders as an empty pill. */
 button[data-password-toggle] {
