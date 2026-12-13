@@ -101,10 +101,56 @@ input[type="email"]:focus {
   border-color: var(--accent);
 }
 
-/* Hide the base theme's password-visibility toggle button: our minimal layout
-   omits icon fonts and toggle scripts, so it otherwise renders as an empty pill. */
+/* The base theme gives its form groups no class (kcFormGroupClass is empty in base), so
+   .form-group above never matches there. Space the login and update-password forms by their
+   fixed ids instead: each field block, and the buttons. */
+#kc-form-login > div,
+#kc-passwd-update-form > div {
+  margin-bottom: 16px;
+}
+
+#kc-form-buttons {
+  margin-top: 20px;
+}
+
+/* The base form ships a show-password button and loads passwordVisibility.js, which switches
+   the field between password and text and the button's aria-label between "Show password" and
+   "Hide password". Only the icon is missing: base defines no icon classes, so the button was an
+   empty pill. It shows its aria-label as text instead, inside the field on the right. */
+div:has(> button[data-password-toggle]) {
+  position: relative;
+}
+
+div:has(> button[data-password-toggle]) > input {
+  padding-right: 132px;
+}
+
 button[data-password-toggle] {
-  display: none;
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button[data-password-toggle]::after {
+  content: attr(aria-label);
+}
+
+button[data-password-toggle]:hover {
+  background: var(--bg);
+}
+
+button[data-password-toggle]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 input[type="submit"],

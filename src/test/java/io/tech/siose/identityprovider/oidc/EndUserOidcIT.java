@@ -253,8 +253,12 @@ class EndUserOidcIT {
         assertThat(loginPage.statusCode()).isEqualTo(200);
         assertThat(loginPage.body()).contains("Acme Corp");
         assertThat(loginPage.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
-        // The base login form still renders the password-visibility button the stylesheet hides.
-        assertThat(loginPage.body()).contains("data-password-toggle");
+        // The base login form renders the show-password button and its script; the theme shows the
+        // button's aria-label as text, which the script switches between show and hide.
+        assertThat(loginPage.body())
+                .contains("data-password-toggle")
+                .contains("aria-label=\"Show password\"")
+                .contains("passwordVisibility.js");
         String themeCssHref = extractThemeCssHref(loginPage.body());
         URI themeCssUri = URI.create(KeycloakContainers.baseUrl(keycloak)).resolve(themeCssHref);
         HttpResponse<String> themeCss =
@@ -263,7 +267,7 @@ class EndUserOidcIT {
         assertThat(themeCss.headers().firstValue(HttpHeaders.CONTENT_TYPE).orElse(""))
                 .contains("text/css");
         assertThat(themeCss.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
-        assertThat(themeCss.body()).contains("button[data-password-toggle]");
+        assertThat(themeCss.body()).contains("content: attr(aria-label)");
         captureCookies(loginPage, cookies);
 
         // 3. Submit temporary password -> Keycloak redirects to forced UPDATE_PASSWORD required action (plan §4.4)
