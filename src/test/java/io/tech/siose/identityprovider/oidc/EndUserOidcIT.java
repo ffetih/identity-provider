@@ -253,6 +253,8 @@ class EndUserOidcIT {
         assertThat(loginPage.statusCode()).isEqualTo(200);
         assertThat(loginPage.body()).contains("Acme Corp");
         assertThat(loginPage.body().toLowerCase(Locale.ROOT)).doesNotContain("keycloak");
+        // The base login form still renders the password-visibility button the stylesheet hides.
+        assertThat(loginPage.body()).contains("data-password-toggle");
         String themeCssHref = extractThemeCssHref(loginPage.body());
         URI themeCssUri = URI.create(KeycloakContainers.baseUrl(keycloak)).resolve(themeCssHref);
         HttpResponse<String> themeCss =
