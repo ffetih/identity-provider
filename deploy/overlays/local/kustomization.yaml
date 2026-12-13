@@ -13,4 +13,4 @@ images:
   - name: ghcr.io/ffetih/identity-provider
     newTag: "sha-8ff85bd"
   - name: ghcr.io/ffetih/identity-provider-keycloak
-    newTag: "sha-1b830e9"
+    newTag: "sha-1a197be"
