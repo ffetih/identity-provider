@@ -62,13 +62,13 @@ curl -s -D - -o /dev/null -H 'X-Correlation-Id: d2-a-no-token' \
   http://id.localtest.me:8080/v1/tenants/acme/users
 ----
 
-image::d2-a-no-token.png[Response headers: 401, application/problem+json, X-Correlation-Id d2-a-no-token, and a WWW-Authenticate header with resource_metadata]
+image::d2-a-no-token.png["Response headers: 401, application/problem+json, X-Correlation-Id d2-a-no-token, and a WWW-Authenticate header with resource_metadata"]
 
 401, a problem document, and our own id back. One header was a surprise:
 `WWW-Authenticate: Bearer resource_metadata="http://id.localtest.me:8080/.well-known/oauth-protected-resource"`.
 Spring Security adds it by default (RFC 9728); we never configured it. Following it:
 
-image::d2-traefik-404.png[The advertised address answers 404, text/plain, 19 bytes: Traefik's own 404 page not found]
+image::d2-traefik-404.png["The advertised address answers 404, text/plain, 19 bytes: Traefik's own 404 page not found"]
 
 *Finding 1:* the 401 advertises an address the public door doesn't route: Traefik's own 404
 (19 bytes, `404 page not found`, no `X-Correlation-Id`, so the facade never saw it). Not a leak,
@@ -83,7 +83,7 @@ Discover, index pattern `identity-provider-*`:
 json.correlationId:"d2-b-bad-token"
 ----
 
-image::d2-b-audit-line.png[Discover, B's audit line expanded: auth.rejected, denied, 401, actorType anonymous, tenantId acme, correlationId and traceId]
+image::d2-b-audit-line.png["Discover, B's audit line expanded: auth.rejected, denied, 401, actorType anonymous, tenantId acme, correlationId and traceId"]
 
 *Finding 2:* `json.correlationId:d2-*` finds nothing. The field is text: OpenSearch splits
 `d2-b-bad-token` into the words `d2`, `b`, `bad`, `token`, and no word contains a `-`. Quote the
@@ -93,7 +93,7 @@ whole id. The upside: `json.correlationId:d2` finds every request of this drill 
 
 `json.traceId` from the audit line, in Jaeger's *Lookup by Trace ID*:
 
-image::d2-b-trace.png[Jaeger, B's trace: http get 401 with uri UNKNOWN, security filterchain before stopping at BearerTokenAuthenticationFilter, 3 spans, 20 ms]
+image::d2-b-trace.png["Jaeger, B's trace: http get 401 with uri UNKNOWN, security filterchain before stopping at BearerTokenAuthenticationFilter, 3 spans, 20 ms"]
 
 Three spans, one service, 20 ms. The chain of 13 filters stopped at the 7th,
 `BearerTokenAuthenticationFilter`; `security filterchain after` is the way back out, not a way in.
@@ -113,7 +113,7 @@ Pasted at once, the token request runs before the sign-in: 400 (`authorization_p
 every call after it 401, and `secret length: 0` (the request failed; `4` would mean it succeeded
 without a secret).
 
-image::d2-cde-requests.png[Terminal: C 401 on globex, a fresh tenant token, D 201 Created, E 204 No Content, each with its X-Correlation-Id]
+image::d2-cde-requests.png["Terminal: C 401 on globex, a fresh tenant token, D 201 Created, E 204 No Content, each with its X-Correlation-Id"]
 
 C gets 401, not 404: a 404 would tell anyone which tenants exist.
 
@@ -123,7 +123,7 @@ C gets 401, not 404: a 404 would tell anyone which tenants exist.
 json.correlationId:d2
 ----
 
-image::d2-discover-d2.png[Discover, five lines: C's audit line with tenantId globex and actorType anonymous, and two lines each for D and E, the controller's line and the audit line]
+image::d2-discover-d2.png["Discover, five lines: C's audit line with tenantId globex and actorType anonymous, and two lines each for D and E, the controller's line and the audit line"]
 
 * C's audit line says `tenantId: globex`: the path's tenant, not the token's. Refusals for tenants
   that don't exist are a sign of someone probing; outside the 401 says nothing, inside it does.
@@ -135,7 +135,7 @@ image::d2-discover-d2.png[Discover, five lines: C's audit line with tenantId glo
 
 C, another tenant's real, signed token:
 
-image::d2-c-trace.png[Jaeger, C's trace: 3 spans, one service, 3.4 ms, no Keycloak]
+image::d2-c-trace.png["Jaeger, C's trace: 3 spans, one service, 3.4 ms, no Keycloak"]
 
 3.4 ms, no Keycloak. The token's `iss` is acme's, the path's tenant is globex: step 2 refuses it
 before any lookup. Someone holding another tenant's token can't make the facade call Keycloak even
@@ -143,7 +143,7 @@ once.
 
 D, allowed:
 
-image::d2-d-trace-gate.png[Jaeger, D's trace: 311 ms, 2 services, 86 spans; inside security filterchain before, a token call and the tenant lookup]
+image::d2-d-trace-gate.png["Jaeger, D's trace: 311 ms, 2 services, 86 spans; inside security filterchain before, a token call and the tenant lookup"]
 
 [source,text]
 ----
