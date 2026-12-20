@@ -14,7 +14,7 @@ Keycloak Admin with lipstick." We enforce platform policy first (plan §4.4).
 | Server-side web app; has a secret; redirect URIs required
 
 | `PUBLIC_PKCE`
-| SPA / native; *no* secret; PKCE S256 enforced; redirect URIs required
+| SPA / native; *no* secret; PKCE S256 enforced; Web Origins `+`; redirect URIs required
 
 | `SERVICE_M2M`
 | Client-credentials only; no redirect URIs
@@ -27,7 +27,10 @@ Keycloak Admin with lipstick." We enforce platform policy first (plan §4.4).
   HTTP → `403 protected-client`.
 * Built-in Keycloak clients are hidden / collision → `409`, not a 502 mystery.
 * **I8:** password grant and implicit flow are off for every tenant client.
-* Public clients: PKCE S256.
+* Public clients: PKCE S256, and Web Origins `+`. A browser app exchanges the
+  code for tokens itself, cross-origin, so Keycloak must send CORS headers;
+  `+` allows exactly the origins of the client's redirect URIs. Confidential
+  and M2M clients talk to Keycloak server-side and get no Web Origins.
 * Redirect URIs: absolute `https`, or `http://localhost` / `127.0.0.1` for
   local dev. No wildcards, no fragments, no "http://evil.example".
 

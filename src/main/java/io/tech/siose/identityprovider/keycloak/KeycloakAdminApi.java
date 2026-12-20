@@ -941,5 +941,6 @@ class KeycloakAdminApi {
             boolean directAccessGrantsEnabled,
             boolean implicitFlowEnabled,
             List<String> redirectUris,
+            List<String> webOrigins,
             Map<String, String> attributes) {}
 }

@@ -18,9 +18,11 @@ record ClientRepresentation(
         boolean directAccessGrantsEnabled,
         boolean implicitFlowEnabled,
         List<String> redirectUris,
+        List<String> webOrigins,
         Map<String, String> attributes) {
     ClientRepresentation {
         redirectUris = redirectUris == null ? List.of() : List.copyOf(redirectUris);
+        webOrigins = webOrigins == null ? List.of() : List.copyOf(webOrigins);
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
     }
 }

@@ -58,7 +58,7 @@ curl -i -sS -X POST http://localhost:8080/v1/tenants/acme/clients \
 * Redirect URIs must be absolute `https://` URLs without wildcards or fragments; `http://localhost` and `http://127.0.0.1` are allowed for development.
 * `postLogoutRedirectUris` (optional, same rules) are where the client may send users after they sign out. Without them, a logout that asks to return to your app is refused. `SERVICE_M2M` clients can't have them. A `PUT` replaces both lists, so send them again when you update a client.
 * Confidential types return a `clientSecret` *once*, with `Cache-Control: no-store` (I10). Rotate it later with `POST /clients/\{clientId}/credentials/rotate`.
-* No client can use the password grant or the implicit flow, and public clients must use PKCE with `S256` (I8). The `tenant-management` client itself can't be read or changed here (`403 protected-client`, I7).
+* No client can use the password grant or the implicit flow, and public clients must use PKCE with `S256` (I8). Public clients also get Web Origins `+`, so a browser app can call the token endpoint from the origins of its redirect URIs (CORS). A public client created before this change gets it on its next `PUT`. The `tenant-management` client itself can't be read or changed here (`403 protected-client`, I7).
 
 [[section-4-create-a-user]]
 == 4. Create a user
