@@ -69,6 +69,7 @@ class EndUserOidcIT {
 
     private static final String SERVICE_ACCOUNT_SECRET = "it-service-account-secret";
     private static final String SPA_REDIRECT_URI = "http://localhost:3000/callback";
+    private static final String SPA_ORIGIN = "http://localhost:3000";
     private static final String PKCE_VERIFIER = "phase4-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz";
     private static final Pattern FORM_TAG_PATTERN = Pattern.compile("<form\\b[^>]*>");
     private static final Pattern FORM_ACTION_PATTERN = Pattern.compile("\\baction=\"([^\"]+)\"");
@@ -304,7 +305,8 @@ class EndUserOidcIT {
         String authCode = extractQueryParam(location, "code");
         assertThat(authCode).isNotBlank();
 
-        // 5. Exchange code + code_verifier at token endpoint
+        // 5. Exchange code + code_verifier at token endpoint, as a browser app does: cross-origin, with an
+        // Origin header. Keycloak must answer with CORS headers for the redirect URI's origin (Web Origins "+").
         HttpResponse<String> tokenResponse = postForm(
                 http,
                 tokenEndpoint,
@@ -314,8 +316,11 @@ class EndUserOidcIT {
                         "redirect_uri", SPA_REDIRECT_URI,
                         "code", authCode,
                         "code_verifier", PKCE_VERIFIER),
-                Map.of());
+                Map.of(),
+                Map.of("Origin", SPA_ORIGIN));
         assertThat(tokenResponse.statusCode()).isEqualTo(200);
+        assertThat(tokenResponse.headers().firstValue("Access-Control-Allow-Origin"))
+                .contains(SPA_ORIGIN);
         Map<String, Object> tokens = readJsonMap(tokenResponse.body());
         String endUserAccessToken = (String) tokens.get("access_token");
         String endUserIdToken = (String) tokens.get("id_token");
@@ -513,6 +518,16 @@ class EndUserOidcIT {
 
     private static HttpResponse<String> postForm(
             HttpClient http, String url, Map<String, String> params, Map<String, String> cookies) throws Exception {
+        return postForm(http, url, params, cookies, Map.of());
+    }
+
+    private static HttpResponse<String> postForm(
+            HttpClient http,
+            String url,
+            Map<String, String> params,
+            Map<String, String> cookies,
+            Map<String, String> headers)
+            throws Exception {
         StringBuilder form = new StringBuilder();
         for (Map.Entry<String, String> entry : params.entrySet()) {
             if (!form.isEmpty()) {
@@ -529,6 +544,7 @@ class EndUserOidcIT {
                     .collect(Collectors.joining("; "));
             builder.header(HttpHeaders.COOKIE, cookieHeader);
         }
+        headers.forEach(builder::header);
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 

@@ -160,7 +160,8 @@ class KeycloakTenantClientStoreIT {
     }
 
     @Test
-    @DisplayName("All client types enforce I8 (no password grant, no implicit flow) and PUBLIC_PKCE enforces S256")
+    @DisplayName(
+            "All client types enforce I8 (no password grant, no implicit flow); PUBLIC_PKCE enforces S256 and gets Web Origins")
     void allClientTypesEnforceI8AndPublicPkceEnforcesS256() {
         RedirectUri cb = new RedirectUri("https://spa.acme.com/callback");
         CreatedTenantClient web = clientService.create(
@@ -180,12 +181,14 @@ class KeycloakTenantClientStoreIT {
         assertThat(spaRep.directAccessGrantsEnabled()).isFalse();
         assertThat(spaRep.implicitFlowEnabled()).isFalse();
         assertThat(spaRep.attributes()).containsEntry("pkce.code.challenge.method", "S256");
+        assertThat(spaRep.webOrigins()).containsExactly("+");
 
         ClientRepresentation webRep =
                 serviceAccountAdmin.findClient(TENANT.value(), "i8-web").orElseThrow();
         assertThat(webRep.publicClient()).isFalse();
         assertThat(webRep.directAccessGrantsEnabled()).isFalse();
         assertThat(webRep.implicitFlowEnabled()).isFalse();
+        assertThat(webRep.webOrigins()).isEmpty();
 
         // Password grant is refused at runtime by Keycloak for all 3 types (I8)
         assertPasswordGrantRefused("i8-web", web.clientSecret());

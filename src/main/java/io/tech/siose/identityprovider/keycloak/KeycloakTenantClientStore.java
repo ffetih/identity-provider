@@ -34,6 +34,8 @@ class KeycloakTenantClientStore implements TenantClientStore {
     static final String ATTR_MANAGED = "identity-provider.managed";
     static final String ATTR_CLIENT_TYPE = "identity-provider.client-type";
     static final String ATTR_PKCE_METHOD = "pkce.code.challenge.method";
+    // Keycloak shorthand for "the origins of this client's redirect URIs".
+    static final String WEB_ORIGINS_FROM_REDIRECTS = "+";
     // Keycloak stores multi-valued client attributes joined by "##". RedirectUri forbids fragments,
     // so a valid URI can never contain '#' and splitting on "##" is safe.
     static final String ATTR_POST_LOGOUT_REDIRECT_URIS = "post.logout.redirect.uris";
@@ -181,6 +183,12 @@ class KeycloakTenantClientStore implements TenantClientStore {
         boolean serviceAccountsEnabled = type == TenantClientType.SERVICE_M2M;
         boolean standardFlowEnabled = type != TenantClientType.SERVICE_M2M;
         List<String> uris = redirectUris.stream().map(RedirectUri::value).toList();
+        // A public client exchanges the code for tokens from the browser, so Keycloak must answer that
+        // cross-origin call with CORS headers. "+" allows exactly the redirect URI origins, nothing more.
+        // Confidential and M2M clients call Keycloak server-side and get none. Always sent, so an update
+        // keeps Keycloak in line with the type.
+        List<String> webOrigins =
+                type == TenantClientType.PUBLIC_PKCE ? List.of(WEB_ORIGINS_FROM_REDIRECTS) : List.of();
 
         return new TenantClientPayload(
                 clientId.value(),
@@ -195,6 +203,7 @@ class KeycloakTenantClientStore implements TenantClientStore {
                 false,
                 false,
                 uris,
+                webOrigins,
                 attributes);
     }
 
