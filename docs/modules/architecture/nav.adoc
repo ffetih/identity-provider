@@ -19,3 +19,6 @@
 ** xref:0018-monitoring-stack.adoc[ADR-0018: The monitoring stack and log collection]
 ** xref:0019-tracing.adoc[ADR-0019: Traces with OpenTelemetry and Tempo]
 ** xref:0020-opensearch-profile.adoc[ADR-0020: A second observability profile: OpenSearch, Fluent Bit and Jaeger]
+** xref:0021-adopt-an-existing-realm.adoc[ADR-0021: Adopt an existing realm as a tenant]
+** xref:0022-several-issuer-base-urls.adoc[ADR-0022: Accept several issuer base URLs during a migration]
+** xref:0023-one-facade-per-customer-keycloak.adoc[ADR-0023: One facade per customer Keycloak]

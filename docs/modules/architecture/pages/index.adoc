@@ -26,4 +26,7 @@ Each record states a decision, the context that forced it, the alternatives and 
 |xref:0018-monitoring-stack.adoc[ADR-0018] |The monitoring stack and log collection |Accepted |2026-12-08
 |xref:0019-tracing.adoc[ADR-0019] |Traces with OpenTelemetry and Tempo |Accepted |2026-12-08
 |xref:0020-opensearch-profile.adoc[ADR-0020] |A second observability profile: OpenSearch, Fluent Bit and Jaeger |Accepted |2026-12-10
+|xref:0021-adopt-an-existing-realm.adoc[ADR-0021] |Adopt an existing realm as a tenant |Accepted |2026-12-21
+|xref:0022-several-issuer-base-urls.adoc[ADR-0022] |Accept several issuer base URLs during a migration |Accepted |2026-12-21
+|xref:0023-one-facade-per-customer-keycloak.adoc[ADR-0023] |One facade per customer Keycloak; access to adopted realms is granted outside the facade |Accepted |2026-12-21
 |===
