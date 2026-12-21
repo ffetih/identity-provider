@@ -1,0 +1,64 @@
+= ADR-0023: One facade per customer Keycloak; access to adopted realms is granted outside the facade
+
+Status: Accepted +
+Date: 2026-12-21
+
+== Context
+
+identity-provider was designed around one Keycloak that the platform owns. Bootstrap (xref:0002-bootstrap-keycloak-with-java-command.adoc[ADR-0002]) prepares it: it creates the service-account client `identity-provider-admin` in `master` with the single role `create-realm`, creates the `platform` realm for the operator, and finally *deletes the bootstrap admin* from `master`. With `create-realm` the service account administers exactly the realms it created and nothing else (xref:0004-tenant-metadata-in-keycloak-realm-attributes.adoc[ADR-0004], test #27).
+
+Adoption (xref:0021-adopt-an-existing-realm.adoc[ADR-0021]) breaks three assumptions:
+
+* *The Keycloak belongs to the customer.* It has its own `master` admin, used by the customer as a break-glass account. Bootstrap's last step would delete it.
+* *The realm already exists.* `create-realm` gives no access to it, by design.
+* *Who widens access matters.* If the facade could grant itself access to an existing realm, it could grant itself access to any realm, including `master`.
+
+== Decision
+
+=== 1. One facade per customer Keycloak
+
+A customer who brings their own Keycloak gets their own facade instance: `identity-provider.keycloak.base-url` points at that Keycloak, and the platform's own Keycloak keeps its own facade. v1 does not route one facade to several Keycloaks.
+
+=== 2. Bootstrap in "existing Keycloak" mode
+
+`identity-provider.bootstrap.mode=existing` runs ADR-0002's steps with two changes:
+
+* The bootstrap admin is the customer's existing admin, used for this run only. Bootstrap *never deletes* it, and never deletes or changes any `master` user it did not create.
+* The final report lists what bootstrap created (`identity-provider-admin`, the `platform` realm, the operator user), so the customer knows exactly what was added to their Keycloak.
+
+The default mode (`new`) is unchanged.
+
+=== 3. Access to an adopted realm is granted by a one-time operator step
+
+A separate bootstrap command, `--adopt-realm=<name>`, run with the customer's admin credentials, grants the service account the smallest role set the Tenant API needs on that realm. In Keycloak these are roles of the realm's management client in `master` (`<name>-realm`):
+
+* `view-realm`, `manage-realm`: realm attributes and roles (ADR-0004, ADR-0008).
+* `view-users`, `query-users`, `manage-users`, `query-groups`: tenant users (ADR-0007).
+* `view-clients`, `query-clients`, `manage-clients`: the `tenant-management` client and tenant clients.
+
+It does *not* grant `realm-admin`, `manage-authorization` or any role on other realms, so the service account cannot widen its own access later. The exact set is pinned by a characterization integration test against Keycloak 26.8.2, as was done for `create-realm`. The test proves both sides: every Tenant API operation works on the adopted realm, and the service account gets `403` on `master`, on `platform`, on a realm it neither created nor was granted, and when it tries to map any `<name>-realm` role to itself. `manage-realm` stays in the set because Keycloak has no narrower role for realm attributes, realm roles and the `enabled` flag. The command is idempotent and writes an audit event (xref:0016-structured-and-audit-logging.adoc[ADR-0016]). Only after it succeeds can `POST /v1/operator/tenants/\{tenantId}/adopt` run.
+
+== Alternatives considered
+
+. *Give the service account `admin` in `master`:* one role, no adoption step.
+* _Why rejected:_ full control of every realm, `master` included. A leaked facade secret would hand over the customer's whole Keycloak.
+. *Let the facade use the customer's admin account:* no new service account.
+* _Why rejected:_ a human break-glass password inside a running service, with no least privilege and no separation between the operator and the facade.
+. *One facade serving many customer Keycloaks:* fewer deployments.
+* _Why rejected for v1:_ a routing layer and per-customer credentials inside one process. A fault or a leaked secret would reach every customer at once. Revisit when the number of customer Keycloaks makes per-customer deployments a real cost.
+
+== Consequences
+
+*Good:*
+
+* The customer keeps ownership of their Keycloak and their break-glass admin.
+* The facade cannot raise its own privileges; every widening of access is a visible operator action with an audit record.
+* The blast radius of a facade incident is one customer.
+
+*Bad / costs:*
+
+* One more deployment to operate per customer (image, configuration, monitoring), from the same image and manifests.
+* Bootstrap adds a `platform` realm and an `identity-provider-admin` client to the customer's Keycloak. This must be agreed with the customer and appears in the bootstrap report.
+* If an adopted realm is deleted and recreated, the grant step must run again; the facade reports `realm-not-accessible` until it does.
+
+*When to revisit:* a customer with strict rules for its production Keycloak (banking, regulated sectors) may refuse an extra realm and an extra admin account. Then make the operator realm's name configurable, or authenticate operators against the customer's own corporate IdP instead of a `platform` realm.

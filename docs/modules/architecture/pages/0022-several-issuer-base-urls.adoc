@@ -1,0 +1,56 @@
+= ADR-0022: Accept several issuer base URLs during a migration
+
+Status: Accepted +
+Date: 2026-12-21
+
+== Context
+
+The facade derives every issuer from one property, `identity-provider.issuer-base-url`: a tenant's issuer is `<issuer-base-url>/realms/\{tenantId}` (xref:0004-tenant-metadata-in-keycloak-realm-attributes.adoc[ADR-0004], update of 2026-12-05). Token verification requires an exact match against that one value (xref:0006-tenant-api-authentication-and-isolation.adoc[ADR-0006], and the operator chain of xref:0003-operator-authentication.adoc[ADR-0003]).
+
+A customer's issuer can change while tokens are in use. Acme's did, twice in the plan: Keycloak 16 serves `…/auth/realms/acme`; Keycloak 26 keeps `/auth` at first and drops it later, when the issuer becomes `…/realms/acme`. A hostname change (`sso.old` → `sso.new`) has the same effect.
+
+With one base URL the facade must be reconfigured and restarted at the exact moment Keycloak switches. Tokens issued just before the switch are then rejected, and the facade's deployment is coupled to Keycloak's.
+
+== Decision
+
+Replace the single value with an ordered list, `identity-provider.issuer-base-urls`.
+
+* *The first entry is canonical.* It is used wherever the facade *reports* an issuer (the `issuer` field in Operator and Tenant API responses).
+* *Every entry is accepted.* A token's `iss` is valid when it equals `<base>/realms/\{tenantId}` for some `<base>` in the list, where `\{tenantId}` comes from the request path.
+* *The operator chain follows the same list.* The `platform` realm lives in the same Keycloak, so an operator token is accepted when its `iss` equals `<base>/realms/platform` for some `<base>` in the list (ADR-0003).
+* *Still path-bound (I5).* The candidate issuers are built from configuration and the path, never from the token. ADR-0006's rule that an unverified `iss` never selects a decoder or a JWKS URL is unchanged; the pre-filter simply compares against two or three strings instead of one.
+* *Keys are unaffected.* Signatures are still verified against the JWKS at `identity-provider.keycloak.base-url` (internal). Changing the public issuer does not change where keys are fetched.
+* *Backwards compatible.* The old single property still works and means a list of one. Both set at once is a startup error.
+* *Observable.* Each accepted token records which base it matched (`issuer_base` on the request's log line and metric), so the operator can see when traffic on an old base has dropped to zero. The label value is always one of the configured entries, never a value copied from the token, so its cardinality is the length of the list.
+
+A migration then runs in three configuration steps, none at the moment of the Keycloak switch:
+
+[cols="1,3",options="header"]
+|===
+|Before the switch |`issuer-base-urls: [https://sso.acme/auth, https://sso.acme]` (old first, still canonical)
+|After the switch |`issuer-base-urls: [https://sso.acme, https://sso.acme/auth]` (new first)
+|When `issuer_base=…/auth` is zero |`issuer-base-urls: [https://sso.acme]`
+|===
+
+== Alternatives considered
+
+. *Accept any issuer whose signature verifies:* look up the JWKS from the token's own `iss`.
+* _Why rejected:_ the token would choose where the facade fetches keys from, which is exactly what ADR-0006 forbids (SSRF and key confusion). A configured list keeps that decision with the operator.
+. *Let a proxy rewrite `iss` or keep serving old URLs:* no facade change.
+* _Why rejected:_ ADR-0001 already rejected a rewrite layer on the authentication path. A proxy can usefully keep old *discovery and JWKS* URLs alive for one token lifetime, but it cannot change the `iss` inside signed tokens.
+. *Restart the facade with the new value exactly at the switch:* no code change.
+* _Why rejected:_ in-flight tokens fail, and the facade's release has to be scheduled inside Keycloak's maintenance window. The list makes the two independent.
+
+== Consequences
+
+*Good:*
+
+* Keycloak path or hostname changes no longer need a coordinated facade deployment.
+* The same rule identity-provider asks of tenant applications ("trust the old and the new issuer, by configuration") applies to the facade itself.
+* `issuer_base` gives a measured answer to "can we remove the old issuer now?".
+
+*Bad / costs:*
+
+* For the duration of a migration, two issuers are accepted for each tenant. The window must be time-boxed and the extra entry removed; an old entry left in the list is a forgotten door.
+* `identity-provider.keycloak.base-url` (internal) is still a single value. When Keycloak's own path changes, the facade is reconfigured once for key retrieval. JWKS caching covers the restart, but it remains a planned step.
+* Configuration validation, tests and the operator runbook grow by one list.

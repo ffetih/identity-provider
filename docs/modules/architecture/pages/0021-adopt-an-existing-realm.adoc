@@ -1,0 +1,75 @@
+= ADR-0021: Adopt an existing realm as a tenant
+
+Status: Accepted +
+Date: 2026-12-21
+
+== Context
+
+Every tenant so far was born in identity-provider: onboarding (xref:0005-resumable-tenant-onboarding.adoc[ADR-0005]) creates the realm disabled, applies the platform's default security policies, creates the management client, and enables the realm last.
+
+A customer that already runs Keycloak brings a realm that is already *live*: users with password hashes, clients, roles and groups, applications signing in every minute. The first such case is Acme, whose `acme` realm was moved in place from Keycloak 16 to 26 (acme-modernization, Phase 3). Its services still manage users through an in-house identity service that calls Keycloak's Admin API directly. identity-provider should become the single way services manage that realm, without moving or recreating it.
+
+Onboarding cannot do this:
+
+* Its activation gate sets `enabled=false` until the last step. On a live realm that is an outage for every user.
+* It applies the platform's default policies (short access-token lifetime, brute-force protection). On a live realm that silently changes how existing applications behave.
+* The facade's least-privilege service account only sees realms it created itself (xref:0004-tenant-metadata-in-keycloak-realm-attributes.adoc[ADR-0004], test #27), so it cannot even read the existing realm.
+
+== Decision
+
+Add *adoption* as a second, separate way for a realm to become a tenant: `POST /v1/operator/tenants/\{tenantId}/adopt`. Adoption only *adds* what the facade needs; it never changes what the realm already does.
+
+*Preconditions*, checked before any write:
+
+* The realm exists and the facade's service account can read it. Access is granted outside the facade (xref:0023-one-facade-per-customer-keycloak.adoc[ADR-0023]); without it the request fails with `409 Conflict` and problem type `realm-not-accessible`.
+* The realm name is a valid `TenantId` and not a reserved name. Realms cannot be renamed in place, so an invalid name is refused rather than rewritten.
+* The realm is not already a tenant (`identity-provider.tenant=true` with `state=READY`): `409 Conflict`, as for onboarding.
+
+*Steps*, each idempotent and resumable like onboarding:
+
+. Mark the realm: `identity-provider.tenant=true`, `identity-provider.origin=adopted`, `identity-provider.created-at=<UTC ISO-8601>`, `identity-provider.state=PROVISIONING`. The `enabled` flag is *not touched*.
+. Ensure the `tenant-management` client and its `identity-provider-tenant-api` audience mapper, exactly as onboarding does, with a newly generated secret.
+. Set `identity-provider.state=READY`.
+. Return `201 Created` with `tenantId`, `issuer`, the management credential once (I10), and a `policyDifferences` list.
+
+*Status during adoption.* While `state=PROVISIONING` the API reports `PROVISIONING`, even though the realm is enabled. ADR-0005 logs `enabled=true` with `PROVISIONING` as an inconsistency; for `origin=adopted` it is the expected state and is not logged as a warning. The Tenant API stays closed for the realm until `READY` (ADR-0006, activation gate), while end users keep signing in as before.
+
+A realm that is already disabled when it is adopted stays disabled: adoption never changes `enabled` in either direction. Once `READY`, such a tenant is reported as `SUSPENDED` (ADR-0004), and activating it is the normal, separate operator action.
+
+*Policies are reported, never applied.* The response lists every difference between the realm and the platform defaults, for example:
+
+[source,json]
+----
+"policyDifferences": [
+  {"setting": "accessTokenLifespan", "realm": "1800", "platformDefault": "300"},
+  {"setting": "bruteForceProtected", "realm": "false", "platformDefault": "true"}
+]
+----
+
+Aligning them is a separate, deliberate operator action, scheduled with the customer, because each one can change application behaviour.
+
+*Existing objects stay.* Clients, roles and users that existed before adoption keep working and become visible through the Tenant API. Only `tenant-management` is a protected client, as for onboarded tenants. The customer's old admin client (for Acme, `identity-service`) is disabled by the customer once its callers have moved to the Tenant API; adoption does not disable it.
+
+== Alternatives considered
+
+. *Export the realm and import it into the platform's own Keycloak:* identity-provider would keep one Keycloak for every tenant.
+* _Why rejected:_ a second migration of live identity data (password hashes, sessions, signing keys, client secrets), with its own outage and rollback, after the customer has just finished an in-place upgrade. It also moves the customer's data out of their own infrastructure, which many customers will not accept.
+. *Reuse onboarding with a "skip creation" flag:* one code path for both.
+* _Why rejected:_ onboarding's guarantees come from disabling the realm and applying defaults. With both switched off, every step becomes conditional and onboarding's invariants get harder to read and to test. Two small, explicit processes are clearer than one with modes.
+. *Leave the customer's identity service in place and add the facade beside it:* no adoption at all.
+* _Why rejected:_ two writers to the same realm with different rules. The facade could no longer be the policy enforcement point ADR-0001 relies on.
+
+== Consequences
+
+*Good:*
+
+* No outage and no behaviour change for the realm's users and applications during adoption.
+* After adoption the customer's services use the same engine-agnostic Tenant API as every other tenant. Keycloak upgrades and path changes behind it no longer reach them.
+* Adoption is resumable: a failed request is retried with the same call.
+* `policyDifferences` turns "is this realm up to our standard?" into a list the operator and the customer can work through.
+
+*Bad / costs:*
+
+* An adopted tenant may stay below the platform's default policies until the operator aligns them. The API must show `origin=adopted` so this is visible.
+* Objects created before adoption were not made by the facade and may not follow its naming or role conventions (ADR-0007, ADR-0008). The Tenant API must handle them without assuming it created them.
+* A second operator endpoint, with its own integration tests against a realm that was *not* created by the facade.
