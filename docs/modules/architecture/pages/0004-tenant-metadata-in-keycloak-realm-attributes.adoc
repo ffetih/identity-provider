@@ -26,7 +26,7 @@ In v1, *Keycloak is the sole source of truth* for tenant metadata; the facade do
 |`issuer` |Derived from `KC_HOSTNAME` + `/realms/\{tenantId}` (not stored)
 |===
 
-*Experimental evidence (Keycloak 26.8.2):*
+*Experimental evidence (Keycloak 26.8.4):*
 
 * *#23* (`KeycloakAdminApiIT.cachedTokenCanAdministerNewlyCreatedRealmWithoutRefresh`) verified that a single cached `client_credentials` token that creates a realm can immediately administer that realm without forcing a token refresh.
 * *#27* (`KeycloakAdminApiIT.serviceAccountListsOnlyRealmsItCreatedIncludingDisabledAndAttributes`) verified that `GET /admin/realms` using the least-privilege `create-realm` service account returns only realms created by that account (excluding `master` and bootstrap-created realms such as `platform`), still returns disabled (`enabled=false`) realms, and includes custom `attributes` directly in the list response (avoiding N+1 fetches).

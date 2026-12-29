@@ -3,7 +3,7 @@
 # Build from the repository root: docker build -f docker/keycloak/Dockerfile .
 # The build stage runs `kc.sh build` so the cluster can start with `start --optimized`.
 
-ARG KEYCLOAK_VERSION=26.8.2
+ARG KEYCLOAK_VERSION=26.8.4
 
 FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS build
 ENV KC_DB=postgres

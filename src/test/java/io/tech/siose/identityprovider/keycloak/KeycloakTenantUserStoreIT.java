@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration tests of {@link KeycloakTenantUserStore} and {@link TenantUserService} against real
- * Keycloak 26.8.2, proving user CRUD, search, that service-account users are invisible to every
+ * Keycloak 26.8.4, proving user CRUD, search, that service-account users are invisible to every
  * operation (I7), cross-tenant isolation of user IDs and usernames, update semantics for omitted
  * fields (ADR-0007), duplicate 409 handling, and temporary password enforcement
  * ({@code UPDATE_PASSWORD} on both create and reset, plan §4.4).
