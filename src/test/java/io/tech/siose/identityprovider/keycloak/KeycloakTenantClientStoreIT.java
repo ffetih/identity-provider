@@ -31,7 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration tests of {@link KeycloakTenantClientStore} and {@link TenantClientService} against
- * real Keycloak 26.8.2, proving client CRUD, secret preservation on update, secret rotation,
+ * real Keycloak 26.8.4, proving client CRUD, secret preservation on update, secret rotation,
  * management-client protection (I7), built-in client hiding (I11), and password/implicit flow
  * prohibition (I8).
  */

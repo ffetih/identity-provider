@@ -435,7 +435,7 @@ class KeycloakAdminApi {
         return userRealmRoles(realm, user.id());
     }
 
-    // Keycloak 26.8.2 rejects POST /admin/realms with HTTP 401 Unauthorized
+    // Keycloak 26.8.4 rejects POST /admin/realms with HTTP 401 Unauthorized
     // ({"error":"HTTP 401 Unauthorized"}) before role checks unless the service-account
     // client has the built-in "kc-admin-api" client scope, which adds the scope and
     // Admin API audience to issued tokens. PUT .../default-client-scopes/{scopeId} is

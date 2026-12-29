@@ -26,7 +26,7 @@ Postgres, Keycloak, and the facade are plain Kubernetes manifests (Deployments o
 |===
 |Image |Built from |Contents
 |`ghcr.io/ffetih/identity-provider` |`Dockerfile` |The facade: Spring Boot layers on a Java 25 JRE, non-root
-|`ghcr.io/ffetih/identity-provider-keycloak` |`docker/keycloak/Dockerfile` |Keycloak 26.8.2 with the login theme, pre-built (`kc.sh build`) for `start --optimized`
+|`ghcr.io/ffetih/identity-provider-keycloak` |`docker/keycloak/Dockerfile` |Keycloak 26.8.4 with the login theme, pre-built (`kc.sh build`) for `start --optimized`
 |===
 
 The `images` job in `ci.yml` builds both on every pull request (without pushing) and pushes them only from `main` and `v*` tags, and only after the build and test job passed. Tags: the short commit SHA (what manifests pin), the branch name, and the release version for tags.

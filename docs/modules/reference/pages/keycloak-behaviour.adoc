@@ -1,4 +1,4 @@
-= Keycloak behaviour we rely on (26.8.2)
+= Keycloak behaviour we rely on (26.8.4)
 
 Characterization tests: if one of these fails after a Keycloak upgrade, Keycloak's behaviour changed.
 

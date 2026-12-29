@@ -25,7 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration tests of {@link KeycloakTenantRoleStore} and {@link TenantRoleService} against real
- * Keycloak 26.8.2: role CRUD and idempotent assignment, the managed-role allow-list that keeps
+ * Keycloak 26.8.4: role CRUD and idempotent assignment, the managed-role allow-list that keeps
  * built-in, hand-made and {@code realm-management} roles out of reach (I7), no roles for service
  * accounts, and cross-tenant isolation (I5). See ADR-0008.
  */

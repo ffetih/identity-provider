@@ -71,7 +71,7 @@ docker compose ps   # both services should be (healthy)
 What you get:
 
 * PostgreSQL 17 for Keycloak
-* Keycloak 26.8.2 at `http://localhost:8180` (loopback only)
+* Keycloak 26.8.4 at `http://localhost:8180` (loopback only)
 
 The facade is *not* in Compose. It runs as a normal Spring Boot process on
 your machine so you can debug it directly from your IDE.

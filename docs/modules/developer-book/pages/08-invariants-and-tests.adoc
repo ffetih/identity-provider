@@ -71,7 +71,7 @@ run by hand, not in CI, because CI has no cluster.
 | Security chain shape
 
 | Integration
-| Testcontainers + real Keycloak 26.8.2
+| Testcontainers + real Keycloak 26.8.4
 | Tokens, bootstrap, stores
 
 | Cluster

@@ -7,7 +7,7 @@
 |Level |Tools |Speed |Example
 |Unit |JUnit 5, AssertJ |ms |`KeycloakRealmRolesConverterTest`
 |Web slice |MockMvc, `jwt()` |seconds |`OperatorSecurityTest`
-|Integration |Testcontainers, real Keycloak 26.8.2 |20–60 s |`OperatorSecurityIT`
+|Integration |Testcontainers, real Keycloak 26.8.4 |20–60 s |`OperatorSecurityIT`
 |===
 
 Note: MockMvc's `jwt()` skips the real `JwtDecoder` and the chain's converter. Wiring is proven only by integration tests with real tokens.

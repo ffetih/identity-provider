@@ -13,7 +13,7 @@ public final class KeycloakContainers {
     public static final String BOOTSTRAP_USERNAME = "bootstrap";
     public static final String BOOTSTRAP_PASSWORD = "bootstrap";
 
-    private static final DockerImageName IMAGE = DockerImageName.parse("quay.io/keycloak/keycloak:26.8.2");
+    private static final DockerImageName IMAGE = DockerImageName.parse("quay.io/keycloak/keycloak:26.8.4");
     private static final Path THEME_DIR = Path.of("themes/identity-provider").toAbsolutePath();
 
     private KeycloakContainers() {}
